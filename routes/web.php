@@ -121,6 +121,20 @@ Route::get('/sw.js', function () {
     abort(404);
 });
 
+Route::get('/registerSW.js', function () {
+    $path = public_path('build/registerSW.js');
+    if (! file_exists($path)) {
+        $path = public_path('registerSW.js');
+    }
+    if (file_exists($path)) {
+        return response()->file($path, [
+            'Content-Type' => 'application/javascript',
+            'Cache-Control' => 'no-cache, no-store, must-revalidate',
+        ]);
+    }
+    return response('// empty', 200, ['Content-Type' => 'application/javascript']);
+});
+
 // PWA Manifest and Asset Fallback Routes (Ensures 100% Hostinger & Reverse Proxy compatibility)
 Route::get('/manifest.webmanifest', function () {
     $path = public_path('manifest.webmanifest');

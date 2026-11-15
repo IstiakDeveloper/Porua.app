@@ -258,6 +258,47 @@ export default function Create({ academicYears, classes }: CreateProps) {
         }
     }, [sameAsPresentAddress]);
 
+    const fieldTabMap: Record<string, TabKey> = {
+        academic_year_id: 'admission',
+        class_id: 'admission',
+        section_id: 'admission',
+        admission_date: 'admission',
+        admission_number: 'admission',
+        roll_number: 'admission',
+        student_id: 'admission',
+        form_number: 'admission',
+        monthly_fee: 'admission',
+        first_name: 'profile',
+        last_name: 'profile',
+        first_name_bengali: 'profile',
+        last_name_bengali: 'profile',
+        name_bn: 'profile',
+        name_en: 'profile',
+        date_of_birth: 'profile',
+        gender: 'profile',
+        blood_group: 'profile',
+        religion: 'profile',
+        nationality: 'profile',
+        phone: 'profile',
+        email: 'profile',
+        password: 'profile',
+        password_confirmation: 'profile',
+        present_address: 'address',
+        present_address_division: 'address',
+        present_address_district: 'address',
+        present_address_upazila: 'address',
+        present_address_village: 'address',
+        permanent_address: 'address',
+        father_name: 'family',
+        father_phone: 'family',
+        mother_name: 'family',
+        mother_phone: 'family',
+        guardian_name: 'family',
+        guardian_phone: 'family',
+        previous_school: 'history',
+        previous_class: 'history',
+    };
+
     const submit = (e: FormEvent) => {
         e.preventDefault();
         setProcessing(true);
@@ -266,7 +307,7 @@ export default function Create({ academicYears, classes }: CreateProps) {
         Object.entries(data).forEach(([key, value]) => {
             if (key === 'photo' && value) {
                 formData.append(key, value as File);
-            } else if (value !== null && value !== '' && typeof value !== 'boolean') {
+            } else if (value !== null && value !== undefined && typeof value !== 'boolean') {
                 formData.append(key, value.toString());
             } else if (typeof value === 'boolean') {
                 formData.append(key, value ? '1' : '0');
@@ -277,8 +318,15 @@ export default function Create({ academicYears, classes }: CreateProps) {
             onError: (errs) => {
                 setErrors(errs);
                 setProcessing(false);
+                const firstErrKey = Object.keys(errs)[0];
+                if (firstErrKey && fieldTabMap[firstErrKey]) {
+                    setCurrentTab(fieldTabMap[firstErrKey]);
+                }
             },
-            onSuccess: () => setProcessing(false),
+            onSuccess: () => {
+                setProcessing(false);
+                setErrors({});
+            },
         });
     };
 
@@ -320,22 +368,47 @@ export default function Create({ academicYears, classes }: CreateProps) {
 
                 {/* Stepper / Tab Switcher */}
                 <div className="flex p-1 bg-slate-100/90 rounded-xl border border-slate-200/80 overflow-x-auto select-none">
-                    {tabList.map((tab) => (
-                        <button
-                            key={tab.id}
-                            type="button"
-                            onClick={() => setCurrentTab(tab.id)}
-                            className={`flex-1 py-1.5 px-3 rounded-lg text-xs font-semibold whitespace-nowrap transition-all flex items-center justify-center gap-1.5 ${
-                                currentTab === tab.id
-                                    ? 'bg-white text-indigo-700 shadow-2xs font-bold'
-                                    : 'text-slate-600 hover:text-slate-900'
-                            }`}
-                        >
-                            <span>{tab.icon}</span>
-                            <span>{tab.label}</span>
-                        </button>
-                    ))}
+                    {tabList.map((tab) => {
+                        const hasError = Object.keys(errors).some(k => fieldTabMap[k] === tab.id);
+                        return (
+                            <button
+                                key={tab.id}
+                                type="button"
+                                onClick={() => setCurrentTab(tab.id)}
+                                className={`flex-1 py-1.5 px-3 rounded-lg text-xs font-semibold whitespace-nowrap transition-all flex items-center justify-center gap-1.5 ${
+                                    currentTab === tab.id
+                                        ? 'bg-white text-indigo-700 shadow-2xs font-bold'
+                                        : 'text-slate-600 hover:text-slate-900'
+                                }`}
+                            >
+                                <span>{tab.icon}</span>
+                                <span>{tab.label}</span>
+                                {hasError && (
+                                    <span className="w-2 h-2 rounded-full bg-rose-500 ring-2 ring-white animate-pulse" title="This step has validation errors" />
+                                )}
+                            </button>
+                        );
+                    })}
                 </div>
+
+                {/* Global Validation Alert Banner */}
+                {Object.keys(errors).length > 0 && (
+                    <div className="p-3.5 bg-rose-50 border border-rose-200 rounded-xl flex items-start gap-3 text-xs text-rose-800 animate-fadeIn">
+                        <AlertCircle className="w-4 h-4 text-rose-600 mt-0.5 shrink-0" />
+                        <div className="space-y-1">
+                            <p className="font-semibold text-rose-950">
+                                Could not save student. Please correct the highlighted errors:
+                            </p>
+                            <ul className="list-disc list-inside space-y-0.5 text-rose-900">
+                                {Object.entries(errors).map(([key, msg]) => (
+                                    <li key={key}>
+                                        <span className="font-medium capitalize">{key.replace(/_/g, ' ')}:</span> {String(msg)}
+                                    </li>
+                                ))}
+                            </ul>
+                        </div>
+                    </div>
+                )}
 
                 <form onSubmit={submit} className="space-y-4">
                     {/* TAB 1: Admission & Fees */}
@@ -572,6 +645,7 @@ export default function Create({ academicYears, classes }: CreateProps) {
                                             <option value="female">Female</option>
                                             <option value="other">Other</option>
                                         </select>
+                                        {errors.gender && <p className="text-red-600 text-[11px] mt-0.5">{errors.gender}</p>}
                                     </div>
 
                                     <div>
@@ -628,53 +702,102 @@ export default function Create({ academicYears, classes }: CreateProps) {
 
                             <FormCard
                                 title="Student Photo & Portal Account"
-                                description="Upload student photo and set optional direct student login"
+                                description="Upload student photo and set optional direct student login credentials"
                                 icon={<Upload className="w-4 h-4 text-indigo-600" />}
                             >
-                                <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-center">
-                                    <div className="flex items-center gap-3">
-                                        {photoPreview ? (
-                                            <img
-                                                src={photoPreview}
-                                                alt="Preview"
-                                                className="w-16 h-16 rounded-full object-cover border-2 border-indigo-200 shrink-0"
-                                            />
-                                        ) : (
-                                            <div className="w-16 h-16 rounded-full bg-slate-100 border border-slate-200 flex items-center justify-center text-slate-400 shrink-0">
-                                                <User className="w-8 h-8" />
+                                <div className="space-y-4">
+                                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-center">
+                                        <div className="flex items-center gap-3">
+                                            {photoPreview ? (
+                                                <img
+                                                    src={photoPreview}
+                                                    alt="Preview"
+                                                    className="w-16 h-16 rounded-full object-cover border-2 border-indigo-200 shrink-0"
+                                                />
+                                            ) : (
+                                                <div className="w-16 h-16 rounded-full bg-slate-100 border border-slate-200 flex items-center justify-center text-slate-400 shrink-0">
+                                                    <User className="w-8 h-8" />
+                                                </div>
+                                            )}
+                                            <div>
+                                                <label className="block text-xs font-medium text-slate-700 mb-1">Student Photo</label>
+                                                <input
+                                                    type="file"
+                                                    accept="image/*"
+                                                    onChange={handlePhotoChange}
+                                                    className="text-xs text-slate-500 file:mr-2 file:py-1 file:px-2.5 file:rounded-md file:border-0 file:text-xs file:font-semibold file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100"
+                                                />
+                                                {errors.photo && <p className="text-red-600 text-[11px] mt-0.5">{errors.photo}</p>}
                                             </div>
-                                        )}
+                                        </div>
+
                                         <div>
-                                            <label className="block text-xs font-medium text-slate-700 mb-1">Student Photo</label>
+                                            <label className="block text-xs font-medium text-slate-700 mb-1">Student Mobile (Optional)</label>
                                             <input
-                                                type="file"
-                                                accept="image/*"
-                                                onChange={handlePhotoChange}
-                                                className="text-xs text-slate-500 file:mr-2 file:py-1 file:px-2.5 file:rounded-md file:border-0 file:text-xs file:font-semibold file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100"
+                                                type="text"
+                                                value={data.phone}
+                                                onChange={(e) => setData({ ...data, phone: e.target.value })}
+                                                className="w-full text-xs py-2 px-3 border border-slate-200 rounded-lg focus:ring-2 focus:ring-indigo-100 focus:border-indigo-400 bg-white"
+                                                placeholder="01XXXXXXXXX"
                                             />
+                                            {errors.phone && <p className="text-red-600 text-[11px] mt-0.5">{errors.phone}</p>}
+                                        </div>
+
+                                        <div>
+                                            <label className="block text-xs font-medium text-slate-700 mb-1">Student Email (Optional)</label>
+                                            <input
+                                                type="email"
+                                                value={data.email}
+                                                onChange={(e) => setData({ ...data, email: e.target.value })}
+                                                className="w-full text-xs py-2 px-3 border border-slate-200 rounded-lg focus:ring-2 focus:ring-indigo-100 focus:border-indigo-400 bg-white"
+                                                placeholder="Auto-generated if empty"
+                                            />
+                                            {errors.email && <p className="text-red-600 text-[11px] mt-0.5">{errors.email}</p>}
                                         </div>
                                     </div>
 
-                                    <div>
-                                        <label className="block text-xs font-medium text-slate-700 mb-1">Student Mobile (Optional)</label>
-                                        <input
-                                            type="text"
-                                            value={data.phone}
-                                            onChange={(e) => setData({ ...data, phone: e.target.value })}
-                                            className="w-full text-xs py-2 px-3 border border-slate-200 rounded-lg focus:ring-2 focus:ring-indigo-100 focus:border-indigo-400 bg-white"
-                                            placeholder="01XXXXXXXXX"
-                                        />
-                                    </div>
+                                    {/* Portal Login Credentials */}
+                                    <div className="pt-3 border-t border-slate-100">
+                                        <div className="flex items-center justify-between mb-2">
+                                            <label className="block text-xs font-semibold text-slate-800">
+                                                Portal Login Password
+                                                <span className="text-[11px] font-normal text-slate-500 ml-1.5">(Optional - Default: 12345678)</span>
+                                            </label>
+                                            <button
+                                                type="button"
+                                                onClick={() => {
+                                                    const pin = Math.floor(100000 + Math.random() * 900000).toString();
+                                                    setData(prev => ({ ...prev, password: pin, password_confirmation: pin }));
+                                                }}
+                                                className="text-[11px] text-indigo-600 hover:text-indigo-800 font-semibold cursor-pointer select-none"
+                                            >
+                                                ⚡ Generate 6-digit PIN
+                                            </button>
+                                        </div>
 
-                                    <div>
-                                        <label className="block text-xs font-medium text-slate-700 mb-1">Student Email (Optional)</label>
-                                        <input
-                                            type="email"
-                                            value={data.email}
-                                            onChange={(e) => setData({ ...data, email: e.target.value })}
-                                            className="w-full text-xs py-2 px-3 border border-slate-200 rounded-lg focus:ring-2 focus:ring-indigo-100 focus:border-indigo-400 bg-white"
-                                            placeholder="student@example.com"
-                                        />
+                                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                                            <div>
+                                                <input
+                                                    type="password"
+                                                    value={data.password}
+                                                    onChange={(e) => setData({ ...data, password: e.target.value })}
+                                                    className="w-full text-xs py-2 px-3 border border-slate-200 rounded-lg focus:ring-2 focus:ring-indigo-100 focus:border-indigo-400 bg-white font-mono"
+                                                    placeholder="Enter password or leave blank for default"
+                                                />
+                                                {errors.password && <p className="text-red-600 text-[11px] mt-0.5">{errors.password}</p>}
+                                            </div>
+
+                                            <div>
+                                                <input
+                                                    type="password"
+                                                    value={data.password_confirmation}
+                                                    onChange={(e) => setData({ ...data, password_confirmation: e.target.value })}
+                                                    className="w-full text-xs py-2 px-3 border border-slate-200 rounded-lg focus:ring-2 focus:ring-indigo-100 focus:border-indigo-400 bg-white font-mono"
+                                                    placeholder="Confirm password"
+                                                />
+                                                {errors.password_confirmation && <p className="text-red-600 text-[11px] mt-0.5">{errors.password_confirmation}</p>}
+                                            </div>
+                                        </div>
                                     </div>
                                 </div>
                             </FormCard>

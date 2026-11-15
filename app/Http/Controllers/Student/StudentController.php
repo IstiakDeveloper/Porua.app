@@ -157,9 +157,9 @@ class StudentController extends Controller
             'handicap' => 'nullable|string|max:255',
 
             // Contact Info
-            'email' => 'required|email|unique:users',
+            'email' => 'nullable|email|unique:users,email',
             'phone' => 'nullable|string|max:20',
-            'password' => 'required|string|min:8',
+            'password' => 'nullable|string|min:4',
             'present_address' => 'nullable|string',
             'permanent_address' => 'nullable|string',
             'city' => 'nullable|string|max:100',
@@ -238,12 +238,42 @@ class StudentController extends Controller
             // Create full name from first and last name
             $fullName = $validated['first_name'].' '.$validated['last_name'];
 
+            $rawAdmission = trim($validated['admission_number'] ?? '');
+            $cleanAdmission = preg_replace('/[^a-zA-Z0-9]/', '', strtolower($rawAdmission));
+
+            // Auto-generate unique email if not provided
+            $email = !empty($validated['email']) ? trim($validated['email']) : null;
+            if (empty($email)) {
+                $baseEmail = "student_{$cleanAdmission}@porua.app";
+                $email = $baseEmail;
+                $c = 1;
+                while (User::where('email', $email)->exists()) {
+                    $email = "student_{$cleanAdmission}_{$c}@porua.app";
+                    $c++;
+                }
+            }
+
+            // Generate unique username from admission_number if available
+            $username = !empty($rawAdmission) ? $rawAdmission : null;
+            if ($username && User::where('username', $username)->exists()) {
+                $baseUsername = $username;
+                $c = 1;
+                while (User::where('username', $username)->exists()) {
+                    $username = "{$baseUsername}_{$c}";
+                    $c++;
+                }
+            }
+
+            // Password fallback: default to '12345678' if empty
+            $password = !empty($validated['password']) ? $validated['password'] : '12345678';
+
             // Create user
             $user = User::create([
                 'name' => $fullName,
-                'email' => $validated['email'],
+                'username' => $username,
+                'email' => $email,
                 'phone' => $validated['phone'] ?? null,
-                'password' => Hash::make($validated['password']),
+                'password' => Hash::make($password),
                 'status' => 'active',
             ]);
 
@@ -257,6 +287,18 @@ class StudentController extends Controller
 
             // Normalize gender to lowercase
             $gender = strtolower($validated['gender']);
+
+            // Present address fallback for database NOT NULL constraint
+            $presentAddress = !empty($validated['present_address'])
+                ? $validated['present_address']
+                : trim(
+                    ($validated['present_address_village'] ?? '').' '.
+                    ($validated['present_address_upazila'] ?? '').' '.
+                    ($validated['present_address_district'] ?? '')
+                );
+            if (empty($presentAddress)) {
+                $presentAddress = 'Not Provided';
+            }
 
             // Create student with all fields
             $student = Student::create([
@@ -294,8 +336,8 @@ class StudentController extends Controller
 
                 // Contact Info
                 'phone' => $validated['phone'] ?? null,
-                'email' => $validated['email'],
-                'present_address' => $validated['present_address'] ?? null,
+                'email' => $email,
+                'present_address' => $presentAddress,
                 'permanent_address' => $validated['permanent_address'] ?? null,
                 'city' => $validated['city'] ?? null,
                 'state' => $validated['state'] ?? null,
@@ -563,7 +605,7 @@ class StudentController extends Controller
             'handicap' => 'nullable|string|max:255',
 
             // Contact Info
-            'email' => 'required|email|unique:users,email,'.$student->user_id,
+            'email' => 'nullable|email|unique:users,email,'.$student->user_id,
             'phone' => 'nullable|string|max:20',
             'present_address' => 'nullable|string',
             'permanent_address' => 'nullable|string',
@@ -648,9 +690,10 @@ class StudentController extends Controller
         DB::beginTransaction();
         try {
             // Update user
+            $email = !empty($validated['email']) ? $validated['email'] : $student->user->email;
             $student->user->update([
                 'name' => $validated['name'],
-                'email' => $validated['email'],
+                'email' => $email,
                 'phone' => $validated['phone'],
             ]);
 
@@ -669,6 +712,18 @@ class StudentController extends Controller
 
             // Update student with all comprehensive fields
             $gender = strtolower($validated['gender']);
+
+            // Present address fallback for database NOT NULL constraint
+            $presentAddress = !empty($validated['present_address'])
+                ? $validated['present_address']
+                : trim(
+                    ($validated['present_address_village'] ?? '').' '.
+                    ($validated['present_address_upazila'] ?? '').' '.
+                    ($validated['present_address_district'] ?? '')
+                );
+            if (empty($presentAddress)) {
+                $presentAddress = $student->present_address ?: 'Not Provided';
+            }
 
             $updated = $student->update([
                 'academic_year_id' => $validated['academic_year_id'],
@@ -704,8 +759,8 @@ class StudentController extends Controller
 
                 // Contact Info
                 'phone' => $validated['phone'] ?? null,
-                'email' => $validated['email'],
-                'present_address' => $validated['present_address'] ?? null,
+                'email' => $email,
+                'present_address' => $presentAddress,
                 'permanent_address' => $validated['permanent_address'] ?? null,
                 'city' => $validated['city'] ?? null,
                 'state' => $validated['state'] ?? null,

@@ -28,7 +28,8 @@ export default defineConfig({
                 clientsClaim: true,
                 importScripts: ['/sw-custom.js'],
                 globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2}'],
-                navigateFallback: '/offline',
+                globIgnores: ['**/sw*.js', '**/workbox-*.js', '**/registerSW.js'],
+                navigateFallback: '/offline.html',
                 navigateFallbackDenylist: [/^\/api\//, /^\/login/, /^\/logout/, /^\/setup/],
                 runtimeCaching: [
                     {

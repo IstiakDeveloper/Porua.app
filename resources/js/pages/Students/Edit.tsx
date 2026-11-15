@@ -318,6 +318,45 @@ export default function Edit({ student, academicYears, classes, sections: initia
         }
     }, [sameAsPresentAddress]);
 
+    const fieldTabMap: Record<string, TabKey> = {
+        academic_year_id: 'admission',
+        class_id: 'admission',
+        section_id: 'admission',
+        admission_date: 'admission',
+        admission_number: 'admission',
+        roll_number: 'admission',
+        student_id: 'admission',
+        form_number: 'admission',
+        monthly_fee: 'admission',
+        first_name: 'profile',
+        last_name: 'profile',
+        first_name_bengali: 'profile',
+        last_name_bengali: 'profile',
+        name_bn: 'profile',
+        name_en: 'profile',
+        date_of_birth: 'profile',
+        gender: 'profile',
+        blood_group: 'profile',
+        religion: 'profile',
+        nationality: 'profile',
+        phone: 'profile',
+        email: 'profile',
+        present_address: 'address',
+        present_address_division: 'address',
+        present_address_district: 'address',
+        present_address_upazila: 'address',
+        present_address_village: 'address',
+        permanent_address: 'address',
+        father_name: 'family',
+        father_phone: 'family',
+        mother_name: 'family',
+        mother_phone: 'family',
+        guardian_name: 'family',
+        guardian_phone: 'family',
+        previous_school: 'history',
+        previous_class: 'history',
+    };
+
     const submit = (e: FormEvent) => {
         e.preventDefault();
         setProcessing(true);
@@ -342,8 +381,15 @@ export default function Edit({ student, academicYears, classes, sections: initia
             onError: (errs) => {
                 setErrors(errs);
                 setProcessing(false);
+                const firstErrKey = Object.keys(errs)[0];
+                if (firstErrKey && fieldTabMap[firstErrKey]) {
+                    setCurrentTab(fieldTabMap[firstErrKey]);
+                }
             },
-            onSuccess: () => setProcessing(false),
+            onSuccess: () => {
+                setProcessing(false);
+                setErrors({});
+            },
         });
     };
 
@@ -385,22 +431,47 @@ export default function Edit({ student, academicYears, classes, sections: initia
 
                 {/* Stepper / Tab Switcher */}
                 <div className="flex p-1 bg-slate-100/90 rounded-xl border border-slate-200/80 overflow-x-auto select-none">
-                    {tabList.map((tab) => (
-                        <button
-                            key={tab.id}
-                            type="button"
-                            onClick={() => setCurrentTab(tab.id)}
-                            className={`flex-1 py-1.5 px-3 rounded-lg text-xs font-semibold whitespace-nowrap transition-all flex items-center justify-center gap-1.5 ${
-                                currentTab === tab.id
-                                    ? 'bg-white text-indigo-700 shadow-2xs font-bold'
-                                    : 'text-slate-600 hover:text-slate-900'
-                            }`}
-                        >
-                            <span>{tab.icon}</span>
-                            <span>{tab.label}</span>
-                        </button>
-                    ))}
+                    {tabList.map((tab) => {
+                        const hasError = Object.keys(errors).some(k => fieldTabMap[k] === tab.id);
+                        return (
+                            <button
+                                key={tab.id}
+                                type="button"
+                                onClick={() => setCurrentTab(tab.id)}
+                                className={`flex-1 py-1.5 px-3 rounded-lg text-xs font-semibold whitespace-nowrap transition-all flex items-center justify-center gap-1.5 ${
+                                    currentTab === tab.id
+                                        ? 'bg-white text-indigo-700 shadow-2xs font-bold'
+                                        : 'text-slate-600 hover:text-slate-900'
+                                }`}
+                            >
+                                <span>{tab.icon}</span>
+                                <span>{tab.label}</span>
+                                {hasError && (
+                                    <span className="w-2 h-2 rounded-full bg-rose-500 ring-2 ring-white animate-pulse" title="This step has validation errors" />
+                                )}
+                            </button>
+                        );
+                    })}
                 </div>
+
+                {/* Global Validation Alert Banner */}
+                {Object.keys(errors).length > 0 && (
+                    <div className="p-3.5 bg-rose-50 border border-rose-200 rounded-xl flex items-start gap-3 text-xs text-rose-800 animate-fadeIn">
+                        <AlertCircle className="w-4 h-4 text-rose-600 mt-0.5 shrink-0" />
+                        <div className="space-y-1">
+                            <p className="font-semibold text-rose-950">
+                                Could not update student. Please correct the highlighted errors:
+                            </p>
+                            <ul className="list-disc list-inside space-y-0.5 text-rose-900">
+                                {Object.entries(errors).map(([key, msg]) => (
+                                    <li key={key}>
+                                        <span className="font-medium capitalize">{key.replace(/_/g, ' ')}:</span> {String(msg)}
+                                    </li>
+                                ))}
+                            </ul>
+                        </div>
+                    </div>
+                )}
 
                 <form onSubmit={submit} className="space-y-4">
                     {/* TAB 1: Admission & Fees */}
@@ -691,6 +762,7 @@ export default function Edit({ student, academicYears, classes, sections: initia
                                             onChange={(e) => setData({ ...data, phone: e.target.value })}
                                             className="w-full text-xs py-2 px-3 border border-slate-200 rounded-lg focus:ring-2 focus:ring-indigo-100 focus:border-indigo-400 bg-white"
                                         />
+                                        {errors.phone && <p className="text-red-600 text-[11px] mt-0.5">{errors.phone}</p>}
                                     </div>
 
                                     <div>
@@ -701,6 +773,7 @@ export default function Edit({ student, academicYears, classes, sections: initia
                                             onChange={(e) => setData({ ...data, email: e.target.value })}
                                             className="w-full text-xs py-2 px-3 border border-slate-200 rounded-lg focus:ring-2 focus:ring-indigo-100 focus:border-indigo-400 bg-white"
                                         />
+                                        {errors.email && <p className="text-red-600 text-[11px] mt-0.5">{errors.email}</p>}
                                     </div>
                                 </div>
                             </FormCard>
