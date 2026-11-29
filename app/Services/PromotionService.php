@@ -12,8 +12,10 @@ use App\Models\Student;
 use App\Models\StudentAttendance;
 use App\Models\StudentPromotion;
 use App\Models\StudentSession;
+use Carbon\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 class PromotionService
@@ -65,23 +67,15 @@ class PromotionService
 
         $results = $this->latestResults($yearId, $studentIds);
         $nextClasses = [];
-        $classIds = collect();
-        $sectionIds = collect();
 
-        $payload = $students->map(function (Student $student) use ($alreadyPromoted, $results, $activeClasses, &$nextClasses, $classIds, $sectionIds) {
+        $payload = $students->map(function (Student $student) use ($alreadyPromoted, $results, $activeClasses, &$nextClasses) {
             $source = $activeClasses->firstWhere('id', $student->class_id) ?? $student->schoolClass;
             $nextClass = $source ? $this->nextClassFrom($activeClasses, $source) : null;
             $defaultSection = $this->defaultTargetSection($nextClass, $student->section?->name);
             $result = $results->get($student->id);
 
-            if ($source) {
-                $classIds->push($source->id);
-                $sectionIds->push(...$source->sections->pluck('id'));
-            }
             if ($nextClass) {
                 $nextClasses[$nextClass->id] = $nextClass;
-                $classIds->push($nextClass->id);
-                $sectionIds->push(...$nextClass->sections->pluck('id'));
             }
 
             return [
@@ -106,18 +100,16 @@ class PromotionService
             ];
         })->values();
 
-        $takenForPreview = $this->takenRolls($toYearId, $sectionIds->filter()->unique()->all());
+        $sectionIds = $activeClasses->flatMap(fn (SchoolClass $class) => $class->sections->pluck('id'))->all();
+        $takenForPreview = $this->takenRolls($toYearId, $sectionIds);
         $payload = $this->attachSuggestedRolls($payload, $takenForPreview);
 
-        $feeClassIds = $classIds->filter()->unique()->isEmpty()
-            ? []
-            : FeeStructure::query()
-                ->where('academic_year_id', $toYearId)
-                ->whereIn('class_id', $classIds->filter()->unique()->all())
-                ->pluck('class_id')
-                ->unique()
-                ->values()
-                ->all();
+        $feeClassIds = FeeStructure::query()
+            ->where('academic_year_id', $toYearId)
+            ->whereIn('class_id', $activeClasses->modelKeys())
+            ->distinct()
+            ->pluck('class_id')
+            ->all();
 
         $singleNext = count($nextClasses) === 1 ? array_values($nextClasses)[0] : null;
 
@@ -126,7 +118,7 @@ class PromotionService
             'next_class' => $this->classPayload($singleNext),
             'source_class' => $this->classPayload($sourceClass),
             'fee_structure_class_ids' => $feeClassIds,
-            'taken_rolls' => $this->takenRolls($toYearId, $sectionIds->filter()->unique()->all()),
+            'taken_rolls' => $takenForPreview,
             'source_year_is_current' => (bool) AcademicYear::where('id', $yearId)->value('is_current'),
         ];
     }
@@ -187,12 +179,22 @@ class PromotionService
                 ]);
             }
 
+            $targetClass = $this->nextClassFrom($activeClasses, $sourceClass);
+            if ($decision['status'] === 'promoted' && isset($decision['to_class_id'])) {
+                $targetClass = $activeClasses->find((int) $decision['to_class_id']);
+                if (! $targetClass || $targetClass->is($sourceClass)) {
+                    throw ValidationException::withMessages([
+                        'decisions' => "Choose a different active class for {$student->full_name}.",
+                    ]);
+                }
+            }
+
             [$toClassId, $toSectionId] = $this->resolveDestination(
                 $student,
                 $decision['status'],
                 isset($decision['to_section_id']) ? (int) $decision['to_section_id'] : null,
                 $sourceClass,
-                $this->nextClassFrom($activeClasses, $sourceClass)
+                $targetClass
             );
 
             return [
@@ -218,8 +220,23 @@ class PromotionService
 
         $rolls = $this->assignRolls($rows, $toYearId);
         $missingFeeClasses = $this->missingFeeClassNames($toYearId, $rows->pluck('to_class_id')->filter()->unique()->all());
+        $promotedClassIds = $rows->where('status', 'promoted')->pluck('to_class_id')->unique();
+        $admissionFees = FeeStructure::query()
+            ->where('academic_year_id', $toYearId)
+            ->whereIn('class_id', $promotedClassIds)
+            ->whereHas('feeType', fn ($query) => $query->active()
+                ->where('frequency', '!=', 'monthly')
+                ->whereRaw('LOWER(name) LIKE ?', ['%admission%']))
+            ->orderBy('id')
+            ->get()
+            ->groupBy('class_id');
+        $missingAdmissionClasses = $activeClasses->whereIn('id', $promotedClassIds->diff($admissionFees->keys()));
+        $defaultDueDate = Carbon::parse($validated['promotion_date'])->startOfDay()
+            ->max(Carbon::parse(AcademicYear::whereKey($toYearId)->value('start_date')));
 
-        DB::transaction(function () use ($rows, $rolls, $validated, $fromYearId, $toYearId, $userId) {
+        $admissionFeeCount = DB::transaction(function () use ($rows, $rolls, $validated, $fromYearId, $toYearId, $userId, $admissionFees, $defaultDueDate) {
+            $admissionFeeCount = 0;
+
             foreach ($rows as $row) {
                 /** @var Student $student */
                 $student = $row['student'];
@@ -281,14 +298,38 @@ class PromotionService
 
                 StudentSession::syncPlacement($student->fresh());
 
+                if ($row['status'] === 'promoted') {
+                    foreach ($admissionFees->get($row['to_class_id'], []) as $structure) {
+                        $created = FeeCollection::createPendingForSessionIfAbsent([
+                            'receipt_number' => 'FEE-PROMOTION-'.$promotion->id.'-'.$structure->fee_type_id,
+                            'student_id' => $student->id,
+                            'fee_type_id' => $structure->fee_type_id,
+                            'academic_year_id' => $toYearId,
+                            'student_promotion_id' => $promotion->id,
+                            'amount' => $structure->amount,
+                            'total_amount' => $structure->amount,
+                            'paid_amount' => 0,
+                            'payment_date' => $structure->due_date ?? $defaultDueDate,
+                            'status' => 'pending',
+                            'remarks' => 'Auto-generated on student promotion',
+                            'collected_by' => $userId,
+                        ]);
+                        $admissionFeeCount += (int) $created;
+                    }
+                }
+
                 $name = $student->user->name ?? $student->full_name;
                 logActivity('create', "Promoted student: {$name}", StudentPromotion::class, $promotion->id);
             }
+
+            return $admissionFeeCount;
         });
 
         return [
             'count' => $rows->count(),
             'missing_fee_classes' => $missingFeeClasses,
+            'admission_fee_count' => $admissionFeeCount,
+            'missing_admission_classes' => $missingAdmissionClasses->pluck('name')->all(),
         ];
     }
 
@@ -301,15 +342,31 @@ class PromotionService
             ]);
         }
 
-        if ($this->targetYearHasActivity($student->id, (int) $promotion->to_academic_year_id)) {
-            $yearName = AcademicYear::where('id', $promotion->to_academic_year_id)->value('name') ?? 'the target year';
-
-            throw ValidationException::withMessages([
-                'promotion' => "Cannot revert {$student->full_name}. Attendance or fees already exist in {$yearName}.",
-            ]);
-        }
-
         DB::transaction(function () use ($promotion, $student) {
+            $student = Student::withTrashed()->lockForUpdate()->findOrFail($student->id);
+            $targetFees = FeeCollection::query()
+                ->where('student_id', $student->id)
+                ->where('academic_year_id', $promotion->to_academic_year_id)
+                ->excludeCancelled()
+                ->lockForUpdate()
+                ->get();
+            $canCancel = fn (FeeCollection $fee) => (int) $fee->student_promotion_id === $promotion->id
+                && in_array($fee->status, ['pending', 'overdue'], true)
+                && (float) $fee->paid_amount === 0.0
+                && $fee->accounting_transaction_id === null;
+            $hasAttendance = StudentAttendance::query()
+                ->where('student_id', $student->id)
+                ->where('academic_year_id', $promotion->to_academic_year_id)
+                ->exists();
+
+            if ($hasAttendance || $targetFees->reject($canCancel)->isNotEmpty()) {
+                $yearName = AcademicYear::where('id', $promotion->to_academic_year_id)->value('name') ?? 'the target year';
+
+                throw ValidationException::withMessages([
+                    'promotion' => "Cannot revert {$student->full_name}. Attendance or fees already exist in {$yearName}.",
+                ]);
+            }
+
             $fromSession = StudentSession::query()
                 ->where('student_id', $student->id)
                 ->where('academic_year_id', $promotion->from_academic_year_id)
@@ -343,6 +400,10 @@ class PromotionService
             }
 
             StudentSession::syncPlacement($student->fresh());
+
+            foreach ($targetFees as $fee) {
+                $fee->update(['status' => 'cancelled']);
+            }
 
             $name = $student->user->name ?? $student->full_name;
             $promotionId = $promotion->id;
@@ -504,6 +565,14 @@ class PromotionService
 
     private function nextClassFrom(Collection $classes, SchoolClass $class): ?SchoolClass
     {
+        $classKey = fn (SchoolClass $schoolClass) => str_replace('nursary', 'nursery', Str::slug($schoolClass->name));
+        $target = config('student_promotions.next_classes')[$classKey($class)] ?? null;
+        if ($target !== null) {
+            $matches = $classes->filter(fn (SchoolClass $candidate) => $classKey($candidate) === $target);
+
+            return $matches->count() === 1 ? $matches->first() : null;
+        }
+
         return $classes
             ->where('status', 'active')
             ->where('numeric_value', $class->numeric_value + 1)
@@ -552,7 +621,7 @@ class PromotionService
         if ($status === 'promoted') {
             if (! $nextClass) {
                 throw ValidationException::withMessages([
-                    'decisions' => "{$student->full_name} cannot be promoted because there is no next class. Mark them as passed out.",
+                    'decisions' => "Choose a target class for {$student->full_name}.",
                 ]);
             }
 
@@ -669,23 +738,5 @@ class PromotionService
         }
 
         return SchoolClass::whereIn('id', $missingIds)->orderBy('numeric_value')->pluck('name')->all();
-    }
-
-    private function targetYearHasActivity(int $studentId, int $yearId): bool
-    {
-        $hasAttendance = StudentAttendance::query()
-            ->where('student_id', $studentId)
-            ->where('academic_year_id', $yearId)
-            ->exists();
-
-        if ($hasAttendance) {
-            return true;
-        }
-
-        return FeeCollection::query()
-            ->where('student_id', $studentId)
-            ->where('academic_year_id', $yearId)
-            ->where('status', '!=', 'cancelled')
-            ->exists();
     }
 }

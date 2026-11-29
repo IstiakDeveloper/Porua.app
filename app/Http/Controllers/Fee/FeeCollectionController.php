@@ -350,7 +350,7 @@ class FeeCollectionController extends Controller
 
         DB::beginTransaction();
         try {
-            $student = Student::with('user')->findOrFail($validated['student_id']);
+            $student = Student::with('user')->lockForUpdate()->findOrFail($validated['student_id']);
             $globalDiscount = floatval($validated['discount'] ?? 0);
             $usesPerFeeDiscounts = ! empty($validated['pending_fees'])
                 || collect($validated['fee_structures'] ?? [])->contains(fn ($fee) => array_key_exists('discount', $fee));
@@ -379,10 +379,14 @@ class FeeCollectionController extends Controller
                 foreach ($pendingFeesInput as $pendingFeeInput) {
                     $feeId = $pendingFeeInput['id'];
                     $fee = FeeCollection::with(['student.user', 'feeType'])
+                        ->lockForUpdate()
                         ->findOrFail($feeId);
 
                     if ($fee->status === 'paid') {
                         throw new \Exception("Fee {$fee->feeType->name} has already been paid.");
+                    }
+                    if ($fee->status === 'cancelled') {
+                        throw new \Exception("Fee {$fee->feeType->name} has been cancelled.");
                     }
 
                     $feeDiscount = $usesPerFeeDiscounts
@@ -417,7 +421,8 @@ class FeeCollectionController extends Controller
                         $fee->fee_type_id,
                         $fee->month,
                         $fee->year,
-                        $fee->id
+                        $fee->id,
+                        $fee->academic_year_id
                     );
 
                     $monthName = ($fee->year && $fee->month)
@@ -546,13 +551,17 @@ class FeeCollectionController extends Controller
                         ];
                     }
                     $feesByType[$feeTypeKey]['amount'] += $feeData['amount'];
-                    $monthName = Carbon::create($feeData['year'], $feeData['month'], 1)->format('M Y');
-                    $feesByType[$feeTypeKey]['descriptions'][] = $monthName;
+                    if ($feeData['month'] && $feeData['year']) {
+                        $feesByType[$feeTypeKey]['descriptions'][] = Carbon::create($feeData['year'], $feeData['month'], 1)->format('M Y');
+                    }
                 }
 
                 // Create separate transaction for each fee type
                 foreach ($feesByType as $feeTypeData) {
-                    $description = "{$feeTypeData['fee_type_name']} from {$student->user->name} - ".implode(', ', $feeTypeData['descriptions']);
+                    $description = "{$feeTypeData['fee_type_name']} from {$student->user->name}";
+                    if ($feeTypeData['descriptions'] !== []) {
+                        $description .= ' - '.implode(', ', $feeTypeData['descriptions']);
+                    }
                     if (! empty($validated['remarks'])) {
                         $description .= " | {$validated['remarks']}";
                     }
@@ -1438,6 +1447,23 @@ class FeeCollectionController extends Controller
         float $feeDiscount,
         ?float $feeAmount = null
     ): FeeCollection {
+        $promotionFee = FeeCollection::query()
+            ->where('student_id', $studentId)
+            ->where('fee_type_id', $feeStructure->fee_type_id)
+            ->where('academic_year_id', $feeStructure->academic_year_id)
+            ->whereNotNull('student_promotion_id')
+            ->excludeCancelled()
+            ->first();
+
+        if ($promotionFee) {
+            $name = $feeStructure->feeType->name;
+            $message = $promotionFee->status === 'paid'
+                ? "Fee '{$name}' has already been paid for this session."
+                : "Fee '{$name}' already exists for this session. Select it from pending dues.";
+
+            throw new \Exception($message);
+        }
+
         if (FeeCollection::paidExistsForPeriod($studentId, $feeStructure->fee_type_id, $month, $year)) {
             $monthName = Carbon::create($year, $month, 1)->format('F Y');
             throw new \Exception("Fee '{$feeStructure->feeType->name}' for {$monthName} has already been paid.");

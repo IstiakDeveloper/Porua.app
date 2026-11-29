@@ -44,11 +44,11 @@ interface PromotionStudent {
     section_id: number | null;
     section_name: string | null;
     next_class_id: number | null;
-    next_class_name: string | null;
     default_section_id: number | null;
     result_status: string | null;
     result_summary: string | null;
-    suggested_roll?: string | null;
+    gpa: number | null;
+    obtained_marks: number | null;
     already_promoted: boolean;
 }
 
@@ -69,6 +69,7 @@ interface Preview {
 
 interface Decision {
     status: string;
+    classId: string;
     sectionId: string;
 }
 
@@ -78,21 +79,31 @@ interface Props {
 }
 
 function initialDecision(student: PromotionStudent): Decision {
-    if (student.next_class_id && student.default_section_id) {
-        return { status: 'promoted', sectionId: String(student.default_section_id) };
-    }
-
-    return { status: 'passed_out', sectionId: '' };
+    return {
+        status: student.next_class_id ? 'promoted' : '',
+        classId: student.next_class_id ? String(student.next_class_id) : '',
+        sectionId: student.default_section_id ? String(student.default_section_id) : '',
+    };
 }
 
-function sectionForStatus(student: PromotionStudent, status: string): string {
-    if (status === 'promoted') {
-        return student.default_section_id ? String(student.default_section_id) : '';
+function targetClassId(student: PromotionStudent, decision: Decision): number {
+    if (decision.status === 'detained') {
+        return student.class_id;
     }
-    if (status === 'detained') {
-        return student.section_id ? String(student.section_id) : '';
+    return decision.status === 'promoted' ? Number(decision.classId) : 0;
+}
+
+function defaultSection(student: PromotionStudent, target: SchoolClass | undefined): string {
+    if (!target?.sections.length) return '';
+
+    if (target.id === student.next_class_id && student.default_section_id) {
+        return String(student.default_section_id);
     }
-    return '';
+
+    const currentName = student.section_name?.trim().toLowerCase();
+    const matching = target.sections.find((section) => section.name.trim().toLowerCase() === currentName);
+    const first = target.sections.reduce((lowest, section) => section.id < lowest.id ? section : lowest);
+    return String((matching ?? first).id);
 }
 
 function assignRolls(
@@ -101,6 +112,7 @@ function assignRolls(
     selectedIds: number[],
     takenRolls: Record<string, number[]>,
 ): Record<number, string> {
+    const resultWeight: Record<string, number> = { pass: 3, fail: 2, absent: 1 };
     const groups = new Map<string, PromotionStudent[]>();
 
     selectedIds.forEach((id) => {
@@ -118,6 +130,13 @@ function assignRolls(
     groups.forEach((group, sectionId) => {
         const used = new Set((takenRolls[sectionId] || []).map((roll) => Number(roll)));
         const sorted = [...group].sort((a, b) => {
+            const byStatus = (resultWeight[b.result_status ?? ''] ?? 0) - (resultWeight[a.result_status ?? ''] ?? 0);
+            if (byStatus) return byStatus;
+            const byGpa = a.result_status === 'pass' ? (b.gpa ?? 0) - (a.gpa ?? 0) : 0;
+            if (byGpa) return byGpa;
+            const byMarks = (b.obtained_marks ?? 0) - (a.obtained_marks ?? 0);
+            if (byMarks) return byMarks;
+
             const left = `${a.first_name} ${a.last_name}`.trim().toLocaleLowerCase();
             const right = `${b.first_name} ${b.last_name}`.trim().toLocaleLowerCase();
             if (left < right) return -1;
@@ -163,6 +182,11 @@ export default function Create({ academicYears, classes }: Props) {
     const [errorMessage, setErrorMessage] = useState<string | null>(null);
     const [showConfirmModal, setShowConfirmModal] = useState(false);
 
+    const sessionLabel = (year: AcademicYear) => {
+        const duplicateName = academicYears.some((other) => other.id !== year.id && other.name === year.name);
+        return `${year.name}${duplicateName ? ` (ID ${year.id})` : ''}${year.is_current ? ' (Current)' : ''}`;
+    };
+
     const currentSections = useMemo(() => {
         if (!currentClassId) return [];
         return classes.find((item) => item.id === parseInt(currentClassId, 10))?.sections || [];
@@ -195,15 +219,15 @@ export default function Create({ academicYears, classes }: Props) {
         const names = new Map<number, string>();
         selectedStudents.forEach((id) => {
             const student = preview.students.find((item) => item.id === id);
-            const status = decisions[id]?.status;
-            if (!student || !status || status === 'passed_out') return;
-            const classId = status === 'detained' ? student.class_id : student.next_class_id;
-            const className = status === 'detained' ? student.class_name : student.next_class_name;
-            if (!classId || !className || preview.fee_structure_class_ids.includes(classId)) return;
+            const decision = decisions[id];
+            if (!student || !decision) return;
+            const classId = targetClassId(student, decision);
+            const className = classes.find((item) => item.id === classId)?.name;
+            if (!className || preview.fee_structure_class_ids.includes(classId)) return;
             names.set(classId, className);
         });
         return [...names.values()];
-    }, [preview, decisions, selectedStudents]);
+    }, [preview, decisions, selectedStudents, classes]);
 
     const counts = useMemo(() => {
         const tally = { promoted: 0, detained: 0, passed_out: 0 };
@@ -272,7 +296,7 @@ export default function Create({ academicYears, classes }: Props) {
             data.students.forEach((student) => {
                 const decision = initialDecision(student);
                 nextDecisions[student.id] = decision;
-                if (!student.already_promoted && decision.status === 'promoted') {
+                if (!student.already_promoted && decision.status === 'promoted' && decision.sectionId) {
                     nextSelected.push(student.id);
                 }
             });
@@ -314,26 +338,16 @@ export default function Create({ academicYears, classes }: Props) {
 
     const updateDecision = (student: PromotionStudent, patch: Partial<Decision>) => {
         setDecisions((current) => {
-            const existing = current[student.id] ?? { status: '', sectionId: '' };
+            const existing = current[student.id] ?? initialDecision(student);
             const next = { ...existing, ...patch };
-            if (patch.status) {
-                next.sectionId = sectionForStatus(student, patch.status);
+            if (patch.status !== undefined || patch.classId !== undefined) {
+                const target = classes.find((item) => item.id === targetClassId(student, next));
+                next.sectionId = next.status === 'detained' && student.section_id
+                    ? String(student.section_id)
+                    : defaultSection(student, target);
             }
             return { ...current, [student.id]: next };
         });
-    };
-
-    const sectionsFor = (student: PromotionStudent, status: string): Array<{ id: number; name: string }> => {
-        const classId = status === 'promoted' ? student.next_class_id : status === 'detained' ? student.class_id : null;
-        if (!classId) return [];
-        return classes.find((item) => item.id === classId)?.sections ?? [];
-    };
-
-    const destinationName = (student: PromotionStudent, status: string): string => {
-        if (status === 'passed_out') return 'Passed out';
-        if (status === 'detained') return student.class_name || 'Same class';
-        if (status === 'promoted') return student.next_class_name || 'No next class';
-        return '—';
     };
 
     const handlePromoteClick = (event: FormEvent) => {
@@ -348,6 +362,11 @@ export default function Create({ academicYears, classes }: Props) {
         const missingDecision = selectedStudents.filter((id) => !decisions[id]?.status);
         if (missingDecision.length > 0) {
             setErrorMessage('Choose Promoted, Detained, or Passed out for every selected student.');
+            return;
+        }
+
+        if (selectedStudents.some((id) => decisions[id].status === 'promoted' && !decisions[id].classId)) {
+            setErrorMessage('Choose a target class for every promoted student.');
             return;
         }
 
@@ -379,6 +398,7 @@ export default function Create({ academicYears, classes }: Props) {
                 decisions: selectedStudents.map((id) => ({
                     student_id: id,
                     status: decisions[id].status,
+                    to_class_id: decisions[id].status === 'promoted' ? Number(decisions[id].classId) : null,
                     to_section_id: decisions[id].status === 'passed_out' ? null : Number(decisions[id].sectionId),
                 })),
             },
@@ -440,7 +460,7 @@ export default function Create({ academicYears, classes }: Props) {
                                 >
                                     <option value="">Choose Year</option>
                                     {academicYears.map((year) => (
-                                        <option key={year.id} value={year.id}>{year.name} {year.is_current ? '(Current)' : ''}</option>
+                                        <option key={year.id} value={year.id}>{sessionLabel(year)}</option>
                                     ))}
                                 </select>
                             </div>
@@ -476,7 +496,7 @@ export default function Create({ academicYears, classes }: Props) {
                                 >
                                     <option value="">Choose Year</option>
                                     {academicYears.map((year) => (
-                                        <option key={year.id} value={year.id}>{year.name} {year.is_current ? '(Current)' : ''}</option>
+                                        <option key={year.id} value={year.id}>{sessionLabel(year)}</option>
                                     ))}
                                 </select>
                             </div>
@@ -535,9 +555,10 @@ export default function Create({ academicYears, classes }: Props) {
 
                             <div className="divide-y divide-slate-100">
                                 {filteredStudents.map((student) => {
-                                    const decision = decisions[student.id] ?? { status: '', sectionId: '' };
+                                    const decision = decisions[student.id] ?? initialDecision(student);
                                     const selected = selectedStudents.includes(student.id);
-                                    const sectionOptions = sectionsFor(student, decision.status);
+                                    const destination = classes.find((item) => item.id === targetClassId(student, decision));
+                                    const sectionOptions = destination?.sections ?? [];
                                     return (
                                         <div key={student.id} className={`p-3 ${selected ? 'bg-indigo-50/40' : ''} ${student.already_promoted ? 'opacity-60' : ''}`}>
                                             <div className="flex flex-col lg:flex-row lg:items-center gap-3">
@@ -559,7 +580,7 @@ export default function Create({ academicYears, classes }: Props) {
                                                     <div className="min-w-0">
                                                         <p className="text-xs font-semibold text-slate-900 truncate">{student.first_name} {student.last_name}</p>
                                                         <p className="text-[11px] text-slate-400 font-mono truncate">
-                                                            {student.class_name || 'No class'}{student.section_name ? ` · ${student.section_name}` : ''} · Adm: {student.admission_number}{student.roll_number ? ` · Roll ${student.roll_number}` : ''}{student.suggested_roll ? ` · Next roll ${student.suggested_roll}` : ''}
+                                                            {student.class_name || 'No class'}{student.section_name ? ` · ${student.section_name}` : ''} · Adm: {student.admission_number}{student.roll_number ? ` · Roll ${student.roll_number}` : ''}
                                                         </p>
                                                     </div>
                                                 </div>
@@ -584,20 +605,36 @@ export default function Create({ academicYears, classes }: Props) {
                                                         className="text-xs px-2.5 py-1.5 border border-slate-200 rounded-lg bg-white disabled:bg-slate-50"
                                                     >
                                                         <option value="">Choose decision</option>
-                                                        <option value="promoted" disabled={!student.next_class_id}>Promoted</option>
+                                                        <option value="promoted">Promoted</option>
                                                         <option value="detained">Detained</option>
                                                         <option value="passed_out">Passed out</option>
                                                     </select>
-                                                    <div className="text-xs px-2.5 py-1.5 rounded-lg bg-slate-50 border border-slate-100 text-slate-700">
-                                                        <span className="text-slate-400">To </span>{destinationName(student, decision.status)}
-                                                    </div>
+                                                    {decision.status === 'promoted' ? (
+                                                        <select
+                                                            aria-label={`Target class for ${student.first_name} ${student.last_name}`}
+                                                            value={decision.classId}
+                                                            disabled={student.already_promoted}
+                                                            onChange={(event) => updateDecision(student, { classId: event.target.value })}
+                                                            className="text-xs px-2.5 py-1.5 border border-slate-200 rounded-lg bg-white disabled:bg-slate-50"
+                                                        >
+                                                            <option value="">Choose target class</option>
+                                                            {classes.filter((item) => item.id !== student.class_id).map((item) => (
+                                                                <option key={item.id} value={item.id}>{item.name}</option>
+                                                            ))}
+                                                        </select>
+                                                    ) : (
+                                                        <div className="text-xs px-2.5 py-1.5 rounded-lg bg-slate-50 border border-slate-100 text-slate-700">
+                                                            {decision.status === 'detained' ? student.class_name : '—'}
+                                                        </div>
+                                                    )}
                                                     {decision.status === 'promoted' || decision.status === 'detained' ? (
                                                         <select
                                                             value={decision.sectionId}
+                                                            disabled={student.already_promoted || sectionOptions.length === 0}
                                                             onChange={(event) => updateDecision(student, { sectionId: event.target.value })}
                                                             className="text-xs px-2.5 py-1.5 border border-slate-200 rounded-lg bg-white"
                                                         >
-                                                            <option value="">Section</option>
+                                                            <option value="">{destination && !sectionOptions.length ? 'No sections' : 'Section'}</option>
                                                             {sectionOptions.map((section) => (
                                                                 <option key={section.id} value={section.id}>{section.name}</option>
                                                             ))}
@@ -691,11 +728,16 @@ export default function Create({ academicYears, classes }: Props) {
                                 </p>
                             </div>
                             <div className="bg-slate-50 rounded-xl p-3 border border-slate-200/70 text-xs space-y-1">
-                                <div className="flex justify-between"><span className="text-slate-500">Promoted</span><span className="font-semibold text-slate-800">{counts.promoted} to the next class</span></div>
+                                <div className="flex justify-between"><span className="text-slate-500">Promoted</span><span className="font-semibold text-slate-800">{counts.promoted}</span></div>
                                 <div className="flex justify-between"><span className="text-slate-500">Detained</span><span className="font-semibold text-slate-800">{counts.detained} stay in their class</span></div>
                                 <div className="flex justify-between"><span className="text-slate-500">Passed out</span><span className="font-semibold text-slate-800">{counts.passed_out}</span></div>
-                                <div className="flex justify-between"><span className="text-slate-500">Target session</span><span className="font-semibold text-slate-800">{selectedToYear?.name}</span></div>
+                                <div className="flex justify-between"><span className="text-slate-500">Target session</span><span className="font-semibold text-slate-800">{selectedToYear && sessionLabel(selectedToYear)}</span></div>
                             </div>
+                            {counts.promoted > 0 && (
+                                <p className="text-[11px] text-slate-600">
+                                    Promoted students receive a pending admission fee when it is configured for their target class and session.
+                                </p>
+                            )}
                             {preview?.source_year_is_current && (
                                 <p className="text-[11px] text-amber-800 bg-amber-50 border border-amber-200 rounded-lg p-2">
                                     {selectedFromYear?.name} is still current. Generate its last monthly fees before this promotion, or these students will be left out of that fee run.

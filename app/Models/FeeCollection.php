@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Database\QueryException;
 use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
@@ -20,6 +21,7 @@ class FeeCollection extends Model
         'student_id',
         'fee_type_id',
         'academic_year_id',
+        'student_promotion_id',
         'account_id',
         'accounting_transaction_id',
         'batch_id',
@@ -242,13 +244,14 @@ class FeeCollection extends Model
         return $this->payment_date;
     }
 
-    public static function periodQuery(int $studentId, int $feeTypeId, ?int $month = null, ?int $year = null): Builder
+    public static function periodQuery(int $studentId, int $feeTypeId, ?int $month = null, ?int $year = null, ?int $academicYearId = null): Builder
     {
         return static::query()
             ->where('student_id', $studentId)
             ->where('fee_type_id', $feeTypeId)
             ->when($month !== null, fn ($q) => $q->where('month', $month), fn ($q) => $q->whereNull('month'))
-            ->when($year !== null, fn ($q) => $q->where('year', $year), fn ($q) => $q->whereNull('year'));
+            ->when($year !== null, fn ($q) => $q->where('year', $year), fn ($q) => $q->whereNull('year'))
+            ->when($academicYearId !== null && $month === null && $year === null, fn ($q) => $q->where('academic_year_id', $academicYearId));
     }
 
     public static function activeExistsForPeriod(int $studentId, int $feeTypeId, ?int $month = null, ?int $year = null): bool
@@ -290,6 +293,29 @@ class FeeCollection extends Model
         });
     }
 
+    public static function createPendingForSessionIfAbsent(array $attributes): bool
+    {
+        return DB::transaction(function () use ($attributes) {
+            Student::query()->lockForUpdate()->findOrFail($attributes['student_id']);
+
+            $existingFee = static::query()
+                ->where('student_id', $attributes['student_id'])
+                ->where('fee_type_id', $attributes['fee_type_id'])
+                ->where('academic_year_id', $attributes['academic_year_id'])
+                ->excludeCancelled()
+                ->lockForUpdate()
+                ->first(['id']);
+
+            if ($existingFee) {
+                return false;
+            }
+
+            static::create($attributes);
+
+            return true;
+        });
+    }
+
     public static function paidExistsForPeriod(int $studentId, int $feeTypeId, ?int $month = null, ?int $year = null): bool
     {
         return static::periodQuery($studentId, $feeTypeId, $month, $year)
@@ -310,36 +336,45 @@ class FeeCollection extends Model
         int $feeTypeId,
         ?int $month = null,
         ?int $year = null,
-        ?int $exceptId = null
+        ?int $exceptId = null,
+        ?int $academicYearId = null
     ): int {
-        return static::periodQuery($studentId, $feeTypeId, $month, $year)
+        return static::periodQuery($studentId, $feeTypeId, $month, $year, $academicYearId)
             ->unpaid()
             ->when($exceptId, fn (Builder $q) => $q->where('id', '!=', $exceptId))
             ->update(['status' => 'cancelled']);
     }
 
+    public static function unpaidPeriodDuplicateGroups(): Collection
+    {
+        $session = 'CASE WHEN month IS NULL AND year IS NULL THEN academic_year_id END';
+
+        return DB::table('fee_collections')
+            ->whereNull('deleted_at')
+            ->whereIn('status', ['pending', 'partial', 'overdue'])
+            ->select('student_id', 'fee_type_id', 'month', 'year')
+            ->selectRaw("$session AS session_id, MIN(id) AS keep_id")
+            ->groupBy('student_id', 'fee_type_id', 'month', 'year')
+            ->groupByRaw($session)
+            ->havingRaw('COUNT(*) > 1')
+            ->get();
+    }
+
     /**
-     * Keep the oldest unpaid row per student/type/month/year and cancel the rest.
+     * Keep the oldest unpaid row per fee period and cancel the rest.
      */
     public static function cancelAllUnpaidPeriodDuplicates(): int
     {
-        $groups = DB::table('fee_collections')
-            ->whereNull('deleted_at')
-            ->whereIn('status', ['pending', 'partial', 'overdue'])
-            ->select('student_id', 'fee_type_id', 'month', 'year', DB::raw('MIN(id) as keep_id'))
-            ->groupBy('student_id', 'fee_type_id', 'month', 'year')
-            ->havingRaw('COUNT(*) > 1')
-            ->get();
-
         $cancelled = 0;
 
-        foreach ($groups as $group) {
+        foreach (static::unpaidPeriodDuplicateGroups() as $group) {
             $cancelled += static::cancelUnpaidDuplicatesForPeriod(
                 (int) $group->student_id,
                 (int) $group->fee_type_id,
                 $group->month !== null ? (int) $group->month : null,
                 $group->year !== null ? (int) $group->year : null,
-                (int) $group->keep_id
+                (int) $group->keep_id,
+                $group->session_id !== null ? (int) $group->session_id : null
             );
         }
 

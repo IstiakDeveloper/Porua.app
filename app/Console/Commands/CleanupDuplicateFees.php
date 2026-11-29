@@ -4,7 +4,6 @@ namespace App\Console\Commands;
 
 use App\Models\FeeCollection;
 use Illuminate\Console\Command;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 class CleanupDuplicateFees extends Command
@@ -72,23 +71,16 @@ class CleanupDuplicateFees extends Command
 
     private function unpaidPeriodDuplicateRows()
     {
-        $groups = DB::table('fee_collections')
-            ->whereNull('deleted_at')
-            ->whereIn('status', ['pending', 'partial', 'overdue'])
-            ->select('student_id', 'fee_type_id', 'month', 'year', DB::raw('MIN(id) as keep_id'))
-            ->groupBy('student_id', 'fee_type_id', 'month', 'year')
-            ->havingRaw('COUNT(*) > 1')
-            ->get();
-
         $rows = collect();
 
-        foreach ($groups as $group) {
+        foreach (FeeCollection::unpaidPeriodDuplicateGroups() as $group) {
             $duplicates = FeeCollection::with(['student.user', 'feeType'])
                 ->periodQuery(
                     (int) $group->student_id,
                     (int) $group->fee_type_id,
                     $group->month !== null ? (int) $group->month : null,
-                    $group->year !== null ? (int) $group->year : null
+                    $group->year !== null ? (int) $group->year : null,
+                    $group->session_id !== null ? (int) $group->session_id : null
                 )
                 ->unpaid()
                 ->where('id', '!=', $group->keep_id)

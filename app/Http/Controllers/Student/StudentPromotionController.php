@@ -63,12 +63,20 @@ class StudentPromotionController extends Controller
             'decisions' => 'required|array|min:1',
             'decisions.*.student_id' => 'required|integer|exists:students,id',
             'decisions.*.status' => 'required|in:promoted,detained,passed_out',
+            'decisions.*.to_class_id' => 'nullable|integer',
             'decisions.*.to_section_id' => 'nullable|integer|exists:sections,id',
         ]);
 
         $result = $this->promotions->promote($validated, (int) $request->user()->id);
 
         $message = $result['count'].' '.($result['count'] === 1 ? 'student' : 'students').' updated successfully';
+        if ($result['admission_fee_count'] > 0) {
+            $count = $result['admission_fee_count'];
+            $message .= '. '.$count.' '.($count === 1 ? 'admission fee due' : 'admission fee dues').' generated';
+        }
+        if ($result['missing_admission_classes'] !== []) {
+            $message .= '. No admission fee configured for '.implode(', ', $result['missing_admission_classes']).' in the target session';
+        }
         if ($result['missing_fee_classes'] !== []) {
             $message .= '. No fee structure for '.implode(', ', $result['missing_fee_classes']).' in the target year, so monthly fees will not generate for that class until a structure is added.';
         }
