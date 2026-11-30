@@ -347,15 +347,17 @@ class FeeCollection extends Model
 
     public static function unpaidPeriodDuplicateGroups(): Collection
     {
-        $session = 'CASE WHEN month IS NULL AND year IS NULL THEN academic_year_id END';
-
-        return DB::table('fee_collections')
+        $inner = DB::table('fee_collections')
             ->whereNull('deleted_at')
             ->whereIn('status', ['pending', 'partial', 'overdue'])
-            ->select('student_id', 'fee_type_id', 'month', 'year')
-            ->selectRaw("$session AS session_id, MIN(id) AS keep_id")
-            ->groupBy('student_id', 'fee_type_id', 'month', 'year')
-            ->groupByRaw($session)
+            ->select('id', 'student_id', 'fee_type_id', 'month', 'year')
+            ->selectRaw('CASE WHEN month IS NULL AND year IS NULL THEN academic_year_id END AS session_id');
+
+        return DB::query()
+            ->fromSub($inner, 'unpaid_fees')
+            ->select('student_id', 'fee_type_id', 'month', 'year', 'session_id')
+            ->selectRaw('MIN(id) AS keep_id')
+            ->groupBy('student_id', 'fee_type_id', 'month', 'year', 'session_id')
             ->havingRaw('COUNT(*) > 1')
             ->get();
     }
