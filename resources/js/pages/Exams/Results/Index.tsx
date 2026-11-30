@@ -1,10 +1,10 @@
-import React, { useState } from 'react';
+import React, { FormEvent, useEffect, useMemo, useRef, useState } from 'react';
 import { Head, Link, router } from '@inertiajs/react';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import Button from '@/Components/Button';
-import Badge from '@/Components/Badge';
 import DeleteModal from '@/Components/DeleteModal';
 import IndexPagination from '@/Components/IndexPagination';
+import FormPageHeader from '@/Components/FormPageHeader';
 import Modal from '@/Components/Modal';
 import {
     Trophy,
@@ -12,474 +12,619 @@ import {
     CheckCircle2,
     XCircle,
     Search,
-    Sparkles,
     Trash2,
     Send,
-    Award,
     Calculator,
     BarChart3,
-    GraduationCap,
     Printer,
+    RotateCcw,
+    ShieldCheck,
+    LockOpen,
+    X,
+    FileSpreadsheet,
 } from 'lucide-react';
-import { Result, PaginatedData, ResultFilters, Exam, SchoolClass } from '@/types/exam';
+import { Result, PaginatedData, Exam, SchoolClass } from '@/types/exam';
+
+interface SectionItem {
+    id: number;
+    name: string;
+    class_id: number;
+}
+
+interface CohortStats {
+    total: number;
+    passed: number;
+    failed: number;
+    published: number;
+    draft: number;
+    avg_percentage: number;
+}
+
+interface WorkflowState {
+    marks_count: number;
+    verified_marks_count: number;
+    generated_count: number;
+    published_count: number;
+}
 
 interface IndexProps {
     results: PaginatedData<Result>;
-    filters?: ResultFilters;
+    filters?: {
+        exam_id?: string;
+        class_id?: string;
+        section_id?: string;
+        search?: string;
+        status_tab?: string;
+    };
     exams: Exam[];
     classes: SchoolClass[];
+    sections?: SectionItem[];
+    stats?: CohortStats;
+    workflow?: WorkflowState | null;
 }
 
-export default function Index({ results, filters, exams, classes }: IndexProps) {
-    const [examId, setExamId] = useState<string>(filters?.exam_id?.toString() || '');
-    const [classId, setClassId] = useState<string>(filters?.class_id?.toString() || '');
-    const [searchTerm, setSearchTerm] = useState('');
+export default function Index({
+    results,
+    filters = {},
+    exams,
+    classes,
+    sections = [],
+    stats,
+    workflow,
+}: IndexProps) {
+    const [examId, setExamId] = useState<string>(filters.exam_id?.toString() || '');
+    const [classId, setClassId] = useState<string>(filters.class_id?.toString() || '');
+    const [sectionId, setSectionId] = useState<string>(filters.section_id?.toString() || '');
+    const [statusTab, setStatusTab] = useState<string>(filters.status_tab || 'all');
+    const [searchTerm, setSearchTerm] = useState<string>(filters.search || '');
+
     const [deleteModal, setDeleteModal] = useState<{ isOpen: boolean; id: number | null; name: string }>({
         isOpen: false,
         id: null,
         name: '',
     });
     const [isDeleting, setIsDeleting] = useState(false);
-    const [isGenerating, setIsGenerating] = useState(false);
-    const [isPublishing, setIsPublishing] = useState(false);
-    const [pendingAction, setPendingAction] = useState<'generate' | 'publish' | 'verify' | null>(null);
-    const [isVerifying, setIsVerifying] = useState(false);
-    const [actionError, setActionError] = useState('');
+    const [pendingAction, setPendingAction] = useState<
+        'verify' | 'generate' | 'publish' | 'unpublish' | null
+    >(null);
+    const [modalExamId, setModalExamId] = useState<string>('');
+    const [modalClassId, setModalClassId] = useState<string>('');
+    const [modalError, setModalError] = useState<string>('');
+    const [isActionRunning, setIsActionRunning] = useState(false);
 
-    const handleFilter = (newExamId: string, newClassId: string) => {
+    const availableSections = useMemo(
+        () => sections.filter((s) => s.class_id.toString() === classId),
+        [sections, classId]
+    );
+
+    const applyFilters = (
+        overrides: Partial<{
+            exam_id: string;
+            class_id: string;
+            section_id: string;
+            search: string;
+            status_tab: string;
+        }> = {}
+    ) => {
+        const nextExam = overrides.exam_id ?? examId;
+        const nextClass = overrides.class_id ?? classId;
+        const nextSection = overrides.section_id ?? sectionId;
+        const nextSearch = overrides.search ?? searchTerm;
+        const nextTab = overrides.status_tab ?? statusTab;
+
         router.get(
             '/results',
-            { exam_id: newExamId, class_id: newClassId },
-            { preserveState: true }
+            {
+                exam_id: nextExam || undefined,
+                class_id: nextClass || undefined,
+                section_id: nextSection || undefined,
+                search: nextSearch || undefined,
+                status_tab: nextTab !== 'all' ? nextTab : undefined,
+            },
+            { preserveState: true, replace: true }
         );
     };
 
-    const requireSelection = () => {
-        if (!examId || !classId) {
-            setActionError('Select both an examination and a class before continuing.');
-            return false;
-        }
-        setActionError('');
-        return true;
-    };
-
-    const handleGenerate = () => {
-        if (!requireSelection()) {
+    const isFirstRender = useRef(true);
+    useEffect(() => {
+        if (isFirstRender.current) {
+            isFirstRender.current = false;
             return;
         }
-        setPendingAction('generate');
+        const timer = setTimeout(() => {
+            applyFilters();
+        }, 300);
+        return () => clearTimeout(timer);
+    }, [searchTerm]);
+
+    const handleResetFilters = () => {
+        setExamId('');
+        setClassId('');
+        setSectionId('');
+        setStatusTab('all');
+        setSearchTerm('');
+        router.get('/results');
     };
 
-    const handlePublish = () => {
-        if (!requireSelection()) {
-            return;
-        }
-        setPendingAction('publish');
+    const openActionModal = (action: 'verify' | 'generate' | 'publish' | 'unpublish') => {
+        setModalExamId(examId || '');
+        setModalClassId(classId || '');
+        setModalError('');
+        setPendingAction(action);
     };
 
-    const confirmPendingAction = () => {
-        if (pendingAction === 'generate') {
-            setIsGenerating(true);
-            router.post(
-                '/results/generate',
-                { exam_id: examId, class_id: classId },
-                {
-                    onFinish: () => {
-                        setIsGenerating(false);
-                        setPendingAction(null);
-                    },
-                }
-            );
-            return;
-        }
+    const confirmPendingAction = (e: FormEvent) => {
+        e.preventDefault();
+        if (!pendingAction || !modalExamId || !modalClassId) return;
+        setIsActionRunning(true);
+        setModalError('');
 
-        if (pendingAction === 'publish') {
-            setIsPublishing(true);
-            router.post(
-                '/results/publish',
-                { exam_id: examId, class_id: classId },
-                {
-                    onFinish: () => {
-                        setIsPublishing(false);
-                        setPendingAction(null);
-                    },
-                }
-            );
-            return;
-        }
+        const endpointMap = {
+            verify: '/marks/verify',
+            generate: '/results/generate',
+            publish: '/results/publish',
+            unpublish: '/results/unpublish',
+        };
 
-        if (pendingAction === 'verify') {
-            setIsVerifying(true);
-            router.post(
-                '/marks/verify',
-                { exam_id: examId, class_id: classId },
-                {
-                    onFinish: () => {
-                        setIsVerifying(false);
-                        setPendingAction(null);
-                    },
-                }
-            );
-        }
-    };
-
-    const handleDeleteClick = (id: number, name: string) => {
-        setDeleteModal({ isOpen: true, id, name });
+        router.post(
+            endpointMap[pendingAction],
+            { exam_id: modalExamId, class_id: modalClassId },
+            {
+                preserveScroll: true,
+                onError: (errs) => {
+                    const first = Object.values(errs)[0];
+                    setModalError(first ? String(first) : 'Action failed. Please try again.');
+                    setIsActionRunning(false);
+                },
+                onSuccess: () => {
+                    setIsActionRunning(false);
+                    setPendingAction(null);
+                },
+                onFinish: () => {
+                    setIsActionRunning(false);
+                },
+            }
+        );
     };
 
     const handleDeleteConfirm = () => {
-        if (deleteModal.id) {
-            setIsDeleting(true);
-            router.delete(`/results/${deleteModal.id}`, {
-                onFinish: () => {
-                    setIsDeleting(false);
-                    setDeleteModal({ isOpen: false, id: null, name: '' });
-                },
-            });
-        }
+        if (!deleteModal.id) return;
+        setIsDeleting(true);
+        router.delete(`/results/${deleteModal.id}`, {
+            onFinish: () => {
+                setIsDeleting(false);
+                setDeleteModal({ isOpen: false, id: null, name: '' });
+            },
+        });
     };
 
     const data = results.data ?? [];
-    const filteredData = data.filter((r) => {
-        const query = searchTerm.toLowerCase();
-        const studentName = r.student?.user?.name?.toLowerCase() || '';
-        const rollStr = r.student?.roll_number?.toString() || '';
-        return !searchTerm || studentName.includes(query) || rollStr.includes(query);
-    });
-
-    const totalCount = results.total ?? data.length;
-    const passCount = data.filter((r) => r.status === 'pass').length;
-    const failCount = data.filter((r) => r.status === 'fail').length;
-    const avgPercentage =
-        data.length > 0
-            ? Math.round(
-                  (data.reduce((sum, r) => sum + (parseFloat(r.percentage as any) || 0), 0) /
-                      data.length) *
-                      10
-              ) / 10
-            : 0;
-
-    const getGradeBadge = (grade: string) => {
-        const colors: Record<string, string> = {
-            'A+': 'bg-emerald-100 text-emerald-800 border-emerald-300 font-bold',
-            'A': 'bg-teal-100 text-teal-800 border-teal-300 font-semibold',
-            'A-': 'bg-cyan-100 text-cyan-800 border-cyan-300',
-            'B': 'bg-blue-100 text-blue-800 border-blue-300',
-            'C': 'bg-amber-100 text-amber-800 border-amber-300',
-            'D': 'bg-orange-100 text-orange-800 border-orange-300',
-            'F': 'bg-red-100 text-red-800 border-red-300 font-bold',
-        };
-        return (
-            <span
-                className={`inline-flex items-center px-2 py-0.5 rounded text-xs border ${
-                    colors[grade] || 'bg-slate-100 text-slate-700'
-                }`}
-            >
-                {grade}
-            </span>
-        );
+    const cohort: CohortStats = stats ?? {
+        total: results.total ?? data.length,
+        passed: data.filter((r) => r.result_status === 'pass').length,
+        failed: data.filter((r) => r.result_status !== 'pass').length,
+        published: data.filter((r) => r.is_published).length,
+        draft: data.filter((r) => !r.is_published).length,
+        avg_percentage: 0,
     };
 
-    const hasPagination =
-        (results.last_page ?? 1) > 1 && Array.isArray(results.links) && results.links.length > 0;
+    const passRate = cohort.total > 0 ? Math.round((cohort.passed / cohort.total) * 100) : 0;
+    const hasPagination = Boolean(results.links && results.links.length > 3);
+    const hasActiveFilters = Boolean(
+        examId || classId || sectionId || searchTerm || statusTab !== 'all'
+    );
+
+    const tabulationUrl =
+        examId && classId
+            ? `/results/tabulation?exam_id=${examId}&class_id=${classId}${sectionId ? `&section_id=${sectionId}` : ''}`
+            : '/results/tabulation';
 
     return (
         <AuthenticatedLayout>
-            <Head title="Exam Results" />
+            <Head title="Exam Results & Merit List" />
 
-            <div className="space-y-6">
-                {/* Header */}
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                    <div>
-                        <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium bg-emerald-50 text-emerald-700 border border-emerald-200/60 mb-1.5">
-                            <Trophy className="w-3 h-3 text-emerald-600" />
-                            <span>Examination Module</span>
-                        </div>
-                        <h1 className="text-2xl sm:text-3xl font-bold tracking-tight bg-gradient-to-r from-slate-900 via-emerald-950 to-emerald-800 bg-clip-text text-transparent">
-                            Exam Results & Tabulation
-                        </h1>
-                        <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
-                            Auto-calculate GPA, merit rankings, publish scorecards, and review student grades
-                        </p>
-                    </div>
-                    <div className="flex items-center gap-2 flex-wrap">
-                        <Link href={`/results/tabulation?exam_id=${examId}&class_id=${classId}`}>
+            <div className="space-y-4 pb-10">
+                <FormPageHeader
+                    badge="Result Processing"
+                    title="Exam Results & Merit List"
+                    subtitle="Verify marks, generate class merit positions, and publish student report cards"
+                    badgeIcon={<Trophy className="w-3.5 h-3.5 text-emerald-600" />}
+                    actionSlot={
+                        <div className="flex flex-wrap items-center gap-2">
                             <Button
-                                size="md"
-                                variant="outline"
-                                icon={<Award className="w-4 h-4 text-indigo-600" />}
-                                className="border-indigo-200 text-indigo-700 hover:bg-indigo-50"
+                                size="sm"
+                                variant="secondary"
+                                onClick={() => openActionModal('verify')}
+                                icon={<ShieldCheck className="w-3.5 h-3.5 text-blue-600" />}
                             >
-                                Tabulation Sheet
+                                Verify Marks
                             </Button>
-                        </Link>
-                        <Button
-                            size="md"
-                            variant="outline"
-                            onClick={() => {
-                                if (!requireSelection()) return;
-                                setPendingAction('verify');
-                            }}
-                            loading={isVerifying}
-                        >
-                            Verify Marks
-                        </Button>
-                        <Button
-                            size="md"
-                            variant="outline"
-                            onClick={handleGenerate}
-                            loading={isGenerating}
-                            icon={<Sparkles className="w-4 h-4 text-emerald-600" />}
-                        >
-                            Generate Results
-                        </Button>
-                        <Button
-                            size="md"
-                            onClick={handlePublish}
-                            loading={isPublishing}
-                            icon={<Send className="w-4 h-4" />}
-                            className="bg-emerald-600 hover:bg-emerald-700 shadow-sm shadow-emerald-600/20"
-                        >
-                            Publish Results
-                        </Button>
+                            <Button
+                                size="sm"
+                                variant="secondary"
+                                onClick={() => openActionModal('generate')}
+                                icon={<Calculator className="w-3.5 h-3.5 text-amber-600" />}
+                            >
+                                Generate Results
+                            </Button>
+                            <Button
+                                size="sm"
+                                className="bg-emerald-600 hover:bg-emerald-700 text-white"
+                                onClick={() => openActionModal('publish')}
+                                icon={<Send className="w-3.5 h-3.5" />}
+                            >
+                                Publish
+                            </Button>
+                            {workflow && workflow.published_count > 0 && (
+                                <Button
+                                    size="sm"
+                                    variant="outline"
+                                    onClick={() => openActionModal('unpublish')}
+                                    icon={<LockOpen className="w-3.5 h-3.5 text-rose-600" />}
+                                >
+                                    Unpublish
+                                </Button>
+                            )}
+                            <Link href={tabulationUrl}>
+                                <Button
+                                    size="sm"
+                                    variant="secondary"
+                                    icon={<FileSpreadsheet className="w-3.5 h-3.5" />}
+                                >
+                                    Tabulation
+                                </Button>
+                            </Link>
+                        </div>
+                    }
+                />
+
+                {/* Cohort Summary Cards */}
+                <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+                    <div className="bg-white rounded-xl border border-slate-200/80 p-3 shadow-xs flex items-center justify-between">
+                        <div>
+                            <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                                Total Evaluated
+                            </p>
+                            <p className="text-base sm:text-lg font-bold text-slate-900 mt-0.5">
+                                {cohort.total}
+                            </p>
+                        </div>
+                        <div className="p-2 rounded-lg bg-emerald-50 text-emerald-600">
+                            <Trophy className="w-4 h-4" />
+                        </div>
+                    </div>
+
+                    <div className="bg-white rounded-xl border border-emerald-200/70 p-3 shadow-xs flex items-center justify-between">
+                        <div>
+                            <p className="text-[10px] font-semibold uppercase tracking-wider text-emerald-600">
+                                Pass Rate
+                            </p>
+                            <p className="text-base sm:text-lg font-bold text-slate-900 mt-0.5">
+                                {passRate}%{' '}
+                                <span className="text-xs font-normal text-slate-500">
+                                    ({cohort.passed})
+                                </span>
+                            </p>
+                        </div>
+                        <div className="p-2 rounded-lg bg-teal-50 text-teal-600">
+                            <CheckCircle2 className="w-4 h-4" />
+                        </div>
+                    </div>
+
+                    <div className="bg-white rounded-xl border border-slate-200/80 p-3 shadow-xs flex items-center justify-between">
+                        <div>
+                            <p className="text-[10px] font-semibold uppercase tracking-wider text-rose-600">
+                                Failed
+                            </p>
+                            <p className="text-base sm:text-lg font-bold text-slate-900 mt-0.5">
+                                {cohort.failed}
+                            </p>
+                        </div>
+                        <div className="p-2 rounded-lg bg-rose-50 text-rose-600">
+                            <XCircle className="w-4 h-4" />
+                        </div>
+                    </div>
+
+                    <div className="bg-white rounded-xl border border-slate-200/80 p-3 shadow-xs flex items-center justify-between">
+                        <div>
+                            <p className="text-[10px] font-semibold uppercase tracking-wider text-blue-600">
+                                Avg Score
+                            </p>
+                            <p className="text-base sm:text-lg font-bold text-slate-900 mt-0.5">
+                                {cohort.avg_percentage}%
+                            </p>
+                        </div>
+                        <div className="p-2 rounded-lg bg-blue-50 text-blue-600">
+                            <BarChart3 className="w-4 h-4" />
+                        </div>
                     </div>
                 </div>
 
-                {/* KPI Metrics */}
-                <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-                    <div className="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-xs">
-                        <div className="flex items-center justify-between">
-                            <p className="text-xs font-medium text-slate-500 uppercase tracking-wider">Total Evaluated</p>
-                            <div className="p-2 bg-emerald-50 text-emerald-600 rounded-xl">
-                                <Trophy className="w-4 h-4" />
+                {/* Main Table Card */}
+                <div className="bg-white rounded-xl border border-slate-200/80 shadow-xs overflow-hidden">
+                    {/* Status Tabs + Filter Row */}
+                    <div className="p-3.5 border-b border-slate-100 space-y-3">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                            {[
+                                { key: 'all', label: 'All', count: cohort.total },
+                                { key: 'passed', label: 'Passed', count: cohort.passed },
+                                { key: 'failed', label: 'Failed', count: cohort.failed },
+                                { key: 'published', label: 'Published', count: cohort.published },
+                                { key: 'draft', label: 'Draft', count: cohort.draft },
+                            ].map((tab) => {
+                                const isActive = statusTab === tab.key;
+                                return (
+                                    <button
+                                        key={tab.key}
+                                        type="button"
+                                        onClick={() => {
+                                            setStatusTab(tab.key);
+                                            applyFilters({ status_tab: tab.key });
+                                        }}
+                                        className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold transition-colors ${
+                                            isActive
+                                                ? 'bg-slate-900 text-white'
+                                                : 'bg-slate-100 text-slate-600 hover:bg-slate-200/70'
+                                        }`}
+                                    >
+                                        <span>{tab.label}</span>
+                                        <span
+                                            className={`px-1.5 rounded-full text-[10px] ${
+                                                isActive ? 'bg-white/20 text-white' : 'bg-white text-slate-600'
+                                            }`}
+                                        >
+                                            {tab.count}
+                                        </span>
+                                    </button>
+                                );
+                            })}
+                        </div>
+
+                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5">
+                            <div className="relative lg:col-span-2">
+                                <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                                <input
+                                    type="text"
+                                    value={searchTerm}
+                                    onChange={(e) => setSearchTerm(e.target.value)}
+                                    placeholder="Search by student name, roll, or adm no..."
+                                    className="w-full pl-8 pr-7 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 focus:bg-white"
+                                />
+                                {searchTerm && (
+                                    <button
+                                        type="button"
+                                        onClick={() => setSearchTerm('')}
+                                        className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                                    >
+                                        <X className="w-3.5 h-3.5" />
+                                    </button>
+                                )}
+                            </div>
+
+                            <select
+                                value={examId}
+                                onChange={(e) => {
+                                    setExamId(e.target.value);
+                                    applyFilters({ exam_id: e.target.value });
+                                }}
+                                className="px-2.5 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500"
+                            >
+                                <option value="">All Examinations</option>
+                                {exams.map((ex) => (
+                                    <option key={ex.id} value={ex.id}>
+                                        {ex.name}
+                                    </option>
+                                ))}
+                            </select>
+
+                            <select
+                                value={classId}
+                                onChange={(e) => {
+                                    const nextClass = e.target.value;
+                                    setClassId(nextClass);
+                                    setSectionId('');
+                                    applyFilters({ class_id: nextClass, section_id: '' });
+                                }}
+                                className="px-2.5 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500"
+                            >
+                                <option value="">All Classes</option>
+                                {classes.map((cls) => (
+                                    <option key={cls.id} value={cls.id}>
+                                        {cls.name}
+                                    </option>
+                                ))}
+                            </select>
+
+                            <div className="flex items-center gap-2">
+                                <select
+                                    value={sectionId}
+                                    disabled={availableSections.length === 0}
+                                    onChange={(e) => {
+                                        setSectionId(e.target.value);
+                                        applyFilters({ section_id: e.target.value });
+                                    }}
+                                    className="w-full px-2.5 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 disabled:opacity-50"
+                                >
+                                    <option value="">All Sections</option>
+                                    {availableSections.map((sec) => (
+                                        <option key={sec.id} value={sec.id}>
+                                            {sec.name}
+                                        </option>
+                                    ))}
+                                </select>
+
+                                {hasActiveFilters && (
+                                    <button
+                                        type="button"
+                                        onClick={handleResetFilters}
+                                        title="Reset filters"
+                                        className="p-1.5 rounded-lg border border-slate-200 text-slate-500 hover:text-slate-800 hover:bg-slate-50 shrink-0"
+                                    >
+                                        <RotateCcw className="w-3.5 h-3.5" />
+                                    </button>
+                                )}
                             </div>
                         </div>
-                        <p className="text-2xl font-bold text-slate-900 mt-2">{totalCount}</p>
-                        <p className="text-xs text-slate-500 mt-1">Students ranked</p>
                     </div>
 
-                    <div className="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-xs">
-                        <div className="flex items-center justify-between">
-                            <p className="text-xs font-medium text-slate-500 uppercase tracking-wider">Pass Rate</p>
-                            <div className="p-2 bg-teal-50 text-teal-600 rounded-xl">
-                                <CheckCircle2 className="w-4 h-4" />
-                            </div>
-                        </div>
-                        <p className="text-2xl font-bold text-slate-900 mt-2">
-                            {data.length > 0 ? Math.round((passCount / data.length) * 100) : 0}%
-                        </p>
-                        <p className="text-xs text-emerald-600 mt-1">{passCount} students passed</p>
-                    </div>
-
-                    <div className="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-xs">
-                        <div className="flex items-center justify-between">
-                            <p className="text-xs font-medium text-slate-500 uppercase tracking-wider">Needs Attention</p>
-                            <div className="p-2 bg-red-50 text-red-600 rounded-xl">
-                                <XCircle className="w-4 h-4" />
-                            </div>
-                        </div>
-                        <p className="text-2xl font-bold text-slate-900 mt-2">{failCount}</p>
-                        <p className="text-xs text-red-600 mt-1">Failed in one or more</p>
-                    </div>
-
-                    <div className="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-xs">
-                        <div className="flex items-center justify-between">
-                            <p className="text-xs font-medium text-slate-500 uppercase tracking-wider">Avg Performance</p>
-                            <div className="p-2 bg-blue-50 text-blue-600 rounded-xl">
-                                <BarChart3 className="w-4 h-4" />
-                            </div>
-                        </div>
-                        <p className="text-2xl font-bold text-slate-900 mt-2">{avgPercentage}%</p>
-                        <p className="text-xs text-blue-600 mt-1">Cohort overall average</p>
-                    </div>
-                </div>
-
-                {actionError && (
-                    <p className="text-sm font-medium text-rose-700 bg-rose-50 border border-rose-200 rounded-xl px-4 py-2.5">
-                        {actionError}
-                    </p>
-                )}
-
-                {/* Filters */}
-                <div className="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                    <div className="relative flex-1 max-w-md">
-                        <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
-                        <input
-                            type="text"
-                            placeholder="Search by student name or roll..."
-                            value={searchTerm}
-                            onChange={(e) => setSearchTerm(e.target.value)}
-                            className="w-full pl-9 pr-4 py-2 text-sm bg-slate-50/70 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition-all"
-                        />
-                    </div>
-                    <div className="flex flex-wrap items-center gap-2">
-                        <select
-                            value={examId}
-                            onChange={(e) => {
-                                setExamId(e.target.value);
-                                handleFilter(e.target.value, classId);
-                            }}
-                            className="px-3 py-2 text-sm bg-slate-50/70 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition-all text-slate-800"
-                        >
-                            <option value="">Select Examination</option>
-                            {exams.map((exam) => (
-                                <option key={exam.id} value={exam.id}>
-                                    {exam.name}
-                                </option>
-                            ))}
-                        </select>
-
-                        <select
-                            value={classId}
-                            onChange={(e) => {
-                                setClassId(e.target.value);
-                                handleFilter(examId, e.target.value);
-                            }}
-                            className="px-3 py-2 text-sm bg-slate-50/70 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition-all text-slate-800"
-                        >
-                            <option value="">Select Class</option>
-                            {classes.map((cls) => (
-                                <option key={cls.id} value={cls.id}>
-                                    {cls.name}
-                                </option>
-                            ))}
-                        </select>
-                    </div>
-                </div>
-
-                {/* Results Table */}
-                <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden">
+                    {/* Results Table */}
                     <div className="overflow-x-auto">
                         <table className="w-full text-left border-collapse">
-                            <thead className="bg-slate-900 border-b-2 border-emerald-500 text-white">
-                                <tr className="text-xs font-bold uppercase tracking-wider text-white">
-                                    <th className="px-5 py-4 text-white font-bold">Merit / Rank</th>
-                                    <th className="px-5 py-4 text-white font-bold">Student</th>
-                                    <th className="px-5 py-4 text-white font-bold">Class & Exam</th>
-                                    <th className="px-5 py-4 text-center text-white font-bold">Total Marks</th>
-                                    <th className="px-5 py-4 text-center text-white font-bold">GPA</th>
-                                    <th className="px-5 py-4 text-center text-white font-bold">Grade</th>
-                                    <th className="px-5 py-4 text-center text-white font-bold">Status</th>
-                                    <th className="px-5 py-4 text-right text-white font-bold">Actions</th>
+                            <thead>
+                                <tr>
+                                    <th className="px-4 py-2.5">Rank</th>
+                                    <th className="px-4 py-2.5">Student</th>
+                                    <th className="px-4 py-2.5">Exam &amp; Class</th>
+                                    <th className="px-4 py-2.5">Marks</th>
+                                    <th className="px-4 py-2.5">GPA / Grade</th>
+                                    <th className="px-4 py-2.5">Result</th>
+                                    <th className="px-4 py-2.5 text-right">Actions</th>
                                 </tr>
                             </thead>
-                            <tbody className="divide-y divide-slate-100">
-                                {filteredData.length > 0 ? (
-                                    filteredData.map((result, index) => (
-                                        <tr
-                                            key={result.id}
-                                            className="hover:bg-emerald-50/30 transition-colors group"
-                                        >
-                                            <td className="px-5 py-4">
-                                                <div className="flex items-center gap-1.5">
-                                                    {index === 0 ? (
-                                                        <span className="w-6 h-6 rounded-full bg-amber-100 text-amber-800 flex items-center justify-center font-bold text-xs">
-                                                            1
-                                                        </span>
-                                                    ) : index === 1 ? (
-                                                        <span className="w-6 h-6 rounded-full bg-slate-200 text-slate-700 flex items-center justify-center font-bold text-xs">
-                                                            2
-                                                        </span>
-                                                    ) : index === 2 ? (
-                                                        <span className="w-6 h-6 rounded-full bg-amber-50 text-amber-700 flex items-center justify-center font-bold text-xs">
-                                                            3
+                            <tbody className="divide-y divide-slate-100 text-xs">
+                                {data.length > 0 ? (
+                                    data.map((res: any) => {
+                                        const pos = res.class_position;
+                                        const studentName =
+                                            res.student?.user?.name ||
+                                            res.student?.full_name ||
+                                            'Student';
+
+                                        return (
+                                            <tr key={res.id} className="hover:bg-slate-50/70">
+                                                <td className="px-4 py-2.5">
+                                                    {pos ? (
+                                                        <span
+                                                            className={`inline-flex items-center justify-center w-7 h-7 rounded-full text-xs font-bold border ${
+                                                                pos === 1
+                                                                    ? 'bg-amber-50 text-amber-700 border-amber-300'
+                                                                    : pos === 2
+                                                                      ? 'bg-slate-100 text-slate-700 border-slate-300'
+                                                                      : pos === 3
+                                                                        ? 'bg-orange-50 text-orange-700 border-orange-300'
+                                                                        : 'bg-white text-slate-700 border-slate-200'
+                                                            }`}
+                                                        >
+                                                            #{pos}
                                                         </span>
                                                     ) : (
-                                                        <span className="font-mono text-xs text-slate-500">
-                                                            #{result.rank || index + 1}
-                                                        </span>
+                                                        <span className="text-slate-400">—</span>
                                                     )}
-                                                </div>
-                                            </td>
-                                            <td className="px-5 py-4">
-                                                <div className="flex items-center gap-3">
-                                                    <div className="w-8 h-8 rounded-full bg-emerald-50 text-emerald-700 flex items-center justify-center font-bold text-xs shrink-0">
-                                                        {result.student?.user?.name?.charAt(0).toUpperCase() || 'S'}
-                                                    </div>
-                                                    <div>
-                                                        <p className="text-sm font-semibold text-slate-900">
-                                                            {result.student?.user?.name || 'Student'}
-                                                        </p>
-                                                        <p className="text-xs text-slate-400 font-mono">
-                                                            Roll: {result.student?.roll_number || 'N/A'}
-                                                        </p>
-                                                    </div>
-                                                </div>
-                                            </td>
-                                            <td className="px-5 py-4">
-                                                <div className="space-y-0.5">
-                                                    <p className="text-xs font-semibold text-slate-800">
-                                                        {result.school_class?.name}
+                                                </td>
+                                                <td className="px-4 py-2.5">
+                                                    <p className="font-semibold text-slate-900">
+                                                        {studentName}
                                                     </p>
-                                                    <p className="text-[11px] text-slate-400">
-                                                        {result.exam?.name}
+                                                    <p className="text-[11px] text-slate-500 font-mono">
+                                                        Roll: {res.student?.roll_number || '—'} · Adm:{' '}
+                                                        {res.student?.admission_number || '—'}
                                                     </p>
-                                                </div>
-                                            </td>
-                                            <td className="px-5 py-4 text-center font-mono text-sm font-bold text-slate-900">
-                                                {result.total_marks}
-                                            </td>
-                                            <td className="px-5 py-4 text-center font-mono text-sm font-bold text-emerald-700">
-                                                {parseFloat(result.gpa as any).toFixed(2)}
-                                            </td>
-                                            <td className="px-5 py-4 text-center">
-                                                {getGradeBadge(result.grade)}
-                                            </td>
-                                            <td className="px-5 py-4 text-center">
-                                                <Badge
-                                                    variant={result.status === 'pass' ? 'success' : 'danger'}
-                                                    className="capitalize text-xs font-medium"
-                                                >
-                                                    {result.status}
-                                                </Badge>
-                                            </td>
-                                            <td className="px-5 py-4 text-right">
-                                                <div className="flex items-center justify-end gap-1">
-                                                    <a
-                                                        href={`/results/${result.id}/print`}
-                                                        target="_blank"
-                                                        rel="noopener noreferrer"
-                                                        className="p-1.5 text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 rounded-lg transition-colors"
-                                                        title="Print Marksheet"
+                                                </td>
+                                                <td className="px-4 py-2.5">
+                                                    <p className="font-medium text-slate-800">
+                                                        {res.exam?.name || '—'}
+                                                    </p>
+                                                    <p className="text-[11px] text-slate-500">
+                                                        {res.school_class?.name || res.schoolClass?.name || '—'}
+                                                        {res.student?.section?.name
+                                                            ? ` · Sec ${res.student.section.name}`
+                                                            : ''}
+                                                    </p>
+                                                </td>
+                                                <td className="px-4 py-2.5 font-mono">
+                                                    <p className="font-semibold text-slate-900">
+                                                        {res.obtained_marks} / {res.total_marks}
+                                                    </p>
+                                                    <p className="text-[11px] text-slate-500">
+                                                        {res.percentage}%
+                                                    </p>
+                                                </td>
+                                                <td className="px-4 py-2.5">
+                                                    <span className="font-bold text-slate-900 mr-1.5 font-mono">
+                                                        {res.gpa !== null && res.gpa !== undefined
+                                                            ? Number(res.gpa).toFixed(2)
+                                                            : '—'}
+                                                    </span>
+                                                    <span
+                                                        className={`px-2 py-0.5 rounded-md font-semibold border ${
+                                                            res.grade === 'F'
+                                                                ? 'bg-rose-50 text-rose-700 border-rose-200'
+                                                                : res.grade === 'A+'
+                                                                  ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                                                  : 'bg-slate-100 text-slate-700 border-slate-200'
+                                                        }`}
                                                     >
-                                                        <Printer className="w-4 h-4" />
-                                                    </a>
-                                                    <Link
-                                                        href={`/results/${result.id}`}
-                                                        className="p-1.5 text-slate-400 hover:text-emerald-600 hover:bg-emerald-50 rounded-lg transition-colors"
-                                                        title="View Scorecard"
-                                                    >
-                                                        <Eye className="w-4 h-4" />
-                                                    </Link>
-                                                    <button
-                                                        type="button"
-                                                        onClick={() =>
-                                                            handleDeleteClick(
-                                                                result.id,
-                                                                result.student?.user?.name || 'Result'
-                                                            )
-                                                        }
-                                                        className="p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors"
-                                                        title="Delete Result"
-                                                    >
-                                                        <Trash2 className="w-4 h-4" />
-                                                    </button>
-                                                </div>
-                                            </td>
-                                        </tr>
-                                    ))
+                                                        {res.grade || '—'}
+                                                    </span>
+                                                </td>
+                                                <td className="px-4 py-2.5">
+                                                    <div className="flex flex-wrap items-center gap-1.5">
+                                                        <span
+                                                            className={`px-2 py-0.5 rounded-full text-[11px] font-semibold border capitalize ${
+                                                                res.result_status === 'pass'
+                                                                    ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                                                    : 'bg-rose-50 text-rose-700 border-rose-200'
+                                                            }`}
+                                                        >
+                                                            {res.result_status}
+                                                        </span>
+                                                        <span
+                                                            className={`px-2 py-0.5 rounded-full text-[10px] font-semibold border ${
+                                                                res.is_published
+                                                                    ? 'bg-blue-50 text-blue-700 border-blue-200'
+                                                                    : 'bg-amber-50 text-amber-700 border-amber-200'
+                                                            }`}
+                                                        >
+                                                            {res.is_published ? 'Published' : 'Draft'}
+                                                        </span>
+                                                    </div>
+                                                    {res.result_status !== 'pass' && res.remarks && (
+                                                        <p className="text-[11px] text-rose-600 mt-1 max-w-[220px] truncate" title={res.remarks}>
+                                                            {res.remarks}
+                                                        </p>
+                                                    )}
+                                                </td>
+                                                <td className="px-4 py-2.5 text-right">
+                                                    <div className="inline-flex items-center justify-end gap-1">
+                                                        <Link
+                                                            href={`/results/${res.id}`}
+                                                            className="p-1.5 text-slate-400 hover:text-emerald-600 hover:bg-emerald-50 rounded-lg transition-colors"
+                                                            title="View Marksheet"
+                                                        >
+                                                            <Eye className="w-4 h-4" />
+                                                        </Link>
+                                                        <a
+                                                            href={`/results/${res.id}/print`}
+                                                            target="_blank"
+                                                            rel="noreferrer"
+                                                            className="p-1.5 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors"
+                                                            title="Print Marksheet"
+                                                        >
+                                                            <Printer className="w-4 h-4" />
+                                                        </a>
+                                                        <button
+                                                            type="button"
+                                                            onClick={() =>
+                                                                setDeleteModal({
+                                                                    isOpen: true,
+                                                                    id: res.id,
+                                                                    name: studentName,
+                                                                })
+                                                            }
+                                                            className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors"
+                                                            title="Delete Result"
+                                                        >
+                                                            <Trash2 className="w-4 h-4" />
+                                                        </button>
+                                                    </div>
+                                                </td>
+                                            </tr>
+                                        );
+                                    })
                                 ) : (
                                     <tr>
-                                        <td colSpan={8} className="px-6 py-16 text-center">
-                                            <div className="max-w-sm mx-auto space-y-3">
-                                                <div className="w-12 h-12 bg-slate-100 rounded-full flex items-center justify-center mx-auto text-slate-400">
-                                                    <Trophy className="w-6 h-6" />
-                                                </div>
-                                                <p className="text-sm font-medium text-slate-700">No results tabulated</p>
-                                                <p className="text-xs text-slate-500">
-                                                    Select an Exam and Class above, then click &quot;Generate Results&quot; to auto-calculate GPA and rankings.
-                                                </p>
-                                            </div>
+                                        <td colSpan={7} className="px-4 py-12 text-center text-slate-500">
+                                            No results found. Click <strong>Generate Results</strong> above to process marks for a class.
                                         </td>
                                     </tr>
                                 )}
@@ -488,7 +633,7 @@ export default function Index({ results, filters, exams, classes }: IndexProps) 
                     </div>
 
                     {hasPagination && (
-                        <div className="p-4 border-t border-slate-100">
+                        <div className="p-3 border-t border-slate-100">
                             <IndexPagination
                                 links={results.links!}
                                 from={results.from}
@@ -500,41 +645,114 @@ export default function Index({ results, filters, exams, classes }: IndexProps) 
                 </div>
             </div>
 
+            {/* Workflow Confirmation Modal */}
+            <Modal
+                show={Boolean(pendingAction)}
+                onClose={() => !isActionRunning && setPendingAction(null)}
+                title={
+                    pendingAction === 'verify'
+                        ? 'Verify Entered Marks'
+                        : pendingAction === 'generate'
+                          ? 'Generate Class Results'
+                          : pendingAction === 'publish'
+                            ? 'Publish Exam Results'
+                            : 'Unpublish Exam Results'
+                }
+            >
+                <form onSubmit={confirmPendingAction} className="space-y-4 text-xs text-slate-600">
+                    <p>
+                        {pendingAction === 'verify' &&
+                            'Select the Examination and Class to mark all entered scores as verified.'}
+                        {pendingAction === 'generate' &&
+                            'Select the Examination and Class to calculate GPA, grades, pass/fail status, and merit positions.'}
+                        {pendingAction === 'publish' &&
+                            'Select the Examination and Class to publish report cards to Student & Parent portals.'}
+                        {pendingAction === 'unpublish' &&
+                            'Select the Examination and Class to revert published results back to Draft.'}
+                    </p>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                            <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+                                Examination <span className="text-rose-500">*</span>
+                            </label>
+                            <select
+                                value={modalExamId}
+                                onChange={(e) => setModalExamId(e.target.value)}
+                                required
+                                className="w-full px-3 py-2 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500"
+                            >
+                                <option value="">Select Examination</option>
+                                {exams.map((ex) => (
+                                    <option key={ex.id} value={ex.id}>
+                                        {ex.name}
+                                    </option>
+                                ))}
+                            </select>
+                        </div>
+
+                        <div>
+                            <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+                                Class <span className="text-rose-500">*</span>
+                            </label>
+                            <select
+                                value={modalClassId}
+                                onChange={(e) => setModalClassId(e.target.value)}
+                                required
+                                className="w-full px-3 py-2 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500"
+                            >
+                                <option value="">Select Class</option>
+                                <option value="all">All Classes</option>
+                                {classes.map((cls) => (
+                                    <option key={cls.id} value={cls.id}>
+                                        {cls.name}
+                                    </option>
+                                ))}
+                            </select>
+                        </div>
+                    </div>
+
+                    {modalError && (
+                        <p className="text-xs font-medium text-rose-700 bg-rose-50 border border-rose-200 rounded-lg px-3 py-2">
+                            {modalError}
+                        </p>
+                    )}
+
+                    <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
+                        <Button
+                            type="button"
+                            size="sm"
+                            variant="secondary"
+                            disabled={isActionRunning}
+                            onClick={() => setPendingAction(null)}
+                        >
+                            Cancel
+                        </Button>
+                        <Button
+                            type="submit"
+                            size="sm"
+                            loading={isActionRunning}
+                            disabled={!modalExamId || !modalClassId}
+                            className={
+                                pendingAction === 'unpublish'
+                                    ? 'bg-rose-600 hover:bg-rose-700 text-white'
+                                    : 'bg-emerald-600 hover:bg-emerald-700 text-white'
+                            }
+                        >
+                            Confirm
+                        </Button>
+                    </div>
+                </form>
+            </Modal>
+
             <DeleteModal
                 isOpen={deleteModal.isOpen}
                 onClose={() => setDeleteModal({ isOpen: false, id: null, name: '' })}
                 onConfirm={handleDeleteConfirm}
-                title="Delete Result"
+                title="Delete Result Record"
                 message={`Are you sure you want to delete the result record for "${deleteModal.name}"?`}
                 isDeleting={isDeleting}
             />
-
-            <Modal
-                show={pendingAction !== null}
-                onClose={() => setPendingAction(null)}
-                title={pendingAction === 'publish' ? 'Publish results' : pendingAction === 'verify' ? 'Verify marks' : 'Generate results'}
-                maxWidth="md"
-            >
-                <p className="text-sm text-slate-600">
-                    {pendingAction === 'publish'
-                        ? 'Publish these results? Students and parents will be able to open their marksheets right away.'
-                        : pendingAction === 'verify'
-                          ? 'Mark every unverified row for this exam and class as verified? Generation uses verified marks only.'
-                          : 'Calculate GPA, grade, and rank for the selected examination and class?'}
-                </p>
-                <div className="mt-5 flex items-center justify-end gap-2">
-                    <Button variant="outline" onClick={() => setPendingAction(null)}>
-                        Cancel
-                    </Button>
-                    <Button
-                        onClick={confirmPendingAction}
-                        loading={isGenerating || isPublishing || isVerifying}
-                        className={pendingAction === 'publish' ? 'bg-emerald-600 hover:bg-emerald-700' : ''}
-                    >
-                        {pendingAction === 'publish' ? 'Publish' : pendingAction === 'verify' ? 'Verify' : 'Generate'}
-                    </Button>
-                </div>
-            </Modal>
         </AuthenticatedLayout>
     );
 }

@@ -145,22 +145,43 @@ export default function Index({
         );
     };
 
-    const applyFilters = useCallback(() => {
-        const params: Record<string, any> = { tab: currentTab };
+    const applyFilters = useCallback(
+        (
+            overrides: Partial<{
+                class_id: string;
+                section_id: string;
+                fee_type_id: string;
+                status: string;
+                date_from: string;
+                date_to: string;
+                search: string;
+            }> = {}
+        ) => {
+            const nextClass = overrides.class_id ?? filterClass;
+            const nextSection = overrides.section_id ?? filterSection;
+            const nextFeeType = overrides.fee_type_id ?? filterFeeType;
+            const nextStatus = overrides.status ?? filterStatus;
+            const nextDateFrom = overrides.date_from ?? dateFrom;
+            const nextDateTo = overrides.date_to ?? dateTo;
+            const nextSearch = overrides.search ?? searchTerm;
 
-        if (filterClass !== 'all') params.class_id = filterClass;
-        if (filterSection !== 'all') params.section_id = filterSection;
-        if (filterFeeType !== 'all') params.fee_type_id = filterFeeType;
-        if (filterStatus !== 'all') params.status = filterStatus;
-        if (dateFrom) params.date_from = dateFrom;
-        if (dateTo) params.date_to = dateTo;
-        if (searchTerm) params.search = searchTerm;
+            const params: Record<string, any> = { tab: currentTab };
 
-        router.get('/fee-collections', params, {
-            preserveState: true,
-            preserveScroll: true,
-        });
-    }, [currentTab, dateFrom, dateTo, filterClass, filterFeeType, filterSection, filterStatus, searchTerm]);
+            if (nextClass !== 'all') params.class_id = nextClass;
+            if (nextSection !== 'all') params.section_id = nextSection;
+            if (nextFeeType !== 'all') params.fee_type_id = nextFeeType;
+            if (nextStatus !== 'all') params.status = nextStatus;
+            if (nextDateFrom) params.date_from = nextDateFrom;
+            if (nextDateTo) params.date_to = nextDateTo;
+            if (nextSearch) params.search = nextSearch;
+
+            router.get('/fee-collections', params, {
+                preserveState: true,
+                preserveScroll: true,
+            });
+        },
+        [currentTab, dateFrom, dateTo, filterClass, filterFeeType, filterSection, filterStatus, searchTerm]
+    );
 
     const isFirstRender = useRef(true);
     useEffect(() => {
@@ -564,9 +585,11 @@ export default function Index({
                             <select
                                 value={filterClass}
                                 onChange={(e) => {
-                                    setFilterClass(e.target.value);
-                                    if (e.target.value === 'all') setFilterSection('all');
-                                    handleFilterChange();
+                                    const nextClass = e.target.value;
+                                    const nextSection = nextClass === 'all' ? 'all' : filterSection;
+                                    setFilterClass(nextClass);
+                                    if (nextClass === 'all') setFilterSection('all');
+                                    applyFilters({ class_id: nextClass, section_id: nextSection });
                                 }}
                                 className="w-full text-xs py-1.5 px-2 rounded-md border border-slate-300 bg-white text-slate-800 focus:ring-1 focus:ring-indigo-500"
                             >
@@ -584,8 +607,9 @@ export default function Index({
                             <select
                                 value={filterSection}
                                 onChange={(e) => {
-                                    setFilterSection(e.target.value);
-                                    handleFilterChange();
+                                    const nextSection = e.target.value;
+                                    setFilterSection(nextSection);
+                                    applyFilters({ section_id: nextSection });
                                 }}
                                 disabled={filterClass === 'all'}
                                 className="w-full text-xs py-1.5 px-2 rounded-md border border-slate-300 bg-white text-slate-800 focus:ring-1 focus:ring-indigo-500 disabled:opacity-50 disabled:cursor-not-allowed"
@@ -604,8 +628,9 @@ export default function Index({
                             <select
                                 value={filterFeeType}
                                 onChange={(e) => {
-                                    setFilterFeeType(e.target.value);
-                                    handleFilterChange();
+                                    const nextFeeType = e.target.value;
+                                    setFilterFeeType(nextFeeType);
+                                    applyFilters({ fee_type_id: nextFeeType });
                                 }}
                                 className="w-full text-xs py-1.5 px-2 rounded-md border border-slate-300 bg-white text-slate-800 focus:ring-1 focus:ring-indigo-500"
                             >
@@ -629,8 +654,9 @@ export default function Index({
                                 type="date"
                                 value={dateFrom}
                                 onChange={(e) => {
-                                    setDateFrom(e.target.value);
-                                    handleFilterChange();
+                                    const nextFrom = e.target.value;
+                                    setDateFrom(nextFrom);
+                                    applyFilters({ date_from: nextFrom });
                                 }}
                                 className="text-xs py-1 px-2 rounded border border-slate-300 bg-white text-slate-800"
                             />
@@ -639,8 +665,9 @@ export default function Index({
                                 type="date"
                                 value={dateTo}
                                 onChange={(e) => {
-                                    setDateTo(e.target.value);
-                                    handleFilterChange();
+                                    const nextTo = e.target.value;
+                                    setDateTo(nextTo);
+                                    applyFilters({ date_to: nextTo });
                                 }}
                                 className="text-xs py-1 px-2 rounded border border-slate-300 bg-white text-slate-800"
                             />
@@ -658,7 +685,7 @@ export default function Index({
                                     type="button"
                                     onClick={() => {
                                         setFilterStatus(st.value);
-                                        handleFilterChange();
+                                        applyFilters({ status: st.value });
                                     }}
                                     className={`px-2 py-0.5 rounded text-[11px] font-semibold transition cursor-pointer ${
                                         filterStatus === st.value

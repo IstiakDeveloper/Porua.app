@@ -30,9 +30,9 @@ class Exam extends Model
     protected function casts(): array
     {
         return [
-            'start_date' => 'date',
-            'end_date' => 'date',
-            'result_publish_date' => 'date',
+            'start_date' => 'date:Y-m-d',
+            'end_date' => 'date:Y-m-d',
+            'result_publish_date' => 'date:Y-m-d',
             'is_published' => 'boolean',
             'marks_locked' => 'boolean',
             'min_attendance_percent' => 'integer',

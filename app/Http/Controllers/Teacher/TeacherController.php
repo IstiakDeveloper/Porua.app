@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Teacher;
 
 use App\Http\Controllers\Controller;
+use App\Models\StatusHistory;
 use App\Models\Teacher;
 use App\Models\User;
 use App\Models\Subject;
@@ -41,6 +42,8 @@ class TeacherController extends Controller
                 'qualification' => $teacher->qualification,
                 'experience_years' => $teacher->experience_years,
                 'joining_date' => $teacher->joining_date ? $teacher->joining_date->format('Y-m-d') : null,
+                'leaving_date' => $teacher->leaving_date ? $teacher->leaving_date->format('Y-m-d') : null,
+                'leaving_reason' => $teacher->leaving_reason,
                 'salary' => $teacher->salary,
                 'status' => $teacher->status,
                 'photo' => $teacher->photo,
@@ -52,10 +55,17 @@ class TeacherController extends Controller
             ];
         });
 
+        $statusCounts = [
+            'all' => Teacher::count(),
+            'active' => Teacher::where('status', 'active')->count(),
+            'inactive' => Teacher::where('status', '!=', 'active')->count(),
+        ];
+
         return Inertia::render('Teachers/Index', [
             'teachers' => $teachers,
             'filters' => $request->only(['search', 'status']),
-            'canToggleStatus' => $request->user()->can('edit_teachers'),
+            'statusCounts' => $statusCounts,
+            'canToggleStatus' => $request->user()->hasAnyRole(['Super Admin', 'Admin', 'Principal']) || $request->user()->can('edit_teachers'),
         ]);
     }
 
@@ -156,7 +166,7 @@ class TeacherController extends Controller
         }
     }
 
-    public function show(Teacher $teacher)
+    public function show(Request $request, Teacher $teacher)
     {
         $this->authorize('view_teachers');
 
@@ -166,10 +176,12 @@ class TeacherController extends Controller
             'teacherSubjects.schoolClass',
             'attendance' => fn($q) => $q->latest()->limit(30),
             'salaries' => fn($q) => $q->latest()->limit(12),
+            'statusHistories.changedBy:id,name',
         ]);
 
         return Inertia::render('Teachers/Show', [
             'teacher' => $teacher,
+            'canToggleStatus' => $request->user()->hasAnyRole(['Super Admin', 'Admin', 'Principal']) || $request->user()->can('edit_teachers'),
         ]);
     }
 
@@ -353,28 +365,46 @@ class TeacherController extends Controller
         }
     }
 
-    public function toggleStatus(Teacher $teacher)
+    public function toggleStatus(Request $request, Teacher $teacher)
     {
-        $this->authorize('edit_teachers');
-
-        $toggleableStatuses = ['active', 'inactive'];
-
-        if (! in_array($teacher->status, $toggleableStatuses, true)) {
-            return back()->with('error', 'Only active or inactive teachers can be toggled from this page.');
+        if (! $request->user()->hasAnyRole(['Super Admin', 'Admin', 'Principal'])) {
+            $this->authorize('edit_teachers');
         }
 
-        $newStatus = $teacher->status === 'active' ? 'inactive' : 'active';
+        $validated = $request->validate([
+            'status' => 'required|in:active,inactive,resigned,retired',
+            'effective_date' => 'required|date',
+            'reason' => 'nullable|required_unless:status,active|string|max:1000',
+        ]);
 
-        $teacher->update(['status' => $newStatus]);
+        $previousStatus = $teacher->status;
+        $newStatus = $validated['status'];
 
-        if ($teacher->user) {
-            $teacher->user->update([
-                'status' => $newStatus === 'active' ? 'active' : 'inactive',
+        DB::transaction(function () use ($request, $teacher, $previousStatus, $newStatus, $validated) {
+            StatusHistory::create([
+                'model_type' => Teacher::class,
+                'model_id' => $teacher->id,
+                'previous_status' => $previousStatus,
+                'new_status' => $newStatus,
+                'effective_date' => $validated['effective_date'],
+                'reason' => $validated['reason'] ?? null,
+                'changed_by' => $request->user()->id,
             ]);
-        }
 
-        $label = $newStatus === 'active' ? 'activated' : 'deactivated';
-        logActivity('update', "Teacher {$teacher->full_name} {$label}", Teacher::class, $teacher->id);
+            $teacher->update([
+                'status' => $newStatus,
+                'leaving_date' => $newStatus === 'active' ? null : $validated['effective_date'],
+                'leaving_reason' => $newStatus === 'active' ? null : ($validated['reason'] ?? null),
+            ]);
+
+            if ($teacher->user) {
+                $teacher->user->update([
+                    'status' => $newStatus === 'active' ? 'active' : 'inactive',
+                ]);
+            }
+        });
+
+        logActivity('update', "Updated teacher {$teacher->full_name} status to {$newStatus}", Teacher::class, $teacher->id);
 
         return back()->with('success', 'Teacher status updated successfully.');
     }

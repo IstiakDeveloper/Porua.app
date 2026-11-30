@@ -8,6 +8,7 @@ use App\Models\FeeCollection;
 use App\Models\FeeStructure;
 use App\Models\SchoolClass;
 use App\Models\Section;
+use App\Models\StatusHistory;
 use App\Models\Student;
 use App\Models\StudentSession;
 use App\Models\User;
@@ -75,12 +76,19 @@ class StudentController extends Controller
             });
         }
 
+        $statusCounts = [
+            'all' => Student::count(),
+            'active' => Student::where('status', 'active')->count(),
+            'inactive' => Student::where('status', '!=', 'active')->count(),
+        ];
+
         return Inertia::render('Students/Index', [
             'students' => $students,
             'filters' => $request->only(['search', 'class_id', 'section_id', 'academic_year_id', 'status']),
             'classes' => SchoolClass::where('status', 'active')->get(),
             'academicYears' => AcademicYear::all(),
-            'canToggleStatus' => $request->user()->can('edit_students'),
+            'statusCounts' => $statusCounts,
+            'canToggleStatus' => $request->user()->hasAnyRole(['Super Admin', 'Admin', 'Principal']) || $request->user()->can('edit_students'),
         ]);
     }
 
@@ -496,7 +504,7 @@ class StudentController extends Controller
         }
     }
 
-    public function show(Student $student)
+    public function show(Request $request, Student $student)
     {
         $this->authorize('view_students');
 
@@ -511,6 +519,7 @@ class StudentController extends Controller
             'feeCollections',
             'batchEnrollments.batch.course',
             'batchEnrollments.batch.teacher',
+            'statusHistories.changedBy:id,name',
         ]);
 
         // Add photo URL
@@ -519,6 +528,28 @@ class StudentController extends Controller
         }
 
         return Inertia::render('Students/Show', [
+            'student' => $student,
+            'canToggleStatus' => $request->user()->hasAnyRole(['Super Admin', 'Admin', 'Principal']) || $request->user()->can('edit_students'),
+        ]);
+    }
+
+    public function printIdCard(Student $student)
+    {
+        $this->authorize('view_students');
+
+        $student->load([
+            'user',
+            'academicYear',
+            'schoolClass',
+            'section',
+            'parents.user',
+        ]);
+
+        if ($student->photo) {
+            $student->photo_url = asset('storage/'.$student->photo);
+        }
+
+        return Inertia::render('Students/PrintIDCard', [
             'student' => $student,
         ]);
     }
@@ -855,29 +886,46 @@ class StudentController extends Controller
         }
     }
 
-    public function toggleStatus(Student $student)
+    public function toggleStatus(Request $request, Student $student)
     {
-        $this->authorize('edit_students');
-
-        if (! in_array($student->status, ['active', 'suspended'], true)) {
-            return back()->with('error', 'Only active or inactive students can be toggled from this page.');
+        if (! $request->user()->hasAnyRole(['Super Admin', 'Admin', 'Principal'])) {
+            $this->authorize('edit_students');
         }
 
-        $newStatus = $student->status === 'active' ? 'suspended' : 'active';
-
-        $student->update([
-            'status' => $newStatus,
-            'status_changed_at' => now(),
+        $validated = $request->validate([
+            'status' => 'required|in:active,passed,transferred,dropped,suspended',
+            'effective_date' => 'required|date',
+            'reason' => 'nullable|required_unless:status,active|string|max:1000',
         ]);
 
-        if ($student->user) {
-            $student->user->update([
-                'status' => $newStatus === 'active' ? 'active' : 'inactive',
-            ]);
-        }
+        $previousStatus = $student->status;
+        $newStatus = $validated['status'];
 
-        $label = $newStatus === 'active' ? 'activated' : 'deactivated';
-        logActivity('update', "Student {$student->full_name} {$label}", Student::class, $student->id);
+        DB::transaction(function () use ($request, $student, $previousStatus, $newStatus, $validated) {
+            StatusHistory::create([
+                'model_type' => Student::class,
+                'model_id' => $student->id,
+                'previous_status' => $previousStatus,
+                'new_status' => $newStatus,
+                'effective_date' => $validated['effective_date'],
+                'reason' => $validated['reason'] ?? null,
+                'changed_by' => $request->user()->id,
+            ]);
+
+            $student->update([
+                'status' => $newStatus,
+                'status_changed_at' => $validated['effective_date'],
+                'status_reason' => $newStatus === 'active' ? null : ($validated['reason'] ?? null),
+            ]);
+
+            if ($student->user) {
+                $student->user->update([
+                    'status' => $newStatus === 'active' ? 'active' : 'inactive',
+                ]);
+            }
+        });
+
+        logActivity('update', "Updated student {$student->full_name} status to {$newStatus}", Student::class, $student->id);
 
         return back()->with('success', 'Student status updated successfully.');
     }

@@ -102,11 +102,11 @@ export default function FormPageHeader({
                             <span>{singleText}</span>
                         </div>
                     ) : null}
-                    <h1 className="text-xl sm:text-2xl lg:text-3xl font-bold tracking-tight bg-gradient-to-r from-slate-900 via-emerald-950 to-emerald-800 bg-clip-text text-transparent leading-tight">
+                    <h1 className="text-lg sm:text-xl font-bold tracking-tight bg-gradient-to-r from-slate-900 via-emerald-950 to-emerald-800 bg-clip-text text-transparent leading-tight">
                         {title}
                     </h1>
                     {subtitle && (
-                        <p className="text-[11px] sm:text-xs md:text-sm text-slate-500 mt-0.5">{subtitle}</p>
+                        <p className="text-[11px] sm:text-xs text-slate-500 mt-0.5">{subtitle}</p>
                     )}
                 </div>
             </div>

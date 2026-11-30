@@ -112,7 +112,7 @@ class Student extends Model
         return [
             'date_of_birth' => 'date',
             'admission_date' => 'date',
-            'status_changed_at' => 'date',
+            'status_changed_at' => 'date:Y-m-d',
             'mother_dob' => 'date',
             'father_dob' => 'date',
             'minorities' => 'boolean',
@@ -127,6 +127,13 @@ class Student extends Model
     public function user()
     {
         return $this->belongsTo(User::class);
+    }
+
+    public function statusHistories()
+    {
+        return $this->morphMany(StatusHistory::class, 'model')
+            ->latest('effective_date')
+            ->latest('id');
     }
 
     public function academicYear()

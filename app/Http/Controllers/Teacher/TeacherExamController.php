@@ -186,6 +186,8 @@ class TeacherExamController extends Controller
         $subjectTotalMarks = $validated['subject_total_marks'];
         $classId = (int) $teacherSubject->class_id;
 
+        $this->guard->assertEntryWindowOpen((int) $exam->id, $classId, (int) $validated['subject_id']);
+
         DB::beginTransaction();
         try {
             foreach ($validated['marks'] as $markData) {

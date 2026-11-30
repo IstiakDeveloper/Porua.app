@@ -8,6 +8,7 @@ use App\Models\Exam;
 use App\Models\GradeSetting;
 use App\Models\Mark;
 use App\Models\SchoolClass;
+use App\Models\Section;
 use App\Models\Setting;
 use App\Models\StudentAttendance;
 use App\Services\ResultCalculationService;
@@ -27,19 +28,69 @@ class ResultController extends Controller
     {
         $this->authorize('manage_exams');
 
-        $results = Result::with(['student.user', 'student.section', 'exam', 'schoolClass'])
+        $baseQuery = Result::query()
             ->when($request->exam_id, fn($q) => $q->where('exam_id', $request->exam_id))
             ->when($request->class_id, fn($q) => $q->where('class_id', $request->class_id))
+            ->when($request->section_id, fn($q) => $q->whereHas('student', fn($sq) => $sq->where('section_id', $request->section_id)))
             ->when($request->student_id, fn($q) => $q->where('student_id', $request->student_id))
-            ->orderBy('class_position')
-            ->latest('id')
-            ->paginate(50)->withQueryString();
+            ->when($request->search, function ($q, $search) {
+                $q->whereHas('student', function ($sq) use ($search) {
+                    $sq->where('admission_number', 'like', "%{$search}%")
+                        ->orWhere('roll_number', 'like', "%{$search}%")
+                        ->orWhereHas('user', fn($uq) => $uq->where('name', 'like', "%{$search}%"));
+                });
+            });
+
+        $totalCount = (clone $baseQuery)->count();
+        $passedCount = (clone $baseQuery)->where('result_status', 'pass')->count();
+        $failedCount = (clone $baseQuery)->where('result_status', 'fail')->count();
+        $publishedCount = (clone $baseQuery)->where('is_published', true)->count();
+        $draftCount = max(0, $totalCount - $publishedCount);
+        $avgPercentage = $totalCount > 0 ? round((float) (clone $baseQuery)->avg('percentage'), 1) : 0;
+
+        $statusTab = $request->input('status_tab', 'all');
+        $resultsQuery = (clone $baseQuery)
+            ->with(['student.user', 'student.section', 'exam', 'schoolClass'])
+            ->when($statusTab === 'passed', fn($q) => $q->where('result_status', 'pass'))
+            ->when($statusTab === 'failed', fn($q) => $q->where('result_status', 'fail'))
+            ->when($statusTab === 'published', fn($q) => $q->where('is_published', true))
+            ->when($statusTab === 'draft', fn($q) => $q->where('is_published', false))
+            ->orderByRaw('CASE WHEN class_position IS NULL THEN 1 ELSE 0 END, class_position ASC')
+            ->latest('id');
+
+        $results = $resultsQuery->paginate(50)->withQueryString();
+
+        $workflow = null;
+        if ($request->exam_id && $request->class_id) {
+            $marksBase = Mark::where('exam_id', $request->exam_id)->where('class_id', $request->class_id);
+            $marksCount = (clone $marksBase)->count();
+            $verifiedMarksCount = (clone $marksBase)->whereNotNull('verified_at')->count();
+            $generatedCount = Result::where('exam_id', $request->exam_id)->where('class_id', $request->class_id)->count();
+            $classPublishedCount = Result::where('exam_id', $request->exam_id)->where('class_id', $request->class_id)->where('is_published', true)->count();
+
+            $workflow = [
+                'marks_count' => $marksCount,
+                'verified_marks_count' => $verifiedMarksCount,
+                'generated_count' => $generatedCount,
+                'published_count' => $classPublishedCount,
+            ];
+        }
 
         return Inertia::render('Exams/Results/Index', [
             'results' => $results,
-            'filters' => $request->only(['exam_id', 'class_id', 'student_id']),
-            'exams' => Exam::all(),
+            'filters' => $request->only(['exam_id', 'class_id', 'section_id', 'search', 'status_tab', 'student_id']),
+            'exams' => Exam::orderByDesc('start_date')->get(),
             'classes' => SchoolClass::where('status', 'active')->get(),
+            'sections' => Section::where('status', 'active')->orderBy('name')->get(['id', 'name', 'class_id']),
+            'stats' => [
+                'total' => $totalCount,
+                'passed' => $passedCount,
+                'failed' => $failedCount,
+                'published' => $publishedCount,
+                'draft' => $draftCount,
+                'avg_percentage' => $avgPercentage,
+            ],
+            'workflow' => $workflow,
         ]);
     }
 
@@ -49,16 +100,59 @@ class ResultController extends Controller
 
         $validated = $request->validate([
             'exam_id' => 'required|exists:exams,id',
-            'class_id' => 'required|exists:classes,id',
+            'class_id' => 'required|string',
         ]);
 
         try {
+            if ($validated['class_id'] === 'all') {
+                $exam = Exam::with('classes')->findOrFail($validated['exam_id']);
+                $classIds = $exam->classes->pluck('id');
+                if ($classIds->isEmpty()) {
+                    $classIds = SchoolClass::where('status', 'active')->pluck('id');
+                }
+
+                $totalGenerated = 0;
+                $classesProcessed = 0;
+                $errors = [];
+
+                foreach ($classIds as $cid) {
+                    $hasMarks = Mark::where('exam_id', $exam->id)->where('class_id', $cid)->exists();
+                    if (! $hasMarks) {
+                        continue;
+                    }
+                    $outcome = $this->calculationService->generate((int) $exam->id, (int) $cid);
+                    if ($outcome['success']) {
+                        $totalGenerated += (int) ($outcome['count'] ?? 0);
+                        $classesProcessed++;
+                    } else {
+                        $errors[] = $outcome['message'];
+                    }
+                }
+
+                if ($classesProcessed === 0) {
+                    return back()->with('error', $errors[0] ?? 'No student marks found across classes for this exam.');
+                }
+
+                logActivity('create', "Generated results for all classes ({$classesProcessed} classes, {$totalGenerated} students) in exam ID: {$exam->id}", Result::class);
+
+                $msg = "Results generated for {$totalGenerated} students across {$classesProcessed} class(es).";
+                if (! empty($errors)) {
+                    $msg .= ' Note: ' . $errors[0];
+                }
+
+                return back()->with('success', $msg);
+            }
+
+            if (! SchoolClass::where('id', $validated['class_id'])->exists()) {
+                return back()->with('error', 'Selected class not found.');
+            }
+
             $outcome = $this->calculationService->generate(
                 (int) $validated['exam_id'],
                 (int) $validated['class_id']
             );
 
-            if (!$outcome['success']) {
+            if (! $outcome['success']) {
                 return back()->with('error', $outcome['message']);
             }
 
@@ -76,18 +170,52 @@ class ResultController extends Controller
 
         $validated = $request->validate([
             'exam_id' => 'required|exists:exams,id',
-            'class_id' => 'required|exists:classes,id',
+            'class_id' => 'required|string',
         ]);
 
+        if ($validated['class_id'] !== 'all' && ! SchoolClass::where('id', $validated['class_id'])->exists()) {
+            return back()->with('error', 'Selected class not found.');
+        }
+
         Result::where('exam_id', $validated['exam_id'])
-            ->where('class_id', $validated['class_id'])
+            ->when($validated['class_id'] !== 'all', fn ($q) => $q->where('class_id', $validated['class_id']))
             ->update(['is_published' => true]);
 
         Exam::where('id', $validated['exam_id'])->update(['marks_locked' => true]);
 
-        logActivity('update', "Published exam results for exam ID {$validated['exam_id']} and class ID {$validated['class_id']}", Result::class);
+        logActivity('update', "Published exam results for exam ID {$validated['exam_id']} (class: {$validated['class_id']})", Result::class);
 
         return back()->with('success', 'Results published successfully. Students and parents can now view their marksheet.');
+    }
+
+    public function unpublish(Request $request)
+    {
+        $this->authorize('manage_exams');
+
+        $validated = $request->validate([
+            'exam_id' => 'required|exists:exams,id',
+            'class_id' => 'required|string',
+        ]);
+
+        if ($validated['class_id'] !== 'all' && ! SchoolClass::where('id', $validated['class_id'])->exists()) {
+            return back()->with('error', 'Selected class not found.');
+        }
+
+        Result::where('exam_id', $validated['exam_id'])
+            ->when($validated['class_id'] !== 'all', fn ($q) => $q->where('class_id', $validated['class_id']))
+            ->update(['is_published' => false]);
+
+        $stillPublished = Result::where('exam_id', $validated['exam_id'])
+            ->where('is_published', true)
+            ->exists();
+
+        if (! $stillPublished) {
+            Exam::where('id', $validated['exam_id'])->update(['marks_locked' => false]);
+        }
+
+        logActivity('update', "Unpublished exam results for exam ID {$validated['exam_id']} (class: {$validated['class_id']})", Result::class);
+
+        return back()->with('success', 'Results reverted to draft. Marks can now be updated if needed.');
     }
 
     public function show(Result $result)

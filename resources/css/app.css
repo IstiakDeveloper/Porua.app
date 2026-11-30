@@ -168,30 +168,30 @@ main.index-premium-layout div.bg-white.rounded-xl.border:has(table) {
     transition: all 0.3s ease !important;
 }
 
-/* Elegant Table Header globally (only for tables inside index card containers) */
+/* Clean Compact Table Header globally (only for tables inside index card containers) */
 main.index-premium-layout div.bg-white.border:has(table) table thead,
 main.index-premium-layout div.bg-white.rounded-lg.border:has(table) table thead,
 main.index-premium-layout div.bg-white.rounded-xl.border:has(table) table thead {
-    background: linear-gradient(135deg, #064e3b, #0c4a6e) !important;
-    border-bottom: 2px solid #047857 !important;
+    background: #f8fafc !important;
+    border-bottom: 1px solid #e2e8f0 !important;
 }
 
 main.index-premium-layout div.bg-white.border:has(table) table thead th,
 main.index-premium-layout div.bg-white.rounded-lg.border:has(table) table thead th,
 main.index-premium-layout div.bg-white.rounded-xl.border:has(table) table thead th {
-    color: #f0fdf4 !important;
-    font-size: 0.725rem !important;
-    font-weight: 700 !important;
+    color: #475569 !important;
+    font-size: 0.6875rem !important;
+    font-weight: 600 !important;
     text-transform: uppercase !important;
-    letter-spacing: 0.08em !important;
-    padding: 0.95rem 1.25rem !important;
+    letter-spacing: 0.05em !important;
+    padding: 0.625rem 1rem !important;
     border-bottom: none !important;
 }
 
 main.index-premium-layout div.bg-white.border:has(table) table thead th:hover,
 main.index-premium-layout div.bg-white.rounded-lg.border:has(table) table thead th:hover,
 main.index-premium-layout div.bg-white.rounded-xl.border:has(table) table thead th:hover {
-    background-color: rgba(255, 255, 255, 0.05) !important;
+    background-color: #f1f5f9 !important;
 }
 
 /* Table Body Rows globally (only for tables inside index card containers) */
@@ -232,9 +232,9 @@ main.index-premium-layout div.bg-white.rounded-xl.border:has(table) table tbody 
 main.index-premium-layout div.bg-white.border:has(table) table tbody td,
 main.index-premium-layout div.bg-white.rounded-lg.border:has(table) table tbody td,
 main.index-premium-layout div.bg-white.rounded-xl.border:has(table) table tbody td {
-    padding: 0.9rem 1.25rem !important;
-    font-size: 0.85rem !important;
-    color: #1f2937 !important;
+    padding: 0.6rem 1rem !important;
+    font-size: 0.75rem !important;
+    color: #1e293b !important;
     vertical-align: middle !important;
 }
 

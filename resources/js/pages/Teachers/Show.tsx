@@ -3,10 +3,14 @@ import { Head, Link, router } from '@inertiajs/react';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import FormPageHeader from '@/Components/FormPageHeader';
 import DeleteModal from '@/Components/DeleteModal';
+import StatusChangeModal from '@/Components/StatusChangeModal';
+import StatusHistoryCard, { StatusHistoryItem } from '@/Components/StatusHistoryCard';
 import {
     Edit,
     Trash2,
     User,
+    UserMinus,
+    UserCheck,
     Mail,
     Phone,
     Calendar,
@@ -28,8 +32,7 @@ import {
     ShieldAlert,
     ExternalLink,
     ChevronRight,
-    Layers,
-    UserCheck
+    Layers
 } from 'lucide-react';
 
 interface Subject {
@@ -78,12 +81,14 @@ interface Teacher {
     previous_experience: string | null;
     joining_date: string;
     leaving_date: string | null;
+    leaving_reason?: string | null;
     salary: number;
     bank_name: string | null;
     bank_account_no: string | null;
     bank_branch: string | null;
     employment_type: string | null;
     status: string;
+    status_histories?: StatusHistoryItem[];
     photo: string | null;
     notes: string | null;
     subjects_count: number;
@@ -97,12 +102,14 @@ interface Teacher {
 
 interface ShowProps {
     teacher: Teacher;
+    canToggleStatus?: boolean;
 }
 
-export default function Show({ teacher }: ShowProps) {
+export default function Show({ teacher, canToggleStatus = false }: ShowProps) {
     const [imageError, setImageError] = useState(false);
     const [activeTab, setActiveTab] = useState<'overview' | 'personal' | 'subjects' | 'payroll'>('overview');
     const [showDeleteModal, setShowDeleteModal] = useState(false);
+    const [statusModalOpen, setStatusModalOpen] = useState(false);
     const [isDeleting, setIsDeleting] = useState(false);
 
     const handleDeleteConfirm = () => {
@@ -177,9 +184,32 @@ export default function Show({ teacher }: ShowProps) {
                                 <IdCard className="w-3.5 h-3.5 text-slate-500" />
                                 <span className="hidden sm:inline">Print</span> ID Card
                             </button>
+                            {canToggleStatus && (
+                                <button
+                                    type="button"
+                                    onClick={() => setStatusModalOpen(true)}
+                                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg border shadow-2xs transition-colors ${
+                                        teacher.status === 'active'
+                                            ? 'text-rose-700 bg-rose-50 hover:bg-rose-100 border-rose-200'
+                                            : 'text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border-emerald-200'
+                                    }`}
+                                >
+                                    {teacher.status === 'active' ? (
+                                        <>
+                                            <UserMinus className="w-3.5 h-3.5" />
+                                            Record Exit
+                                        </>
+                                    ) : (
+                                        <>
+                                            <UserCheck className="w-3.5 h-3.5" />
+                                            Update Status
+                                        </>
+                                    )}
+                                </button>
+                            )}
                             <Link
                                 href={`/teachers/${teacher.id}/edit`}
-                                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-indigo-600 hover:bg-indigo-700 rounded-lg shadow-xs transition-colors"
+                                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg shadow-xs transition-colors"
                             >
                                 <Edit className="w-3.5 h-3.5" />
                                 Edit
@@ -553,7 +583,26 @@ export default function Show({ teacher }: ShowProps) {
                     )}
                 </div>
 
-                {/* 5. DELETE CONFIRMATION MODAL */}
+                {/* 5. STATUS & EXIT HISTORY */}
+                <StatusHistoryCard
+                    histories={teacher.status_histories}
+                    currentStatus={teacher.status}
+                    fallbackDate={teacher.leaving_date}
+                    fallbackReason={teacher.leaving_reason}
+                />
+
+                {/* 6. STATUS & DELETE MODALS */}
+                <StatusChangeModal
+                    isOpen={statusModalOpen}
+                    onClose={() => setStatusModalOpen(false)}
+                    entityKind="teacher"
+                    target={{
+                        id: teacher.id,
+                        name: teacherDisplayName,
+                        currentStatus: teacher.status,
+                    }}
+                />
+
                 <DeleteModal
                     isOpen={showDeleteModal}
                     title="Delete Teacher Record"

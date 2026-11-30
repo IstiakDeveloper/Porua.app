@@ -39,7 +39,9 @@ class ResultCalculationService
         }
 
         $attendance = app(ExamYearSheetService::class);
-        $minimumAttendance = $exam->isAnnual() ? (int) ($exam->min_attendance_percent ?? 75) : null;
+        $minimumAttendance = ($exam->isAnnual() && (int) ($exam->min_attendance_percent ?? 0) > 0)
+            ? (int) $exam->min_attendance_percent
+            : null;
 
         // Fetch all active students in the class
         $students = Student::where('class_id', $classId)
@@ -375,9 +377,11 @@ class ResultCalculationService
      */
     private function getGradeForPercentage(float $percentage, $gradeSettings): array
     {
+        $rounded = round($percentage, 2);
+
         if ($gradeSettings && $gradeSettings->isNotEmpty()) {
-            foreach ($gradeSettings as $setting) {
-                if ($percentage >= $setting->min_marks && $percentage <= $setting->max_marks) {
+            foreach ($gradeSettings->sortByDesc('min_marks') as $setting) {
+                if ($rounded >= (float) $setting->min_marks) {
                     return [
                         'grade' => $setting->grade_name,
                         'gpa' => (float) $setting->grade_point,
@@ -385,15 +389,17 @@ class ResultCalculationService
                     ];
                 }
             }
+
+            return ['grade' => 'F', 'gpa' => 0.0, 'remarks' => 'Fail'];
         }
 
         // Standard Default Scale (NCTB)
-        if ($percentage >= 80) return ['grade' => 'A+', 'gpa' => 5.0, 'remarks' => 'Outstanding'];
-        if ($percentage >= 70) return ['grade' => 'A',  'gpa' => 4.0, 'remarks' => 'Excellent'];
-        if ($percentage >= 60) return ['grade' => 'A-', 'gpa' => 3.5, 'remarks' => 'Very Good'];
-        if ($percentage >= 50) return ['grade' => 'B',  'gpa' => 3.0, 'remarks' => 'Good'];
-        if ($percentage >= 40) return ['grade' => 'C',  'gpa' => 2.0, 'remarks' => 'Satisfactory'];
-        if ($percentage >= 33) return ['grade' => 'D',  'gpa' => 1.0, 'remarks' => 'Pass'];
+        if ($rounded >= 80) return ['grade' => 'A+', 'gpa' => 5.0, 'remarks' => 'Outstanding'];
+        if ($rounded >= 70) return ['grade' => 'A',  'gpa' => 4.0, 'remarks' => 'Excellent'];
+        if ($rounded >= 60) return ['grade' => 'A-', 'gpa' => 3.5, 'remarks' => 'Very Good'];
+        if ($rounded >= 50) return ['grade' => 'B',  'gpa' => 3.0, 'remarks' => 'Good'];
+        if ($rounded >= 40) return ['grade' => 'C',  'gpa' => 2.0, 'remarks' => 'Satisfactory'];
+        if ($rounded >= 33) return ['grade' => 'D',  'gpa' => 1.0, 'remarks' => 'Pass'];
         return ['grade' => 'F', 'gpa' => 0.0, 'remarks' => 'Fail'];
     }
 

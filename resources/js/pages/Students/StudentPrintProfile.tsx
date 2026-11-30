@@ -7,10 +7,8 @@ interface StudentPrintProfileProps {
     appName?: string;
 }
 
-export default function StudentPrintProfile({ student, appName }: StudentPrintProfileProps) {
-    const institute = useInstitute();
+export function openStudentProfilePrint(student: Student, institute: ReturnType<typeof useInstitute>, appName?: string) {
     const effectiveAppName = appName || institute.name;
-
     const formatDate = (date: string) => {
         return new Date(date).toLocaleDateString('en-US', {
             year: 'numeric',
@@ -20,37 +18,48 @@ export default function StudentPrintProfile({ student, appName }: StudentPrintPr
     };
 
     const getFullAddress = (prefix: 'present' | 'permanent') => {
+        const s = student as any;
         const parts = [
-            student[`${prefix}_address_house_number`],
-            student[`${prefix}_address_village`],
-            student[`${prefix}_address_ward`] ? `Ward ${student[`${prefix}_address_ward`]}` : null,
-            student[`${prefix}_address_upazila`],
-            student[`${prefix}_address_district`],
-            student[`${prefix}_address_division`],
-            student[`${prefix}_address_post`] ? `Post: ${student[`${prefix}_address_post`]}` : null,
-            student[`${prefix}_address_post_code`] ? `Postcode: ${student[`${prefix}_address_post_code`]}` : null,
+            s[`${prefix}_address_house_number`],
+            s[`${prefix}_address_village`],
+            s[`${prefix}_address_ward`] ? `Ward ${s[`${prefix}_address_ward`]}` : null,
+            s[`${prefix}_address_upazila`],
+            s[`${prefix}_address_district`],
+            s[`${prefix}_address_division`],
+            s[`${prefix}_address_post`] ? `Post: ${s[`${prefix}_address_post`]}` : null,
+            s[`${prefix}_address_post_code`] ? `Postcode: ${s[`${prefix}_address_post_code`]}` : null,
         ].filter(Boolean);
-        return parts.length > 0 ? parts.join(', ') : student[`${prefix}_address`] || 'Not provided';
+        return parts.length > 0 ? parts.join(', ') : s[`${prefix}_address`] || 'Not provided';
     };
 
-    const handlePrint = () => {
-        const printWindow = window.open('', '_blank');
-        if (!printWindow) return;
+    const printWindow = window.open('', '_blank');
+    if (!printWindow) return;
 
-        const printContent = generatePrintHTML();
-        printWindow.document.write(printContent);
-        printWindow.document.close();
+    const html = buildStudentProfileHTML(student, institute, effectiveAppName, formatDate, getFullAddress);
+    printWindow.document.open();
+    printWindow.document.write(html);
+    printWindow.document.close();
 
-        // Wait for images to load then print
-        printWindow.onload = () => {
-            setTimeout(() => {
-                printWindow.print();
-            }, 250);
-        };
+    let printed = false;
+    const triggerPrint = () => {
+        if (printed) return;
+        printed = true;
+        printWindow.focus();
+        printWindow.print();
     };
 
-    const generatePrintHTML = () => {
-        return `
+    printWindow.onload = () => setTimeout(triggerPrint, 250);
+    setTimeout(triggerPrint, 600);
+}
+
+function buildStudentProfileHTML(
+    student: any,
+    institute: ReturnType<typeof useInstitute>,
+    effectiveAppName: string,
+    formatDate: (date: string) => string,
+    getFullAddress: (prefix: 'present' | 'permanent') => string
+) {
+    return `
 <!DOCTYPE html>
 <html>
 <head>
@@ -519,17 +528,20 @@ export default function StudentPrintProfile({ student, appName }: StudentPrintPr
 </body>
 </html>
         `.trim();
-    };
+}
+
+export default function StudentPrintProfile({ student, appName }: StudentPrintProfileProps) {
+    const institute = useInstitute();
 
     return (
         <div className="text-center">
             <button
-                onClick={handlePrint}
-                className="px-8 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors shadow-lg text-lg font-semibold"
+                type="button"
+                onClick={() => openStudentProfilePrint(student, institute, appName)}
+                className="px-4 py-2 bg-emerald-600 text-white rounded-lg hover:bg-emerald-700 transition-colors text-xs font-semibold"
             >
-                🖨️ Open Print Preview
+                Print Profile Slip
             </button>
-            <p className="text-sm text-gray-600 mt-2">Click to open printable A4 profile in new tab</p>
         </div>
     );
 }

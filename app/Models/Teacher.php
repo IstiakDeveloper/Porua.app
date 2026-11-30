@@ -37,6 +37,7 @@ class Teacher extends Model
         'previous_experience',
         'joining_date',
         'leaving_date',
+        'leaving_reason',
         'salary',
         'bank_name',
         'bank_account_no',
@@ -56,8 +57,8 @@ class Teacher extends Model
     {
         return [
             'date_of_birth' => 'date',
-            'joining_date' => 'date',
-            'leaving_date' => 'date',
+            'joining_date' => 'date:Y-m-d',
+            'leaving_date' => 'date:Y-m-d',
             'salary' => 'decimal:2',
         ];
     }
@@ -65,6 +66,13 @@ class Teacher extends Model
     public function user()
     {
         return $this->belongsTo(User::class);
+    }
+
+    public function statusHistories()
+    {
+        return $this->morphMany(StatusHistory::class, 'model')
+            ->latest('effective_date')
+            ->latest('id');
     }
 
     public function teacherSubjects()

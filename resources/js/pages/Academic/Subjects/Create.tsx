@@ -16,6 +16,7 @@ import {
     Layers,
     Calculator,
 } from 'lucide-react';
+import { SUBJECT_PRESETS } from './subjectPresets';
 
 interface SchoolClass {
     id: number;
@@ -26,113 +27,6 @@ interface SchoolClass {
 interface CreateProps {
     classes: SchoolClass[];
 }
-
-const SUBJECT_PRESETS = [
-    {
-        name: 'Bangla 1st Paper',
-        name_bengali: 'বাংলা ১ম পত্র',
-        code: 'BAN-101',
-        type: 'theory',
-        total_marks: '100',
-        pass_marks: '33',
-    },
-    {
-        name: 'Bangla 2nd Paper',
-        name_bengali: 'বাংলা ২য় পত্র',
-        code: 'BAN-102',
-        type: 'theory',
-        total_marks: '100',
-        pass_marks: '33',
-    },
-    {
-        name: 'English 1st Paper',
-        name_bengali: 'ইংরেজি ১ম পত্র',
-        code: 'ENG-101',
-        type: 'theory',
-        total_marks: '100',
-        pass_marks: '33',
-    },
-    {
-        name: 'English 2nd Paper',
-        name_bengali: 'ইংরেজি ২য় পত্র',
-        code: 'ENG-102',
-        type: 'theory',
-        total_marks: '100',
-        pass_marks: '33',
-    },
-    {
-        name: 'Mathematics',
-        name_bengali: 'সাধারণ গণিত',
-        code: 'MATH-101',
-        type: 'theory',
-        total_marks: '100',
-        pass_marks: '33',
-    },
-    {
-        name: 'General Science',
-        name_bengali: 'সাধারণ বিজ্ঞান',
-        code: 'SCI-101',
-        type: 'both',
-        total_marks: '100',
-        pass_marks: '33',
-    },
-    {
-        name: 'Bangladesh & Global Studies',
-        name_bengali: 'বাংলাদেশ ও বিশ্বপরিচয়',
-        code: 'BGS-101',
-        type: 'theory',
-        total_marks: '100',
-        pass_marks: '33',
-    },
-    {
-        name: 'Islam & Moral Education',
-        name_bengali: 'ইসলাম ও নৈতিক শিক্ষা',
-        code: 'ISL-101',
-        type: 'theory',
-        total_marks: '100',
-        pass_marks: '33',
-    },
-    {
-        name: 'ICT',
-        name_bengali: 'তথ্য ও যোগাযোগ প্রযুক্তি',
-        code: 'ICT-101',
-        type: 'both',
-        total_marks: '50',
-        pass_marks: '17',
-    },
-    {
-        name: 'Physics',
-        name_bengali: 'পদার্থবিজ্ঞান',
-        code: 'PHY-101',
-        type: 'both',
-        total_marks: '100',
-        pass_marks: '33',
-    },
-    {
-        name: 'Chemistry',
-        name_bengali: 'রসায়ন',
-        code: 'CHEM-101',
-        type: 'both',
-        total_marks: '100',
-        pass_marks: '33',
-    },
-    {
-        name: 'Biology',
-        name_bengali: 'জীববিজ্ঞান',
-        code: 'BIO-101',
-        type: 'both',
-        total_marks: '100',
-        pass_marks: '33',
-    },
-    {
-        name: 'Accounting',
-        name_bengali: 'হিসাববিজ্ঞান',
-        code: 'ACC-101',
-        type: 'theory',
-        total_marks: '100',
-        pass_marks: '33',
-    },
-];
 
 export default function Create({ classes = [] }: CreateProps) {
     const [formData, setFormData] = useState({

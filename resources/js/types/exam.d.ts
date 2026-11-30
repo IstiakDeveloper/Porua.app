@@ -12,6 +12,7 @@ export interface SchoolClass {
     id: number;
     name: string;
     status: 'active' | 'inactive';
+    subjects?: Subject[];
 }
 
 export interface Section {
@@ -56,6 +57,7 @@ export interface Exam {
     academic_year?: AcademicYear;
     classes?: SchoolClass[];
     schedules?: ExamSchedule[];
+    schedules_count?: number;
 }
 
 export interface ExamSchedule {

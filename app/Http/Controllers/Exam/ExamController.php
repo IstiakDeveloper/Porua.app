@@ -4,12 +4,15 @@ namespace App\Http\Controllers\Exam;
 
 use App\Http\Controllers\Controller;
 use App\Models\Exam;
+use App\Models\ExamSchedule;
 use App\Models\AcademicYear;
 use App\Models\SchoolClass;
 use App\Models\Student;
+use App\Models\Subject;
 use App\Models\FeeCollection;
 use App\Models\FeeStructure;
 use App\Services\ExamPlanService;
+use App\Services\ExamStatusService;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Http\Request;
@@ -17,22 +20,44 @@ use Inertia\Inertia;
 
 class ExamController extends Controller
 {
-    public function __construct(private ExamPlanService $plans) {}
+    public function __construct(
+        private ExamPlanService $plans,
+        private ExamStatusService $statuses,
+    ) {}
 
     public function index(Request $request)
     {
         $this->authorize('manage_exams');
 
-        $exams = Exam::with(['academicYear', 'classes'])
+        $this->statuses->syncDueStatuses();
+
+        $baseQuery = Exam::query()
             ->when($request->academic_year_id, fn($q) => $q->where('academic_year_id', $request->academic_year_id))
-            ->when($request->exam_type, fn($q) => $q->where('exam_type', $request->exam_type))
+            ->when($request->exam_type, fn($q) => $q->where('exam_type', $request->exam_type));
+
+        $statusCounts = (clone $baseQuery)
+            ->selectRaw('status, COUNT(*) as aggregate')
+            ->groupBy('status')
+            ->pluck('aggregate', 'status');
+
+        $exams = (clone $baseQuery)
+            ->with(['academicYear', 'classes'])
+            ->withCount('schedules')
+            ->when($request->status, fn($q) => $q->where('status', $request->status))
             ->latest()
             ->paginate(20)->withQueryString();
 
         return Inertia::render('Exams/Index', [
             'exams' => $exams,
-            'filters' => $request->only(['academic_year_id', 'exam_type']),
+            'filters' => $request->only(['academic_year_id', 'exam_type', 'status']),
             'academicYears' => AcademicYear::all(),
+            'statusCounts' => [
+                'all' => (int) $statusCounts->sum(),
+                'upcoming' => (int) ($statusCounts['upcoming'] ?? 0),
+                'ongoing' => (int) ($statusCounts['ongoing'] ?? 0),
+                'completed' => (int) ($statusCounts['completed'] ?? 0),
+                'cancelled' => (int) ($statusCounts['cancelled'] ?? 0),
+            ],
         ]);
     }
 
@@ -60,13 +85,18 @@ class ExamController extends Controller
             'start_date' => 'required|date',
             'end_date' => 'required|date|after_or_equal:start_date',
             'result_publish_date' => 'nullable|date|after_or_equal:end_date',
-            'status' => 'required|in:upcoming,ongoing,completed,cancelled',
+            'status' => 'nullable|in:upcoming,ongoing,completed,cancelled',
             'description' => 'nullable|string',
             'classes' => 'array',
             'classes.*' => 'exists:classes,id',
         ]);
 
         $validated = array_merge($validated, $this->plans->normalize($validated));
+        $validated['status'] = $this->statuses->resolveStatus(
+            $validated['start_date'],
+            $validated['end_date'],
+            $validated['status'] ?? null
+        );
         $this->plans->assertSlotAvailable(
             (int) $validated['academic_year_id'],
             $validated['classes'] ?? [],
@@ -94,6 +124,11 @@ class ExamController extends Controller
                 ? 'Class test created. Exam fees were not generated.'
                 : 'Exam created successfully and fees generated for students';
 
+            if ($request->input('redirect_to') === 'show') {
+                return redirect()->route('exams.show', ['exam' => $exam->id, 'tab' => 'builder'])
+                    ->with('success', $message . ' — now build the exam routine.');
+            }
+
             return redirect()->route('exams.index')
                 ->with('success', $message);
 
@@ -108,17 +143,84 @@ class ExamController extends Controller
     {
         $this->authorize('manage_exams');
 
-        $exam->load(['academicYear', 'classes', 'schedules.subject', 'schedules.schoolClass']);
+        $this->syncSingleExamStatus($exam);
+        $exam->load([
+            'academicYear',
+            'classes.subjects' => fn ($q) => $q->where('subjects.status', 'active')->orderBy('subjects.name'),
+            'schedules.subject',
+            'schedules.schoolClass',
+        ]);
 
         return Inertia::render('Exams/Show', [
             'exam' => $exam,
+            'allSubjects' => Subject::where('status', 'active')->orderBy('name')->get(['id', 'name', 'code']),
         ]);
+    }
+
+    public function bulkSchedules(Request $request, Exam $exam)
+    {
+        $this->authorize('manage_exams');
+
+        $validated = $request->validate([
+            'class_id' => 'required|exists:classes,id',
+            'rows' => 'required|array|min:1',
+            'rows.*.subject_id' => 'required|exists:subjects,id',
+            'rows.*.included' => 'required|boolean',
+            'rows.*.exam_date' => 'nullable|required_if:rows.*.included,true|date',
+            'rows.*.start_time' => 'nullable|required_if:rows.*.included,true|string',
+            'rows.*.end_time' => 'nullable|required_if:rows.*.included,true|string',
+            'rows.*.room_number' => 'nullable|string|max:50',
+        ]);
+
+        $classId = (int) $validated['class_id'];
+        $savedCount = 0;
+        $removedCount = 0;
+
+        DB::transaction(function () use ($exam, $classId, $validated, &$savedCount, &$removedCount) {
+            foreach ($validated['rows'] as $row) {
+                $subjectId = (int) $row['subject_id'];
+
+                if (! $row['included']) {
+                    $removedCount += ExamSchedule::query()
+                        ->where('exam_id', $exam->id)
+                        ->where('class_id', $classId)
+                        ->where('subject_id', $subjectId)
+                        ->delete();
+                    continue;
+                }
+
+                $start = Carbon::parse($row['start_time']);
+                $end = Carbon::parse($row['end_time']);
+                $duration = $end->greaterThan($start) ? (int) $start->diffInMinutes($end) : null;
+
+                ExamSchedule::updateOrCreate(
+                    [
+                        'exam_id' => $exam->id,
+                        'class_id' => $classId,
+                        'subject_id' => $subjectId,
+                    ],
+                    [
+                        'exam_date' => $row['exam_date'],
+                        'start_time' => $start->format('H:i:s'),
+                        'end_time' => $end->format('H:i:s'),
+                        'duration_minutes' => $duration,
+                        'room_number' => $row['room_number'] ?: null,
+                    ]
+                );
+                $savedCount++;
+            }
+        });
+
+        logActivity('update', "Updated routine for exam {$exam->name} (class #{$classId})", Exam::class, $exam->id);
+
+        return back()->with('success', "Routine saved: {$savedCount} subject(s) scheduled" . ($removedCount > 0 ? ", {$removedCount} removed." : '.'));
     }
 
     public function edit(Exam $exam)
     {
         $this->authorize('manage_exams');
 
+        $this->syncSingleExamStatus($exam);
         $exam->load('classes');
 
         return Inertia::render('Exams/Edit', [
@@ -126,6 +228,18 @@ class ExamController extends Controller
             'academicYears' => AcademicYear::all(),
             'classes' => SchoolClass::where('status', 'active')->get(),
         ]);
+    }
+
+    private function syncSingleExamStatus(Exam $exam): void
+    {
+        if (! $exam->start_date || ! $exam->end_date || $exam->status === 'cancelled') {
+            return;
+        }
+
+        $resolved = $this->statuses->resolveStatus($exam->start_date, $exam->end_date, $exam->status);
+        if ($resolved !== $exam->status) {
+            $exam->update(['status' => $resolved]);
+        }
     }
 
     public function update(Request $request, Exam $exam)
@@ -142,13 +256,18 @@ class ExamController extends Controller
             'start_date' => 'required|date',
             'end_date' => 'required|date|after_or_equal:start_date',
             'result_publish_date' => 'nullable|date|after_or_equal:end_date',
-            'status' => 'required|in:upcoming,ongoing,completed,cancelled',
+            'status' => 'nullable|in:upcoming,ongoing,completed,cancelled',
             'description' => 'nullable|string',
             'classes' => 'array',
             'classes.*' => 'exists:classes,id',
         ]);
 
         $validated = array_merge($validated, $this->plans->normalize($validated));
+        $validated['status'] = $this->statuses->resolveStatus(
+            $validated['start_date'],
+            $validated['end_date'],
+            $validated['status'] ?? null
+        );
         $this->plans->assertSlotAvailable(
             (int) $validated['academic_year_id'],
             $validated['classes'] ?? [],

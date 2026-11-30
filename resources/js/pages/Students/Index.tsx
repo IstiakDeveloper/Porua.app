@@ -2,11 +2,25 @@ import React, { useState } from 'react';
 import { Head, Link, router } from '@inertiajs/react';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import Button from '@/Components/Button';
-import Badge from '@/Components/Badge';
-import StatusToggle from '@/Components/StatusToggle';
 import DeleteModal from '@/Components/DeleteModal';
 import IndexPagination from '@/Components/IndexPagination';
-import { Plus, Edit, Trash2, Eye, Users, Search, Mail, Phone, Filter, GraduationCap } from 'lucide-react';
+import FormPageHeader from '@/Components/FormPageHeader';
+import StatusChangeModal, { StatusTarget } from '@/Components/StatusChangeModal';
+import {
+    Plus,
+    Edit,
+    Trash2,
+    Eye,
+    Users,
+    Search,
+    Mail,
+    Phone,
+    Filter,
+    GraduationCap,
+    RotateCcw,
+    UserMinus,
+    UserCheck,
+} from 'lucide-react';
 
 interface Student {
     id: number;
@@ -20,6 +34,8 @@ interface Student {
     photo: string | null;
     photo_url: string | null;
     status: string;
+    status_changed_at?: string | null;
+    status_reason?: string | null;
     session_status?: string;
     academic_year?: { name: string };
     school_class?: { name: string };
@@ -46,230 +62,335 @@ interface IndexProps {
     filters?: { search?: string; class_id?: string; section_id?: string; academic_year_id?: string; status?: string };
     classes: Array<{ id: number; name: string }>;
     academicYears: Array<{ id: number; name: string; is_current?: boolean }>;
+    statusCounts?: { all: number; active: number; inactive: number };
     canToggleStatus?: boolean;
 }
 
-const TOGGLEABLE_STUDENT_STATUSES = ['active', 'suspended'];
+const STATUS_BADGE_MAP: Record<string, string> = {
+    active: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+    passed: 'bg-blue-50 text-blue-700 border-blue-200',
+    transferred: 'bg-amber-50 text-amber-700 border-amber-200',
+    dropped: 'bg-rose-50 text-rose-700 border-rose-200',
+    suspended: 'bg-slate-100 text-slate-700 border-slate-200',
+};
 
-const isStudentActive = (status: string) => status === 'active';
+const STATUS_LABEL_MAP: Record<string, string> = {
+    active: 'Active',
+    passed: 'Passed',
+    transferred: 'Transferred',
+    dropped: 'Dropped',
+    suspended: 'Inactive',
+};
 
-const canToggleStudentStatus = (status: string) => TOGGLEABLE_STUDENT_STATUSES.includes(status);
-
-export default function Index({ students, filters = {}, classes, academicYears, canToggleStatus = false }: IndexProps) {
+export default function Index({
+    students,
+    filters = {},
+    classes,
+    academicYears,
+    statusCounts,
+    canToggleStatus = false,
+}: IndexProps) {
     const [searchTerm, setSearchTerm] = useState(filters.search || '');
     const [academicYearId, setAcademicYearId] = useState(filters.academic_year_id || '');
     const [classId, setClassId] = useState(filters.class_id || '');
     const [status, setStatus] = useState(filters.status || '');
-    const [deleteModal, setDeleteModal] = useState<{ isOpen: boolean; id: number | null; name: string }>({ isOpen: false, id: null, name: '' });
+    const [deleteModal, setDeleteModal] = useState<{ isOpen: boolean; id: number | null; name: string }>({
+        isOpen: false,
+        id: null,
+        name: '',
+    });
     const [isDeleting, setIsDeleting] = useState(false);
-    const [togglingId, setTogglingId] = useState<number | null>(null);
+    const [statusTarget, setStatusTarget] = useState<StatusTarget | null>(null);
 
-    const handleDeleteClick = (id: number, name: string) => setDeleteModal({ isOpen: true, id, name });
     const handleDeleteConfirm = () => {
-        if (deleteModal.id) {
-            setIsDeleting(true);
-            router.delete(`/students/${deleteModal.id}`, {
-                onFinish: () => { setIsDeleting(false); setDeleteModal({ isOpen: false, id: null, name: '' }); },
-            });
-        }
-    };
-    const handleDeleteCancel = () => setDeleteModal({ isOpen: false, id: null, name: '' });
-
-    const handleSearch = () => {
-        router.get('/students', {
-            search: searchTerm,
-            class_id: classId || undefined,
-            status: status || undefined,
-            academic_year_id: academicYearId || undefined,
-        }, { preserveState: true });
-    };
-    const handleReset = () => {
-        setSearchTerm(''); setAcademicYearId(''); setClassId(''); setStatus('');
-        router.get('/students');
-    };
-
-    const handleStatusToggle = (studentId: number) => {
-        setTogglingId(studentId);
-        router.patch(`/students/${studentId}/toggle-status`, {}, {
-            preserveScroll: true,
-            onFinish: () => setTogglingId(null),
+        if (!deleteModal.id) return;
+        setIsDeleting(true);
+        router.delete(`/students/${deleteModal.id}`, {
+            onFinish: () => {
+                setIsDeleting(false);
+                setDeleteModal({ isOpen: false, id: null, name: '' });
+            },
         });
     };
 
-    const data = students.data;
-    const colSpan = 8;
+    const applyFilters = (overrides: Partial<{ search: string; class_id: string; status: string; academic_year_id: string }> = {}) => {
+        router.get(
+            '/students',
+            {
+                search: (overrides.search ?? searchTerm) || undefined,
+                class_id: (overrides.class_id ?? classId) || undefined,
+                status: (overrides.status ?? status) || undefined,
+                academic_year_id: (overrides.academic_year_id ?? academicYearId) || undefined,
+            },
+            { preserveState: true, replace: true }
+        );
+    };
+
+    const handleReset = () => {
+        setSearchTerm('');
+        setAcademicYearId('');
+        setClassId('');
+        setStatus('');
+        router.get('/students');
+    };
+
+    const data = students.data ?? [];
+    const counts = statusCounts ?? { all: students.total, active: 0, inactive: 0 };
 
     return (
         <AuthenticatedLayout>
             <Head title="Students" />
-            <div className="space-y-4">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                    <div>
-                        <h1 className="text-xl font-semibold text-gray-900">Students Directory</h1>
-                        <p className="text-xs text-gray-500 mt-0.5">Manage student enrolments, profiles, and academic records</p>
+
+            <div className="space-y-5 pb-10">
+                <FormPageHeader
+                    badge="Student Directory"
+                    title="Students"
+                    subtitle="Manage admissions, class enrollment, and student exit records"
+                    badges={[{ label: `${students.total} Total`, variant: 'neutral' }]}
+                    badgeIcon={<Users className="w-3.5 h-3.5 text-emerald-600" />}
+                    actionSlot={
+                        <div className="flex flex-wrap items-center gap-2">
+                            <Link href="/student-promotions/create">
+                                <Button size="sm" variant="secondary" icon={<GraduationCap className="w-3.5 h-3.5" />}>
+                                    Promote
+                                </Button>
+                            </Link>
+                            <Link href="/student-promotions">
+                                <Button size="sm" variant="secondary" icon={<GraduationCap className="w-3.5 h-3.5" />}>
+                                    Promotions
+                                </Button>
+                            </Link>
+                            <Link href="/students/create">
+                                <Button
+                                    size="sm"
+                                    className="bg-emerald-600 hover:bg-emerald-700 text-white"
+                                    icon={<Plus className="w-4 h-4" />}
+                                >
+                                    Add Student
+                                </Button>
+                            </Link>
+                        </div>
+                    }
+                />
+
+                {/* Summary Cards */}
+                <div className="grid grid-cols-3 gap-3">
+                    <div className="bg-white rounded-xl border border-slate-200/80 p-3 shadow-xs">
+                        <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                            Total Students
+                        </p>
+                        <p className="text-base sm:text-lg font-bold text-slate-900 mt-0.5">{counts.all}</p>
                     </div>
-                    <div className="flex items-center gap-2 flex-wrap self-start sm:self-auto">
-                        <Link href="/student-parents">
-                            <Button size="sm" variant="secondary" icon={<Users className="w-3.5 h-3.5" />}>
-                                Parents Directory
-                            </Button>
-                        </Link>
-                        <Link href="/student-promotions">
-                            <Button size="sm" variant="secondary" icon={<GraduationCap className="w-3.5 h-3.5" />}>
-                                Promotions
-                            </Button>
-                        </Link>
-                        <Link href="/students/create">
-                            <Button size="sm" icon={<Plus className="w-4 h-4" />}>
-                                Add Student
-                            </Button>
-                        </Link>
+                    <div className="bg-white rounded-xl border border-emerald-200/70 p-3 shadow-xs">
+                        <p className="text-[10px] font-semibold uppercase tracking-wider text-emerald-600">
+                            Active
+                        </p>
+                        <p className="text-base sm:text-lg font-bold text-slate-900 mt-0.5">{counts.active}</p>
+                    </div>
+                    <div className="bg-white rounded-xl border border-slate-200/80 p-3 shadow-xs">
+                        <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">
+                            Inactive / Left
+                        </p>
+                        <p className="text-base sm:text-lg font-bold text-slate-900 mt-0.5">{counts.inactive}</p>
                     </div>
                 </div>
 
-                <div className="bg-white rounded-xl border border-gray-200 p-3 sm:p-4 shadow-xs">
-                    <div className="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-end gap-2.5">
-                        <div className="flex-1 min-w-[160px]">
-                            <label className="block text-[11px] font-medium text-gray-500 mb-1 sm:hidden">Search</label>
-                            <div className="relative">
-                                <Search className="w-4 h-4 text-gray-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                                <input
-                                    type="text"
-                                    placeholder="Search name, admission no..."
-                                    value={searchTerm}
-                                    onChange={(e) => setSearchTerm(e.target.value)}
-                                    onKeyDown={(e) => e.key === 'Enter' && handleSearch()}
-                                    className="w-full text-sm pl-8 pr-2.5 py-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-indigo-100 focus:border-indigo-400"
-                                />
-                            </div>
+                {/* Filters */}
+                <div className="bg-white rounded-2xl border border-slate-200/80 p-3.5 shadow-xs">
+                    <div className="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-2.5">
+                        <div className="relative flex-1 min-w-[200px]">
+                            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                            <input
+                                type="text"
+                                placeholder="Search name, admission no..."
+                                value={searchTerm}
+                                onChange={(e) => setSearchTerm(e.target.value)}
+                                onKeyDown={(e) => e.key === 'Enter' && applyFilters()}
+                                className="w-full text-xs sm:text-sm pl-9 pr-3 py-2 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 focus:bg-white"
+                            />
                         </div>
+
                         <div className="grid grid-cols-2 sm:flex items-center gap-2">
                             <select
                                 value={academicYearId}
-                                onChange={(e) => setAcademicYearId(e.target.value)}
-                                className="col-span-2 text-sm px-2.5 py-2 border border-gray-200 rounded-lg sm:w-40 focus:ring-2 focus:ring-indigo-100 focus:border-indigo-400 bg-white"
+                                onChange={(e) => {
+                                    setAcademicYearId(e.target.value);
+                                    applyFilters({ academic_year_id: e.target.value });
+                                }}
+                                className="col-span-2 text-xs sm:text-sm px-3 py-2 border border-slate-200 rounded-xl sm:w-40 bg-slate-50 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500"
                             >
                                 <option value="">All Sessions</option>
-                                {academicYears.map(year => (
+                                {academicYears.map((year) => (
                                     <option key={year.id} value={year.id}>
-                                        {year.name}{year.is_current ? ' (Current)' : ''}
+                                        {year.name}
+                                        {year.is_current ? ' (Current)' : ''}
                                     </option>
                                 ))}
                             </select>
                             <select
                                 value={classId}
-                                onChange={(e) => setClassId(e.target.value)}
-                                className="text-sm px-2.5 py-2 border border-gray-200 rounded-lg sm:w-36 focus:ring-2 focus:ring-indigo-100 focus:border-indigo-400 bg-white"
+                                onChange={(e) => {
+                                    setClassId(e.target.value);
+                                    applyFilters({ class_id: e.target.value });
+                                }}
+                                className="text-xs sm:text-sm px-3 py-2 border border-slate-200 rounded-xl sm:w-36 bg-slate-50 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500"
                             >
                                 <option value="">All Classes</option>
-                                {classes.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+                                {classes.map((c) => (
+                                    <option key={c.id} value={c.id}>
+                                        {c.name}
+                                    </option>
+                                ))}
                             </select>
                             <select
                                 value={status}
-                                onChange={(e) => setStatus(e.target.value)}
-                                className="text-sm px-2.5 py-2 border border-gray-200 rounded-lg sm:w-32 focus:ring-2 focus:ring-indigo-100 focus:border-indigo-400 bg-white"
+                                onChange={(e) => {
+                                    setStatus(e.target.value);
+                                    applyFilters({ status: e.target.value });
+                                }}
+                                className="text-xs sm:text-sm px-3 py-2 border border-slate-200 rounded-xl sm:w-36 bg-slate-50 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500"
                             >
                                 <option value="">All Status</option>
                                 <option value="active">Active</option>
-                                <option value="suspended">Inactive</option>
-                                <option value="passed">Passed</option>
                                 <option value="transferred">Transferred</option>
                                 <option value="dropped">Dropped</option>
+                                <option value="suspended">Inactive</option>
+                                <option value="passed">Passed</option>
                             </select>
                         </div>
+
                         <div className="flex items-center gap-2">
-                            <Button size="sm" variant="secondary" onClick={handleSearch} icon={<Filter className="w-4 h-4" />} className="flex-1 sm:flex-initial justify-center">
+                            <Button
+                                size="sm"
+                                variant="secondary"
+                                onClick={() => applyFilters()}
+                                icon={<Filter className="w-3.5 h-3.5" />}
+                            >
                                 Filter
                             </Button>
-                            <button type="button" onClick={handleReset} className="px-3 py-2 text-xs text-gray-500 hover:text-gray-700 active:scale-98">
-                                Reset
-                            </button>
+                            {(searchTerm || academicYearId || classId || status) && (
+                                <button
+                                    type="button"
+                                    onClick={handleReset}
+                                    title="Reset filters"
+                                    className="p-2 rounded-xl border border-slate-200 text-slate-500 hover:text-slate-800 hover:bg-slate-50"
+                                >
+                                    <RotateCcw className="w-3.5 h-3.5" />
+                                </button>
+                            )}
                         </div>
                     </div>
-                    {academicYearId && (
-                        <p className="text-[11px] text-slate-500 mt-2">
-                            Class and roll are from this session, including students promoted since then.
-                        </p>
-                    )}
                 </div>
 
-                {/* Mobile Cards Feed (< 768px) */}
+                {/* Mobile Card View */}
                 <div className="block md:hidden space-y-3">
                     {data.length > 0 ? (
                         data.map((student) => (
-                            <div key={student.id} className="bg-white rounded-xl border border-gray-200 p-3.5 shadow-xs space-y-3">
+                            <div
+                                key={student.id}
+                                className="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-xs space-y-3"
+                            >
                                 <div className="flex items-start justify-between gap-3">
                                     <div className="flex items-center gap-3 min-w-0">
                                         {student.photo_url ? (
-                                            <img src={student.photo_url} alt="" className="h-11 w-11 rounded-full object-cover shrink-0 border border-gray-100" />
+                                            <img
+                                                src={student.photo_url}
+                                                alt=""
+                                                className="h-10 w-10 rounded-full object-cover shrink-0 border border-slate-200"
+                                            />
                                         ) : (
-                                            <div className="h-11 w-11 rounded-full bg-gradient-to-br from-indigo-50 to-blue-100 flex items-center justify-center text-sm font-semibold text-indigo-600 shrink-0">
+                                            <div className="h-10 w-10 rounded-full bg-emerald-50 text-emerald-700 flex items-center justify-center text-xs font-bold shrink-0 border border-emerald-200">
                                                 {student.full_name?.charAt(0)?.toUpperCase() || '?'}
                                             </div>
                                         )}
                                         <div className="min-w-0">
-                                            <Link href={`/students/${student.id}`} className="font-semibold text-sm text-gray-900 truncate block hover:text-indigo-600">
+                                            <Link
+                                                href={`/students/${student.id}`}
+                                                className="font-semibold text-sm text-slate-900 truncate block hover:text-emerald-700"
+                                            >
                                                 {student.full_name}
                                             </Link>
-                                            <p className="text-xs text-gray-500 truncate">
-                                                {student.school_class?.name}{student.section ? ` • Sec ${student.section.name}` : ''}
-                                                {student.session_status && student.session_status !== 'enrolled' ? ` • ${student.session_status.replace('_', ' ')}` : ''}
+                                            <p className="text-xs text-slate-500 truncate">
+                                                {student.school_class?.name}
+                                                {student.section ? ` · Sec ${student.section.name}` : ''}
                                             </p>
                                         </div>
                                     </div>
-                                    <div className="shrink-0">
-                                        {canToggleStudentStatus(student.status) ? (
-                                            <StatusToggle
-                                                checked={isStudentActive(student.status)}
-                                                onChange={() => handleStatusToggle(student.id)}
-                                                disabled={!canToggleStatus}
-                                                loading={togglingId === student.id}
-                                            />
-                                        ) : (
-                                            <Badge
-                                                variant={student.status === 'passed' ? 'info' : student.status === 'transferred' ? 'warning' : 'default'}
-                                                className="capitalize text-[10px]"
-                                            >
-                                                {student.status}
-                                            </Badge>
-                                        )}
+                                    <span
+                                        className={`px-2 py-0.5 rounded-full text-[11px] font-semibold border shrink-0 ${
+                                            STATUS_BADGE_MAP[student.status] ||
+                                            'bg-slate-100 text-slate-700 border-slate-200'
+                                        }`}
+                                    >
+                                        {STATUS_LABEL_MAP[student.status] || student.status}
+                                    </span>
+                                </div>
+
+                                <div className="grid grid-cols-2 gap-2 text-xs text-slate-600 pt-2 border-t border-slate-100">
+                                    <div>
+                                        <span className="text-slate-400">Adm:</span>{' '}
+                                        <span className="font-mono font-medium text-slate-800">
+                                            {student.admission_number}
+                                        </span>
+                                    </div>
+                                    <div>
+                                        <span className="text-slate-400">Roll:</span>{' '}
+                                        <span className="font-mono font-medium text-slate-800">
+                                            {student.roll_number || '—'}
+                                        </span>
                                     </div>
                                 </div>
 
-                                <div className="grid grid-cols-2 gap-2 text-xs text-gray-600 pt-2 border-t border-gray-100">
-                                    <div>
-                                        <span className="text-gray-400">Adm No:</span> <span className="font-mono font-medium text-gray-800">{student.admission_number}</span>
-                                    </div>
-                                    <div>
-                                        <span className="text-gray-400">Roll:</span> <span className="font-mono font-medium text-gray-800">{student.roll_number || '—'}</span>
-                                    </div>
-                                    {student.phone && (
-                                        <div className="col-span-2 flex items-center gap-1.5 text-gray-600">
-                                            <Phone className="w-3 h-3 text-emerald-600 shrink-0" />
-                                            <a href={`tel:${student.phone}`} className="hover:underline">{student.phone}</a>
-                                        </div>
+                                <div className="flex items-center justify-end gap-1.5 pt-2 border-t border-slate-100">
+                                    {canToggleStatus && (
+                                        <button
+                                            type="button"
+                                            onClick={() =>
+                                                setStatusTarget({
+                                                    id: student.id,
+                                                    name: student.full_name,
+                                                    currentStatus: student.status,
+                                                })
+                                            }
+                                            className={`inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded-lg border ${
+                                                student.status === 'active'
+                                                    ? 'text-rose-700 bg-rose-50 border-rose-200'
+                                                    : 'text-emerald-700 bg-emerald-50 border-emerald-200'
+                                            }`}
+                                        >
+                                            {student.status === 'active' ? (
+                                                <>
+                                                    <UserMinus className="w-3 h-3" /> Exit
+                                                </>
+                                            ) : (
+                                                <>
+                                                    <UserCheck className="w-3 h-3" /> Status
+                                                </>
+                                            )}
+                                        </button>
                                     )}
-                                </div>
-
-                                <div className="flex items-center justify-end gap-2 pt-2 border-t border-gray-100">
                                     <Link
                                         href={`/students/${student.id}`}
-                                        className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium text-gray-700 bg-gray-50 border border-gray-200 rounded-lg hover:bg-gray-100 active:scale-98"
+                                        className="px-2.5 py-1 text-xs font-medium text-slate-700 bg-slate-50 border border-slate-200 rounded-lg"
                                     >
-                                        <Eye className="w-3 h-3 text-gray-500" />
                                         View
                                     </Link>
                                     <Link
                                         href={`/students/${student.id}/edit`}
-                                        className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium text-indigo-700 bg-indigo-50 border border-indigo-100 rounded-lg hover:bg-indigo-100 active:scale-98"
+                                        className="px-2.5 py-1 text-xs font-medium text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-lg"
                                     >
-                                        <Edit className="w-3 h-3 text-indigo-600" />
                                         Edit
                                     </Link>
                                     <button
                                         type="button"
-                                        onClick={() => handleDeleteClick(student.id, student.full_name)}
-                                        className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium text-red-600 bg-red-50 border border-red-100 rounded-lg hover:bg-red-100 active:scale-98"
+                                        onClick={() =>
+                                            setDeleteModal({
+                                                isOpen: true,
+                                                id: student.id,
+                                                name: student.full_name,
+                                            })
+                                        }
+                                        className="p-1.5 text-rose-600 bg-rose-50 border border-rose-200 rounded-lg"
                                     >
                                         <Trash2 className="w-3 h-3" />
                                     </button>
@@ -277,89 +398,185 @@ export default function Index({ students, filters = {}, classes, academicYears, 
                             </div>
                         ))
                     ) : (
-                        <div className="bg-white rounded-xl border border-gray-200 p-8 text-center text-sm text-gray-500">
+                        <div className="bg-white rounded-2xl border border-slate-200/80 p-8 text-center text-sm text-slate-500">
                             No students found.
                         </div>
                     )}
                 </div>
 
-                {/* Desktop Table (>= 768px) */}
-                <div className="hidden md:block bg-white rounded-lg border border-gray-200 overflow-hidden">
+                {/* Desktop Table */}
+                <div className="hidden md:block bg-white rounded-xl border border-slate-200/80 shadow-xs overflow-hidden">
                     <div className="overflow-x-auto">
-                        <table className="w-full">
-                            <thead className="bg-gray-50/80 border-b border-gray-200">
+                        <table className="w-full text-left border-collapse">
+                            <thead>
                                 <tr>
-                                    <th className="px-4 py-2.5 text-left text-[11px] font-medium text-gray-500 uppercase tracking-wider">Photo</th>
-                                    <th className="px-4 py-2.5 text-left text-[11px] font-medium text-gray-500 uppercase tracking-wider">Adm No</th>
-                                    <th className="px-4 py-2.5 text-left text-[11px] font-medium text-gray-500 uppercase tracking-wider">Roll</th>
-                                    <th className="px-4 py-2.5 text-left text-[11px] font-medium text-gray-500 uppercase tracking-wider">Name</th>
-                                    <th className="px-4 py-2.5 text-left text-[11px] font-medium text-gray-500 uppercase tracking-wider">Class</th>
-                                    <th className="px-4 py-2.5 text-left text-[11px] font-medium text-gray-500 uppercase tracking-wider">Contact</th>
-                                    <th className="px-4 py-2.5 text-left text-[11px] font-medium text-gray-500 uppercase tracking-wider">Status</th>
-                                    <th className="px-4 py-2.5 text-right text-[11px] font-medium text-gray-500 uppercase tracking-wider w-24"></th>
+                                    <th className="px-4 py-2.5">Student</th>
+                                    <th className="px-4 py-2.5">Adm / Roll</th>
+                                    <th className="px-4 py-2.5">Class</th>
+                                    <th className="px-4 py-2.5">Contact</th>
+                                    <th className="px-4 py-2.5">Status</th>
+                                    <th className="px-4 py-2.5 text-right">Actions</th>
                                 </tr>
                             </thead>
-                            <tbody className="divide-y divide-gray-200">
-                                {data.length > 0 ? data.map((student) => (
-                                    <tr key={student.id} className="hover:bg-gray-50/80">
-                                        <td className="px-4 py-3">
-                                            {student.photo_url ? (
-                                                <img src={student.photo_url} alt="" className="h-8 w-8 rounded-full object-cover" />
-                                            ) : (
-                                                <div className="h-8 w-8 rounded-full bg-gray-200 flex items-center justify-center text-xs font-medium text-gray-600">
-                                                    {student.full_name?.charAt(0)?.toUpperCase() || '?'}
+                            <tbody className="divide-y divide-slate-100 text-xs">
+                                {data.length > 0 ? (
+                                    data.map((student) => (
+                                        <tr
+                                            key={student.id}
+                                            className="hover:bg-slate-50/70 transition-colors"
+                                        >
+                                            <td className="px-4 py-3">
+                                                <div className="flex items-center gap-3">
+                                                    {student.photo_url ? (
+                                                        <img
+                                                            src={student.photo_url}
+                                                            alt=""
+                                                            className="h-9 w-9 rounded-full object-cover border border-slate-200 shrink-0"
+                                                        />
+                                                    ) : (
+                                                        <div className="h-9 w-9 rounded-full bg-emerald-50 border border-emerald-200 flex items-center justify-center text-xs font-bold text-emerald-700 shrink-0">
+                                                            {student.full_name?.charAt(0)?.toUpperCase() || '?'}
+                                                        </div>
+                                                    )}
+                                                    <div>
+                                                        <Link
+                                                            href={`/students/${student.id}`}
+                                                            className="font-semibold text-slate-900 hover:text-emerald-700 transition-colors"
+                                                        >
+                                                            {student.full_name}
+                                                        </Link>
+                                                        {student.academic_year && (
+                                                            <p className="text-xs text-slate-500">
+                                                                {student.academic_year.name}
+                                                            </p>
+                                                        )}
+                                                    </div>
                                                 </div>
-                                            )}
-                                        </td>
-                                        <td className="px-4 py-3 font-mono text-xs text-gray-900">{student.admission_number}</td>
-                                        <td className="px-4 py-3 font-mono text-xs text-gray-600">{student.roll_number}</td>
-                                        <td className="px-4 py-3">
-                                            <p className="text-sm font-medium text-gray-900">{student.full_name}</p>
-                                            {student.academic_year && <p className="text-xs text-gray-500">{student.academic_year.name}</p>}
-                                        </td>
-                                        <td className="px-4 py-3 text-xs text-gray-600">
-                                            <p>{student.school_class?.name}{student.section ? ` / ${student.section.name}` : ''}</p>
-                                            {student.session_status && student.session_status !== 'enrolled' && (
-                                                <p className="text-[10px] uppercase tracking-wide text-slate-400">{student.session_status.replace('_', ' ')}</p>
-                                            )}
-                                        </td>
-                                        <td className="px-4 py-3 text-xs text-gray-600">
-                                            {student.email && <div className="flex items-center gap-1"><Mail className="w-3 h-3" />{student.email}</div>}
-                                            {student.phone && <div className="flex items-center gap-1"><Phone className="w-3 h-3" />{student.phone}</div>}
-                                        </td>
-                                        <td className="px-4 py-3">
-                                            {canToggleStudentStatus(student.status) ? (
-                                                <StatusToggle
-                                                    checked={isStudentActive(student.status)}
-                                                    onChange={() => handleStatusToggle(student.id)}
-                                                    disabled={!canToggleStatus}
-                                                    loading={togglingId === student.id}
-                                                />
-                                            ) : (
-                                                <Badge
-                                                    variant={student.status === 'passed' ? 'info' : student.status === 'transferred' ? 'warning' : 'default'}
-                                                    className="capitalize text-xs"
-                                                >
-                                                    {student.status}
-                                                </Badge>
-                                            )}
-                                        </td>
-                                        <td className="px-4 py-3 text-right">
-                                            <div className="flex items-center justify-end gap-1">
-                                                <Link href={`/students/${student.id}`} className="p-1.5 text-gray-400 hover:text-gray-600 rounded"><Eye className="w-3.5 h-3.5" /></Link>
-                                                <Link href={`/students/${student.id}/edit`} className="p-1.5 text-gray-400 hover:text-gray-600 rounded"><Edit className="w-3.5 h-3.5" /></Link>
-                                                <button type="button" onClick={() => handleDeleteClick(student.id, student.full_name)} className="p-1.5 text-gray-400 hover:text-red-600 rounded"><Trash2 className="w-3.5 h-3.5" /></button>
-                                            </div>
-                                        </td>
-                                    </tr>
-                                )) : (
+                                            </td>
+                                            <td className="px-4 py-3 text-xs">
+                                                <p className="font-mono font-medium text-slate-800">
+                                                    {student.admission_number}
+                                                </p>
+                                                <p className="text-slate-500">
+                                                    Roll: {student.roll_number || '—'}
+                                                </p>
+                                            </td>
+                                            <td className="px-4 py-3 text-xs text-slate-700">
+                                                <p className="font-medium">
+                                                    {student.school_class?.name || '—'}
+                                                    {student.section ? ` / ${student.section.name}` : ''}
+                                                </p>
+                                            </td>
+                                            <td className="px-4 py-3 text-xs text-slate-600 space-y-0.5">
+                                                {student.phone && (
+                                                    <div className="flex items-center gap-1">
+                                                        <Phone className="w-3 h-3 text-slate-400" />
+                                                        {student.phone}
+                                                    </div>
+                                                )}
+                                                {student.email && (
+                                                    <div className="flex items-center gap-1 text-slate-500">
+                                                        <Mail className="w-3 h-3 text-slate-400" />
+                                                        {student.email}
+                                                    </div>
+                                                )}
+                                            </td>
+                                            <td className="px-4 py-3">
+                                                <div className="space-y-0.5">
+                                                    <span
+                                                        className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold border ${
+                                                            STATUS_BADGE_MAP[student.status] ||
+                                                            'bg-slate-100 text-slate-700 border-slate-200'
+                                                        }`}
+                                                    >
+                                                        {STATUS_LABEL_MAP[student.status] || student.status}
+                                                    </span>
+                                                    {student.status !== 'active' && student.status_changed_at && (
+                                                        <p className="text-[11px] text-slate-500">
+                                                            {student.status_changed_at}
+                                                        </p>
+                                                    )}
+                                                </div>
+                                            </td>
+                                            <td className="px-4 py-3 text-right">
+                                                <div className="inline-flex items-center justify-end gap-1">
+                                                    {canToggleStatus && (
+                                                        <button
+                                                            type="button"
+                                                            onClick={() =>
+                                                                setStatusTarget({
+                                                                    id: student.id,
+                                                                    name: student.full_name,
+                                                                    currentStatus: student.status,
+                                                                })
+                                                            }
+                                                            title={
+                                                                student.status === 'active'
+                                                                    ? 'Record Exit / Deactivate'
+                                                                    : 'Update / Reactivate Status'
+                                                            }
+                                                            className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg text-xs font-medium border transition-colors ${
+                                                                student.status === 'active'
+                                                                    ? 'text-rose-700 bg-rose-50/70 border-rose-200 hover:bg-rose-100'
+                                                                    : 'text-emerald-700 bg-emerald-50/70 border-emerald-200 hover:bg-emerald-100'
+                                                            }`}
+                                                        >
+                                                            {student.status === 'active' ? (
+                                                                <>
+                                                                    <UserMinus className="w-3.5 h-3.5" />
+                                                                    Exit
+                                                                </>
+                                                            ) : (
+                                                                <>
+                                                                    <UserCheck className="w-3.5 h-3.5" />
+                                                                    Status
+                                                                </>
+                                                            )}
+                                                        </button>
+                                                    )}
+                                                    <Link
+                                                        href={`/students/${student.id}`}
+                                                        className="p-1.5 text-slate-400 hover:text-emerald-600 hover:bg-emerald-50 rounded-lg transition-colors"
+                                                        title="View Profile"
+                                                    >
+                                                        <Eye className="w-4 h-4" />
+                                                    </Link>
+                                                    <Link
+                                                        href={`/students/${student.id}/edit`}
+                                                        className="p-1.5 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors"
+                                                        title="Edit Student"
+                                                    >
+                                                        <Edit className="w-4 h-4" />
+                                                    </Link>
+                                                    <button
+                                                        type="button"
+                                                        onClick={() =>
+                                                            setDeleteModal({
+                                                                isOpen: true,
+                                                                id: student.id,
+                                                                name: student.full_name,
+                                                            })
+                                                        }
+                                                        className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors"
+                                                        title="Delete Student"
+                                                    >
+                                                        <Trash2 className="w-4 h-4" />
+                                                    </button>
+                                                </div>
+                                            </td>
+                                        </tr>
+                                    ))
+                                ) : (
                                     <tr>
-                                        <td colSpan={colSpan} className="px-4 py-12 text-center text-sm text-gray-500">No students found.</td>
+                                        <td colSpan={6} className="px-4 py-12 text-center text-sm text-slate-500">
+                                            No students found.
+                                        </td>
                                     </tr>
                                 )}
                             </tbody>
                         </table>
                     </div>
+
                     <IndexPagination
                         links={students.links ?? []}
                         from={students.from}
@@ -370,7 +587,7 @@ export default function Index({ students, filters = {}, classes, academicYears, 
                 </div>
 
                 {/* Mobile Pagination */}
-                <div className="block md:hidden bg-white rounded-xl border border-gray-200 overflow-hidden">
+                <div className="block md:hidden bg-white rounded-2xl border border-slate-200/80 overflow-hidden">
                     <IndexPagination
                         links={students.links ?? []}
                         from={students.from}
@@ -380,9 +597,17 @@ export default function Index({ students, filters = {}, classes, academicYears, 
                     />
                 </div>
             </div>
+
+            <StatusChangeModal
+                isOpen={Boolean(statusTarget)}
+                onClose={() => setStatusTarget(null)}
+                entityKind="student"
+                target={statusTarget}
+            />
+
             <DeleteModal
                 isOpen={deleteModal.isOpen}
-                onClose={handleDeleteCancel}
+                onClose={() => setDeleteModal({ isOpen: false, id: null, name: '' })}
                 onConfirm={handleDeleteConfirm}
                 title="Delete Student"
                 message="Are you sure you want to delete this student? All associated data will be permanently removed."

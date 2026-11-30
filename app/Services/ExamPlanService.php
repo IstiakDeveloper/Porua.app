@@ -45,8 +45,8 @@ class ExamPlanService
         }
 
         $minimum = $input['min_attendance_percent'] ?? null;
-        if ($kind === 'annual') {
-            $minimum = ($minimum === null || $minimum === '') ? 75 : (int) $minimum;
+        if ($kind === 'annual' && $minimum !== null && $minimum !== '') {
+            $minimum = (int) $minimum > 0 ? (int) $minimum : null;
         } else {
             $minimum = null;
         }

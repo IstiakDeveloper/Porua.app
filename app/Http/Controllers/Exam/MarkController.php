@@ -10,6 +10,7 @@ use App\Models\SchoolClass;
 use App\Models\Section;
 use App\Models\Subject;
 use App\Models\Student;
+use App\Services\ExamStatusService;
 use App\Services\MarkGuard;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -17,7 +18,10 @@ use Inertia\Inertia;
 
 class MarkController extends Controller
 {
-    public function __construct(private MarkGuard $guard) {}
+    public function __construct(
+        private MarkGuard $guard,
+        private ExamStatusService $statuses,
+    ) {}
 
     public function index(Request $request)
     {
@@ -39,14 +43,24 @@ class MarkController extends Controller
         ]);
     }
 
-    public function create()
+    public function create(Request $request)
     {
         $this->authorize('manage_exams');
 
+        $this->statuses->syncDueStatuses();
+
         return Inertia::render('Exams/Marks/Create', [
-            'exams' => Exam::where('status', '!=', 'cancelled')->get(),
+            'exams' => Exam::whereIn('status', ['ongoing', 'completed'])
+                ->orderByDesc('start_date')
+                ->get(),
             'classes' => SchoolClass::where('status', 'active')->get(),
+            'sections' => Section::where('status', 'active')->orderBy('name')->get(['id', 'name', 'class_id']),
             'subjects' => Subject::where('status', 'active')->get(),
+            'preselected' => [
+                'exam_id' => $request->query('exam_id'),
+                'class_id' => $request->query('class_id'),
+                'subject_id' => $request->query('subject_id'),
+            ],
         ]);
     }
 
@@ -54,14 +68,16 @@ class MarkController extends Controller
     {
         $students = Student::with([
             'user',
-            'marks' => function($q) use ($request) {
+            'section:id,name',
+            'marks' => function ($q) use ($request) {
                 $q->where('exam_id', $request->exam_id)
                   ->where('subject_id', $request->subject_id);
             }
         ])
             ->where('class_id', $request->class_id)
-            ->when($request->section_id, fn($q) => $q->where('section_id', $request->section_id))
+            ->when($request->section_id, fn ($q) => $q->where('section_id', $request->section_id))
             ->where('status', 'active')
+            ->orderBy('roll_number')
             ->get();
 
         return response()->json($students);
@@ -75,17 +91,24 @@ class MarkController extends Controller
             'exam_id' => 'required|exists:exams,id',
             'class_id' => 'required|exists:classes,id',
             'subject_id' => 'required|exists:subjects,id',
-            'marks' => 'required|array',
+            'marks' => 'required|array|min:1',
             'marks.*.student_id' => 'required|exists:students,id',
             'marks.*.theory_marks' => 'nullable|numeric|min:0',
             'marks.*.practical_marks' => 'nullable|numeric|min:0',
-            'marks.*.total_marks' => 'required|numeric|min:0',
+            'marks.*.total_marks' => 'nullable|numeric|min:0',
+            'marks.*.is_absent' => 'nullable|boolean',
             'marks.*.grade' => 'nullable|string|max:10',
             'marks.*.remarks' => 'nullable|string',
         ]);
 
         DB::beginTransaction();
         try {
+            $this->guard->assertEntryWindowOpen(
+                (int) $validated['exam_id'],
+                (int) $validated['class_id'],
+                (int) $validated['subject_id']
+            );
+
             $subject = Subject::find($validated['subject_id']);
             $subjectFullMarks = (float) ($subject->total_marks ?? 100);
 
@@ -96,15 +119,23 @@ class MarkController extends Controller
                     (int) $validated['subject_id']
                 );
 
-                $theory = isset($mark['theory_marks']) && $mark['theory_marks'] !== '' ? (float) $mark['theory_marks'] : null;
-                $practical = isset($mark['practical_marks']) && $mark['practical_marks'] !== '' ? (float) $mark['practical_marks'] : null;
-                $obtained = isset($mark['obtained_marks']) 
-                    ? (float) $mark['obtained_marks'] 
-                    : (($theory ?? 0) + ($practical ?? 0));
-                
-                // If total_marks is passed and no theory/practical was specified, use that as obtained
-                if ($obtained == 0 && isset($mark['total_marks']) && $mark['total_marks'] > 0 && $theory === null && $practical === null) {
+                $isAbsent = ! empty($mark['is_absent']);
+                $theory = (! $isAbsent && isset($mark['theory_marks']) && $mark['theory_marks'] !== '') ? (float) $mark['theory_marks'] : null;
+                $practical = (! $isAbsent && isset($mark['practical_marks']) && $mark['practical_marks'] !== '') ? (float) $mark['practical_marks'] : null;
+                $obtained = $isAbsent
+                    ? 0.0
+                    : (isset($mark['obtained_marks'])
+                        ? (float) $mark['obtained_marks']
+                        : (($theory ?? 0) + ($practical ?? 0)));
+
+                if (! $isAbsent && $obtained == 0 && isset($mark['total_marks']) && $mark['total_marks'] > 0 && $theory === null && $practical === null) {
                     $obtained = (float) $mark['total_marks'];
+                }
+
+                if ($obtained > $subjectFullMarks) {
+                    throw \Illuminate\Validation\ValidationException::withMessages([
+                        'marks' => "Obtained marks ({$obtained}) cannot exceed subject full marks ({$subjectFullMarks}).",
+                    ]);
                 }
 
                 $existing = Mark::where('exam_id', $validated['exam_id'])
@@ -126,7 +157,8 @@ class MarkController extends Controller
                         'practical_marks' => $practical,
                         'obtained_marks' => $obtained,
                         'total_marks' => $subjectFullMarks,
-                        'grade' => $mark['grade'] ?? null,
+                        'is_absent' => $isAbsent,
+                        'grade' => $isAbsent ? 'AB' : ($mark['grade'] ?? null),
                         'remarks' => $mark['remarks'] ?? null,
                         'entered_by' => auth()->id(),
                         'verified_by' => auth()->id(),
@@ -155,6 +187,13 @@ class MarkController extends Controller
             DB::commit();
 
             logActivity('create', "Entered marks for " . count($validated['marks']) . " students", Mark::class);
+
+            if ($request->expectsJson()) {
+                return response()->json([
+                    'message' => 'Marks saved successfully.',
+                    'saved_count' => count($validated['marks']),
+                ]);
+            }
 
             return redirect()->route('marks.index')
                 ->with('success', 'Marks entered successfully');
@@ -192,13 +231,19 @@ class MarkController extends Controller
 
         $validated = $request->validate([
             'exam_id' => 'required|exists:exams,id',
-            'class_id' => 'required|exists:classes,id',
+            'class_id' => 'required|string',
             'subject_id' => 'nullable|exists:subjects,id',
         ]);
 
+        if ($validated['class_id'] !== 'all' && ! SchoolClass::where('id', $validated['class_id'])->exists()) {
+            throw \Illuminate\Validation\ValidationException::withMessages([
+                'class_id' => 'The selected class is invalid.',
+            ]);
+        }
+
         $query = Mark::query()
             ->where('exam_id', $validated['exam_id'])
-            ->where('class_id', $validated['class_id'])
+            ->when($validated['class_id'] !== 'all', fn ($q) => $q->where('class_id', $validated['class_id']))
             ->whereNull('verified_by')
             ->when($request->filled('subject_id'), fn ($q) => $q->where('subject_id', $validated['subject_id']));
 

@@ -261,6 +261,7 @@ Route::middleware(['auth', 'restrict.admin.mutations'])->group(function () {
     // ============================================
     Route::middleware(['role:Super Admin,Admin,Principal,Teacher'])->group(function () {
         Route::patch('students/{student}/toggle-status', [StudentController::class, 'toggleStatus'])->name('students.toggle-status');
+        Route::get('students/{student}/id-card', [StudentController::class, 'printIdCard'])->name('students.id-card');
         Route::resource('students', StudentController::class);
         Route::get('students/sections/{classId}', [StudentController::class, 'getSections'])->name('students.sections');
 
@@ -386,6 +387,7 @@ Route::middleware(['auth', 'restrict.admin.mutations'])->group(function () {
     // ============================================
     Route::middleware(['role:Super Admin,Admin,Principal,Teacher'])->group(function () {
         Route::resource('exams', ExamController::class);
+        Route::post('exams/{exam}/schedules/bulk', [ExamController::class, 'bulkSchedules'])->name('exams.schedules.bulk');
 
         Route::resource('exam-schedules', ExamScheduleController::class);
 
@@ -412,6 +414,7 @@ Route::middleware(['auth', 'restrict.admin.mutations'])->group(function () {
         Route::resource('results', ResultController::class)->only(['index', 'show', 'destroy']);
         Route::post('results/generate', [ResultController::class, 'generate'])->name('results.generate');
         Route::post('results/publish', [ResultController::class, 'publish'])->name('results.publish');
+        Route::post('results/unpublish', [ResultController::class, 'unpublish'])->name('results.unpublish');
         Route::get('students/{student}/exams/{exam}/result', [ResultController::class, 'studentResult'])->name('results.student');
 
         Route::post('grade-settings/install', [GradeSettingController::class, 'installNational'])->name('grade-settings.install');
