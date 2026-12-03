@@ -1,3 +1,4 @@
+import { useFinancialPostingDate } from '@/hooks/useFinancialPostingDate';
 import React, { useState } from 'react';
 import { useForm, router } from '@inertiajs/react';
 import { formatAmount } from '@/lib/formatCurrency';
@@ -102,6 +103,7 @@ const generateMonthsList = (startMonth: number, startYear: number, count: number
 };
 
 export default function FeeCollectionModal({ isOpen, onClose, students, accounts, defaultAccountId }: Props) {
+    const postingDate = useFinancialPostingDate();
     const currentDate = new Date();
     const currentMonth = currentDate.getMonth() + 1;
     const currentYear = currentDate.getFullYear();
@@ -128,7 +130,7 @@ export default function FeeCollectionModal({ isOpen, onClose, students, accounts
         student_id: '',
         account_id: resolvedDefaultAccountId,
         payment_method: 'cash',
-        payment_date: new Date().toISOString().split('T')[0],
+        payment_date: postingDate.today,
         remarks: '',
     });
 
@@ -359,6 +361,7 @@ export default function FeeCollectionModal({ isOpen, onClose, students, accounts
         }
 
         router.post('/fee-collections', submitData, {
+            onError: (errors) => form.setError('payment_date', errors.payment_date ?? ''),
             onSuccess: () => {
                 onClose();
                 resetSelection();
@@ -919,6 +922,7 @@ export default function FeeCollectionModal({ isOpen, onClose, students, accounts
                                                     <label className={labelClass}>Date</label>
                                                     <input
                                                         type="date"
+                                                        {...postingDate.inputProps}
                                                         value={form.data.payment_date}
                                                         onChange={(e) =>
                                                             form.setData('payment_date', e.target.value)
@@ -926,6 +930,7 @@ export default function FeeCollectionModal({ isOpen, onClose, students, accounts
                                                         className={inputClass}
                                                         required
                                                     />
+                                                    {form.errors.payment_date && <p role="alert" className="mt-1 text-sm text-red-600">{form.errors.payment_date}</p>}
                                                 </div>
                                             </div>
 

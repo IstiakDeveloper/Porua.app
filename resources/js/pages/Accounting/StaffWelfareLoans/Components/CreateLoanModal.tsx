@@ -1,3 +1,4 @@
+import { useFinancialPostingDate } from '@/hooks/useFinancialPostingDate';
 import React from 'react';
 import { formatAmount } from '@/lib/formatCurrency';
 import { useForm } from '@inertiajs/react';
@@ -24,12 +25,13 @@ interface CreateLoanModalProps {
 }
 
 export default function CreateLoanModal({ show, onClose, teachers, welfareFundAccount }: CreateLoanModalProps) {
+    const postingDate = useFinancialPostingDate();
     const form = useForm({
         teacher_id: '',
         account_id: welfareFundAccount?.id || '',
         loan_amount: '',
         installment_amount: '1000',
-        loan_date: new Date().toISOString().split('T')[0],
+        loan_date: postingDate.today,
         first_installment_date: new Date(new Date().setMonth(new Date().getMonth() + 1)).toISOString().split('T')[0],
         purpose: '',
         remarks: '',
@@ -189,11 +191,13 @@ export default function CreateLoanModal({ show, onClose, teachers, welfareFundAc
                             </label>
                             <input
                                 type="date"
+                                {...postingDate.inputProps}
                                 value={form.data.loan_date}
                                 onChange={(e) => form.setData('loan_date', e.target.value)}
                                 className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500"
                                 required
                             />
+                            {form.errors.loan_date && <p role="alert" className="mt-1 text-sm text-red-600">{form.errors.loan_date}</p>}
                         </div>
 
                         <div>

@@ -1,3 +1,5 @@
+import { useCanEditOrDelete } from '@/hooks/useCanEditOrDelete';
+import { useFinancialPostingDate } from '@/hooks/useFinancialPostingDate';
 import React, { useState } from 'react';
 import { formatAmount } from '@/lib/formatCurrency';
 import { Head, Link, router, useForm } from '@inertiajs/react';
@@ -90,6 +92,8 @@ interface Props {
 }
 
 export default function Show({ loan, welfareFundAccount }: Props) {
+    const canMutate = useCanEditOrDelete();
+    const postingDate = useFinancialPostingDate();
     const [showPaymentModal, setShowPaymentModal] = useState(false);
     const [selectedInstallment, setSelectedInstallment] = useState<Installment | null>(null);
 
@@ -97,7 +101,7 @@ export default function Show({ loan, welfareFundAccount }: Props) {
         account_id: welfareFundAccount?.id || '',
         payment_method: 'cash',
         reference_number: '',
-        paid_date: new Date().toISOString().split('T')[0],
+        paid_date: postingDate.today,
         remarks: '',
     });
 
@@ -151,7 +155,7 @@ export default function Show({ loan, welfareFundAccount }: Props) {
                             <p className="text-gray-600 mt-1">{loan.loan_number}</p>
                         </div>
                         <div className="flex gap-3">
-                            {loan.status === 'active' && loan.total_paid === 0 && (
+                            {canMutate && loan.status === 'active' && loan.total_paid === 0 && (
                                 <button
                                     onClick={handleCancelLoan}
                                     className="flex items-center gap-2 bg-red-600 hover:bg-red-700 text-white px-6 py-3 rounded-lg transition"
@@ -470,11 +474,13 @@ export default function Show({ loan, welfareFundAccount }: Props) {
                                 </label>
                                 <input
                                     type="date"
+                                    {...postingDate.inputProps}
                                     value={paymentForm.data.paid_date}
                                     onChange={(e) => paymentForm.setData('paid_date', e.target.value)}
                                     className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500"
                                     required
                                 />
+                                {paymentForm.errors.paid_date && <p role="alert" className="mt-1 text-sm text-red-600">{paymentForm.errors.paid_date}</p>}
                             </div>
 
                             <div>

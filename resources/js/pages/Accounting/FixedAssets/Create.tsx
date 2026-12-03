@@ -1,3 +1,4 @@
+import { useFinancialPostingDate } from '@/hooks/useFinancialPostingDate';
 import React, { FormEvent, useState, useEffect } from 'react';
 import { Head, router } from '@inertiajs/react';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
@@ -14,6 +15,7 @@ interface CreateProps {
 }
 
 export default function Create({ accounts, nextAssetCode }: CreateProps) {
+    const postingDate = useFinancialPostingDate();
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [errors, setErrors] = useState<Record<string, string>>({});
     const [formData, setFormData] = useState({
@@ -21,7 +23,7 @@ export default function Create({ accounts, nextAssetCode }: CreateProps) {
         asset_code: nextAssetCode,
         category: '',
         account_id: '4',
-        purchase_date: new Date().toISOString().split('T')[0],
+        purchase_date: postingDate.today,
         depreciation_rate: '0',
         description: '',
         status: 'active',
@@ -129,6 +131,7 @@ export default function Create({ accounts, nextAssetCode }: CreateProps) {
                             <Input
                                 label="Purchase Date"
                                 type="date"
+                                {...postingDate.inputProps}
                                 value={formData.purchase_date}
                                 onChange={(e) => setFormData({ ...formData, purchase_date: e.target.value })}
                                 error={errors.purchase_date}

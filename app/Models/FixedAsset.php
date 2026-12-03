@@ -30,7 +30,7 @@ class FixedAsset extends Model
             'purchase_price' => 'decimal:2',
             'depreciation_rate' => 'decimal:2',
             'current_value' => 'decimal:2',
-            'purchase_date' => 'date',
+            'purchase_date' => 'date:Y-m-d',
         ];
     }
 

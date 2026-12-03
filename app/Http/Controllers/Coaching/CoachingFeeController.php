@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Coaching;
 
+use App\Rules\FinancialPostingDate;
 use App\Http\Controllers\Controller;
 use App\Models\Account;
 use App\Models\Batch;
@@ -93,7 +94,7 @@ class CoachingFeeController extends Controller
             'amount' => 'required|numeric|min:1',
             'discount' => 'nullable|numeric|min:0',
             'paid_amount' => 'required|numeric|min:1',
-            'payment_date' => 'required|date',
+            'payment_date' => FinancialPostingDate::rules($request->user()),
             'payment_method' => 'required|string',
             'account_id' => 'required|exists:accounts,id',
             'remarks' => 'nullable|string',

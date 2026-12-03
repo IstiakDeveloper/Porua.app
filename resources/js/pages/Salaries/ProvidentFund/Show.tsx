@@ -1,3 +1,4 @@
+import { useFinancialPostingDate } from '@/hooks/useFinancialPostingDate';
 import React, { useState, useRef } from 'react';
 import { formatAmount } from '@/lib/formatCurrency';
 import { Head, Link, useForm, router } from '@inertiajs/react';
@@ -65,6 +66,7 @@ interface ShowProps {
 }
 
 export default function Show({ teacher, transactions, withdrawals, summary, filters }: ShowProps) {
+    const postingDate = useFinancialPostingDate();
     const [showOpeningModal, setShowOpeningModal] = useState(false);
     const [showWithdrawalModal, setShowWithdrawalModal] = useState(false);
     const [fromDate, setFromDate] = useState(filters.from_date || '');
@@ -79,13 +81,13 @@ export default function Show({ teacher, transactions, withdrawals, summary, filt
     const openingForm = useForm({
         employee_contribution: '',
         employer_contribution: '',
-        transaction_date: new Date().toISOString().split('T')[0],
+        transaction_date: postingDate.today,
     });
 
     const withdrawalForm = useForm({
         reason: '',
         remarks: '',
-        withdrawal_date: new Date().toISOString().split('T')[0],
+        withdrawal_date: postingDate.today,
     });
 
     const formatDate = (date: string) => {
@@ -516,11 +518,13 @@ export default function Show({ teacher, transactions, withdrawals, summary, filt
                                         </label>
                                         <input
                                             type="date"
+                                            {...postingDate.inputProps}
                                             value={openingForm.data.transaction_date}
                                             onChange={(e) => openingForm.setData('transaction_date', e.target.value)}
                                             className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                                             required
                                         />
+                                        {openingForm.errors.transaction_date && <p role="alert" className="mt-1 text-sm text-red-600">{openingForm.errors.transaction_date}</p>}
                                     </div>
 
                                     <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
@@ -616,11 +620,13 @@ export default function Show({ teacher, transactions, withdrawals, summary, filt
                                         </label>
                                         <input
                                             type="date"
+                                            {...postingDate.inputProps}
                                             value={withdrawalForm.data.withdrawal_date}
                                             onChange={(e) => withdrawalForm.setData('withdrawal_date', e.target.value)}
                                             className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-red-500 focus:border-transparent"
                                             required
                                         />
+                                        {withdrawalForm.errors.withdrawal_date && <p role="alert" className="mt-1 text-sm text-red-600">{withdrawalForm.errors.withdrawal_date}</p>}
                                     </div>
 
                                     <div className="flex gap-3 pt-4">

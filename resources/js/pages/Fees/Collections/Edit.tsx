@@ -1,3 +1,4 @@
+import { useFinancialPostingDate } from '@/hooks/useFinancialPostingDate';
 import React from 'react';
 import { formatAmount } from '@/lib/formatCurrency';
 import { Head, Link, useForm } from '@inertiajs/react';
@@ -67,6 +68,7 @@ export default function Edit({
     accounts,
     fee_collection_id,
 }: Props) {
+    const postingDate = useFinancialPostingDate();
     const form = useForm({
         payment_date,
         payment_method,
@@ -290,6 +292,7 @@ export default function Edit({
                                 </label>
                                 <input
                                     type="date"
+                                    {...postingDate.inputProps}
                                     value={form.data.payment_date}
                                     onChange={(e) => form.setData('payment_date', e.target.value)}
                                     className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500"

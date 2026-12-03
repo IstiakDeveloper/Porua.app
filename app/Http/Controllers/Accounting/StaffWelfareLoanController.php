@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Accounting;
 
+use App\Rules\FinancialPostingDate;
 use App\Http\Controllers\Controller;
 use App\Models\StaffWelfareLoan;
 use App\Models\StaffWelfareLoanInstallment;
@@ -249,7 +250,7 @@ class StaffWelfareLoanController extends Controller
             'account_id' => 'required|exists:accounts,id',
             'loan_amount' => 'required|numeric|min:1',
             'installment_amount' => 'required|numeric|min:1',
-            'loan_date' => 'required|date',
+            'loan_date' => FinancialPostingDate::rules($request->user()),
             'first_installment_date' => 'required|date|after_or_equal:loan_date',
             'purpose' => 'nullable|string',
             'remarks' => 'nullable|string',
@@ -361,7 +362,7 @@ class StaffWelfareLoanController extends Controller
             'account_id' => 'required|exists:accounts,id',
             'payment_method' => 'required|string',
             'reference_number' => 'nullable|string',
-            'paid_date' => 'required|date',
+            'paid_date' => FinancialPostingDate::rules($request->user()),
             'remarks' => 'nullable|string',
         ]);
 
@@ -489,7 +490,7 @@ class StaffWelfareLoanController extends Controller
         $validated = $request->validate([
             'account_id' => 'required|exists:accounts,id',
             'amount' => 'required|numeric|min:1',
-            'donation_date' => 'required|date',
+            'donation_date' => FinancialPostingDate::rules($request->user()),
             'donor_name' => 'nullable|string',
             'payment_method' => 'required|string',
             'reference_number' => 'nullable|string',
@@ -565,7 +566,7 @@ class StaffWelfareLoanController extends Controller
         $validated = $request->validate([
             'loan_amount' => 'required|numeric|min:0.01',
             'installment_count' => 'required|integer|min:1',
-            'loan_date' => 'required|date',
+            'loan_date' => FinancialPostingDate::rules($request->user()),
             'first_installment_date' => 'required|date|after_or_equal:loan_date',
             'purpose' => 'nullable|string',
             'remarks' => 'nullable|string',

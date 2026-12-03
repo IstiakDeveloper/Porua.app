@@ -1,3 +1,4 @@
+import { useFinancialPostingDate } from '@/hooks/useFinancialPostingDate';
 import React, { useState, useRef } from 'react';
 import { formatAmount } from '@/lib/formatCurrency';
 import { Head, Link, router, usePage } from '@inertiajs/react';
@@ -108,6 +109,8 @@ const MONTH_NAMES = [
 ];
 
 export default function Index({ payments, summary, monthCounts, availableYears, teachers, accounts, filters }: SalaryPaymentsIndexProps) {
+    const postingDate = useFinancialPostingDate();
+    const { errors } = usePage().props;
     const canMutate = useCanEditOrDelete();
     const [showModal, setShowModal] = useState(false);
     const [selectedTeacher, setSelectedTeacher] = useState<Teacher | null>(null);
@@ -150,7 +153,7 @@ export default function Index({ payments, summary, monthCounts, availableYears, 
             month: p.month,
             year: p.year,
             base_salary: String(p.base_salary),
-            payment_date: p.payment_date ? p.payment_date.slice(0, 10) : new Date().toISOString().slice(0, 10),
+            payment_date: p.payment_date ? p.payment_date.slice(0, 10) : postingDate.today,
             account_id: String(p.account_id || (accounts[0]?.id || '')),
             payment_method: p.payment_method || 'bank_transfer',
             reference_number: p.reference_number || '',
@@ -185,7 +188,7 @@ export default function Index({ payments, summary, monthCounts, availableYears, 
         month: new Date().getMonth() + 1,
         year: new Date().getFullYear(),
         base_salary: '',
-        payment_date: new Date().toISOString().split('T')[0],
+        payment_date: postingDate.today,
         account_id: accounts.length > 0 ? accounts[0].id.toString() : '',
         payment_method: 'bank_transfer',
         reference_number: '',
@@ -271,16 +274,15 @@ export default function Index({ payments, summary, monthCounts, availableYears, 
                         month: new Date().getMonth() + 1,
                         year: new Date().getFullYear(),
                         base_salary: '',
-                        payment_date: new Date().toISOString().split('T')[0],
+                        payment_date: postingDate.today,
                         account_id: accounts.length > 0 ? accounts[0].id.toString() : '',
                         payment_method: 'bank_transfer',
                         reference_number: '',
                         remarks: '',
                     });
                 },
-                onError: () => {
-                    // Close modal on error so flash message is visible
-                    setShowModal(false);
+                onError: (errors) => {
+                    if (!errors.payment_date) setShowModal(false);
                 },
             });
         } else {
@@ -294,16 +296,15 @@ export default function Index({ payments, summary, monthCounts, availableYears, 
                         month: new Date().getMonth() + 1,
                         year: new Date().getFullYear(),
                         base_salary: '',
-                        payment_date: new Date().toISOString().split('T')[0],
+                        payment_date: postingDate.today,
                         account_id: accounts.length > 0 ? accounts[0].id.toString() : '',
                         payment_method: 'bank_transfer',
                         reference_number: '',
                         remarks: '',
                     });
                 },
-                onError: () => {
-                    // Close modal on error so flash message is visible
-                    setShowModal(false);
+                onError: (errors) => {
+                    if (!errors.payment_date) setShowModal(false);
                 },
             });
         }
@@ -1120,11 +1121,13 @@ export default function Index({ payments, summary, monthCounts, availableYears, 
                                             </label>
                                             <input
                                                 type="date"
+                                                {...postingDate.inputProps}
                                                 value={formData.payment_date}
                                                 onChange={(e) => setFormData({ ...formData, payment_date: e.target.value })}
                                                 required
                                                 className="w-full px-3 py-2 text-sm border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 bg-white"
                                             />
+                                            {errors.payment_date && <p role="alert" className="mt-1 text-sm text-red-600">{errors.payment_date}</p>}
                                         </div>
                                     </div>
 
@@ -1514,11 +1517,13 @@ export default function Index({ payments, summary, monthCounts, availableYears, 
                                             </label>
                                             <input
                                                 type="date"
+                                                {...postingDate.inputProps}
                                                 value={editFormData.payment_date}
                                                 onChange={(e) => setEditFormData({ ...editFormData, payment_date: e.target.value })}
                                                 required
                                                 className="w-full px-3 py-2 text-xs border border-gray-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-indigo-500 bg-white"
                                             />
+                                            {errors.payment_date && <p role="alert" className="mt-1 text-sm text-red-600">{errors.payment_date}</p>}
                                         </div>
                                         <div>
                                             <label className="block text-xs font-semibold text-gray-700 mb-1">

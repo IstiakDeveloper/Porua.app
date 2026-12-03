@@ -1,3 +1,4 @@
+import { useCanEditOrDelete } from '@/hooks/useCanEditOrDelete';
 import React, { useState } from 'react';
 import { Head, router } from '@inertiajs/react';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
@@ -82,6 +83,7 @@ interface Props {
 }
 
 export default function Index({ loans, donations, teachers, welfareFundAccount, stats }: Props) {
+    const canMutate = useCanEditOrDelete();
     const [showCreateModal, setShowCreateModal] = useState(false);
     const [showEditModal, setShowEditModal] = useState(false);
     const [showDonationModal, setShowDonationModal] = useState(false);
@@ -191,7 +193,7 @@ export default function Index({ loans, donations, teachers, welfareFundAccount, 
                     <LoansTable
                         loans={filteredLoans}
                         onEdit={handleEdit}
-                        onDelete={handleDelete}
+                        onDelete={canMutate ? handleDelete : undefined}
                     />
             </div>
 

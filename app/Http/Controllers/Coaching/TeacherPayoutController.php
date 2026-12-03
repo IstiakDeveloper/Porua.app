@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Coaching;
 
+use App\Rules\FinancialPostingDate;
 use App\Http\Controllers\Controller;
 use App\Models\Account;
 use App\Models\Batch;
@@ -139,7 +140,7 @@ class TeacherPayoutController extends Controller
             'bonus_amount' => 'nullable|numeric|min:0',
             'deduction_amount' => 'nullable|numeric|min:0',
             'paid_amount' => 'required|numeric|min:1',
-            'payout_date' => 'required|date',
+            'payout_date' => FinancialPostingDate::rules($request->user()),
             'account_id' => 'required|exists:accounts,id',
             'payment_method' => 'required|string',
             'notes' => 'nullable|string',

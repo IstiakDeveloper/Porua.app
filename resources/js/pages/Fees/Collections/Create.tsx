@@ -1,3 +1,4 @@
+import { useFinancialPostingDate } from '@/hooks/useFinancialPostingDate';
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { Head, router } from '@inertiajs/react';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
@@ -131,6 +132,7 @@ export default function Create({
     preselectedMonth,
     preselectedFeeId,
 }: Props) {
+    const postingDate = useFinancialPostingDate();
     const [searchTerm, setSearchTerm] = useState('');
     const [selectedClassId, setSelectedClassId] = useState<string>('all');
     const [selectedSectionId, setSelectedSectionId] = useState<string>('all');
@@ -153,7 +155,7 @@ export default function Create({
         defaultAccountId ?? accounts[0]?.id ?? 1
     );
     const [paymentMethod, setPaymentMethod] = useState<'cash' | 'mobile_banking' | 'bank_transfer' | 'cheque' | 'online'>('cash');
-    const [paymentDate, setPaymentDate] = useState<string>(new Date().toISOString().slice(0, 10));
+    const [paymentDate, setPaymentDate] = useState<string>(postingDate.today);
     const [remarks, setRemarks] = useState('');
     const [tenderedCash, setTenderedCash] = useState<string>('');
     const [submitting, setSubmitting] = useState(false);
@@ -1222,6 +1224,7 @@ export default function Create({
                                         </label>
                                         <input
                                             type="date"
+                                            {...postingDate.inputProps}
                                             value={paymentDate}
                                             onChange={(e) => setPaymentDate(e.target.value)}
                                             className="w-full text-xs py-1 px-2 rounded border border-slate-300 bg-white text-slate-900"

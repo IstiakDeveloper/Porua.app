@@ -37,7 +37,7 @@ class SalaryPayment extends Model
             'employer_pf_contribution' => 'decimal:2',
             'net_salary' => 'decimal:2',
             'total_amount' => 'decimal:2',
-            'payment_date' => 'date',
+            'payment_date' => 'date:Y-m-d',
         ];
     }
 

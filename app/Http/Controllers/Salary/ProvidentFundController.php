@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Salary;
 
+use App\Rules\FinancialPostingDate;
 use App\Http\Controllers\Controller;
 use App\Models\ProvidentFundTransaction;
 use App\Models\PfWithdrawal;
@@ -233,7 +234,7 @@ class ProvidentFundController extends Controller
         $validated = $request->validate([
             'employee_contribution' => 'required|numeric|min:0',
             'employer_contribution' => 'required|numeric|min:0',
-            'transaction_date' => 'required|date',
+            'transaction_date' => FinancialPostingDate::rules($request->user()),
         ]);
 
         try {
@@ -321,7 +322,7 @@ class ProvidentFundController extends Controller
         $validated = $request->validate([
             'reason' => 'required|string|max:255',
             'remarks' => 'nullable|string',
-            'withdrawal_date' => 'required|date',
+            'withdrawal_date' => FinancialPostingDate::rules($request->user()),
         ]);
 
         try {

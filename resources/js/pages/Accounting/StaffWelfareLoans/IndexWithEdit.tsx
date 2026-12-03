@@ -1,3 +1,4 @@
+import { useFinancialPostingDate } from '@/hooks/useFinancialPostingDate';
 import React, { useState } from 'react';
 import { formatAmount } from '@/lib/formatCurrency';
 import { Head, Link, router, useForm } from '@inertiajs/react';
@@ -109,6 +110,7 @@ interface Props {
 }
 
 export default function Index({ loans, donations, teachers, welfareFundAccount, stats }: Props) {
+    const postingDate = useFinancialPostingDate();
     const [showCreateModal, setShowCreateModal] = useState(false);
     const [showEditModal, setShowEditModal] = useState(false);
     const [showDonationModal, setShowDonationModal] = useState(false);
@@ -122,7 +124,7 @@ export default function Index({ loans, donations, teachers, welfareFundAccount, 
         account_id: welfareFundAccount?.id || '',
         loan_amount: '',
         installment_count: '12',
-        loan_date: new Date().toISOString().split('T')[0],
+        loan_date: postingDate.today,
         first_installment_date: new Date(new Date().setMonth(new Date().getMonth() + 1)).toISOString().split('T')[0],
         purpose: '',
         remarks: '',
@@ -140,7 +142,7 @@ export default function Index({ loans, donations, teachers, welfareFundAccount, 
     const donationForm = useForm({
         account_id: welfareFundAccount?.id || '',
         amount: '',
-        donation_date: new Date().toISOString().split('T')[0],
+        donation_date: postingDate.today,
         donor_name: '',
         payment_method: 'cash',
         reference_number: '',
@@ -681,11 +683,13 @@ export default function Index({ loans, donations, teachers, welfareFundAccount, 
                                     </label>
                                     <input
                                         type="date"
+                                        {...postingDate.inputProps}
                                         value={editForm.data.loan_date}
                                         onChange={(e) => editForm.setData('loan_date', e.target.value)}
                                         className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500"
                                         required
                                     />
+                                    {editForm.errors.loan_date && <p role="alert" className="mt-1 text-sm text-red-600">{editForm.errors.loan_date}</p>}
                                 </div>
 
                                 <div>

@@ -1,3 +1,4 @@
+import { useFinancialPostingDate } from '@/hooks/useFinancialPostingDate';
 import React, { useState } from 'react';
 import { Head, router, useForm } from '@inertiajs/react';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
@@ -116,6 +117,7 @@ export default function Index({
     filters,
     metrics,
 }: Props) {
+    const postingDate = useFinancialPostingDate();
     const [activeTab, setActiveTab] = useState<'sheet' | 'ledger'>('sheet');
     const [selectedMonth, setSelectedMonth] = useState(filters.month);
     const [selectedYear, setSelectedYear] = useState(filters.year);
@@ -137,7 +139,7 @@ export default function Index({
         bonus_amount: 0,
         deduction_amount: 0,
         paid_amount: 0,
-        payout_date: new Date().toISOString().split('T')[0],
+        payout_date: postingDate.today,
         account_id: accounts[0]?.id || '',
         payment_method: 'cash',
         notes: '',
@@ -166,7 +168,7 @@ export default function Index({
             bonus_amount: 0,
             deduction_amount: 0,
             paid_amount: netCalculated,
-            payout_date: new Date().toISOString().split('T')[0],
+            payout_date: postingDate.today,
             account_id: accounts[0]?.id || '',
             payment_method: 'cash',
             notes: '',
@@ -655,11 +657,13 @@ export default function Index({
                             </label>
                             <input
                                 type="date"
+                                {...postingDate.inputProps}
                                 value={data.payout_date}
                                 onChange={(e) => setData('payout_date', e.target.value)}
                                 className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500"
                                 required
                             />
+                            {errors.payout_date && <p role="alert" className="mt-1 text-sm text-red-600">{errors.payout_date}</p>}
                         </div>
 
                         <div>

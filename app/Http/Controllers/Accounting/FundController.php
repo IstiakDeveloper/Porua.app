@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Accounting;
 
+use App\Rules\FinancialPostingDate;
 use App\Http\Controllers\Controller;
 use App\Models\Fund;
 use App\Models\FundTransaction;
@@ -55,7 +56,7 @@ class FundController extends Controller
             'investor_id' => 'required|exists:investors,id',
             'account_id' => 'required|exists:accounts,id',
             'amount' => 'required|numeric|min:0.01',
-            'transaction_date' => 'required|date',
+            'transaction_date' => FinancialPostingDate::rules($request->user()),
             'description' => 'nullable|string',
         ]);
 
@@ -121,7 +122,7 @@ class FundController extends Controller
             'investor_id' => 'required|exists:investors,id',
             'account_id' => 'required|exists:accounts,id',
             'amount' => 'required|numeric|min:0.01',
-            'transaction_date' => 'required|date',
+            'transaction_date' => FinancialPostingDate::rules($request->user()),
             'description' => 'nullable|string',
         ]);
 
@@ -199,7 +200,7 @@ class FundController extends Controller
 
         $validated = $request->validate([
             'amount' => 'required|numeric|min:0.01',
-            'transaction_date' => 'required|date',
+            'transaction_date' => FinancialPostingDate::rules($request->user()),
             'description' => 'nullable|string',
         ]);
 

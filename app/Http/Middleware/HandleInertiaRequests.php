@@ -4,6 +4,7 @@ namespace App\Http\Middleware;
 
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Http\Request;
+use Inertia\Inertia;
 use Inertia\Middleware;
 
 class HandleInertiaRequests extends Middleware
@@ -100,6 +101,7 @@ class HandleInertiaRequests extends Middleware
 
         return [
             ...parent::share($request),
+            'postingToday' => Inertia::always(now(config('app.timezone'))->toDateString()),
             'name' => $institute['name'],
             'institute' => $institute,
             'quote' => ['message' => trim($message), 'author' => trim($author)],

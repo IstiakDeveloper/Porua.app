@@ -312,7 +312,8 @@ Route::middleware(['auth', 'restrict.admin.mutations'])->group(function () {
         Route::get('salary-payments', [App\Http\Controllers\Salary\SalaryPaymentController::class, 'index'])->name('salary-payments.index');
         Route::post('salary-payments', [App\Http\Controllers\Salary\SalaryPaymentController::class, 'store'])->name('salary-payments.store');
         Route::post('salary-payments/bulk', [App\Http\Controllers\Salary\SalaryPaymentController::class, 'bulkStore'])->name('salary-payments.bulk');
-        Route::post('salary-payments/bulk-change-month', [App\Http\Controllers\Salary\SalaryPaymentController::class, 'bulkChangeMonth'])->name('salary-payments.bulk-change-month');
+        Route::post('salary-payments/bulk-change-month', [App\Http\Controllers\Salary\SalaryPaymentController::class, 'bulkChangeMonth'])
+            ->middleware('role:Super Admin')->name('salary-payments.bulk-change-month');
         Route::get('salary-payments/{payment}/edit', [App\Http\Controllers\Salary\SalaryPaymentController::class, 'edit'])->name('salary-payments.edit');
         Route::put('salary-payments/{payment}', [App\Http\Controllers\Salary\SalaryPaymentController::class, 'update'])->name('salary-payments.update');
         Route::get('salary-payments/{payment}', [App\Http\Controllers\Salary\SalaryPaymentController::class, 'show'])->name('salary-payments.show');
@@ -550,7 +551,8 @@ Route::middleware(['auth', 'restrict.admin.mutations'])->group(function () {
         Route::post('welfare-loans/donations', [App\Http\Controllers\Accounting\StaffWelfareLoanController::class, 'addDonation'])->name('accounting.welfare-loans.donations.store');
         Route::delete('welfare-loans/donations/{donation}', [App\Http\Controllers\Accounting\StaffWelfareLoanController::class, 'deleteDonation'])->name('accounting.welfare-loans.donations.destroy');
         Route::post('welfare-loans/installments/{installment}/pay', [App\Http\Controllers\Accounting\StaffWelfareLoanController::class, 'payInstallment'])->name('accounting.welfare-loans.installments.pay');
-        Route::post('welfare-loans/{loan}/cancel', [App\Http\Controllers\Accounting\StaffWelfareLoanController::class, 'cancel'])->name('accounting.welfare-loans.cancel');
+        Route::post('welfare-loans/{loan}/cancel', [App\Http\Controllers\Accounting\StaffWelfareLoanController::class, 'cancel'])
+            ->middleware('role:Super Admin')->name('accounting.welfare-loans.cancel');
 
         // Reports
         Route::get('reports/bank-report', [BankReportController::class, 'index'])->name('accounting.reports.bank-report');

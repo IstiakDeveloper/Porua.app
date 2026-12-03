@@ -1,3 +1,4 @@
+import { useFinancialPostingDate } from '@/hooks/useFinancialPostingDate';
 import React, { FormEvent, useMemo, useState } from 'react';
 import { Head, Link, router } from '@inertiajs/react';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
@@ -15,6 +16,7 @@ interface EditProps {
 }
 
 export default function Edit({ transaction, accounts, incomeCategories, expenseCategories }: EditProps) {
+    const postingDate = useFinancialPostingDate();
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [errors, setErrors] = useState<Record<string, string>>({});
 
@@ -231,6 +233,7 @@ export default function Edit({ transaction, accounts, incomeCategories, expenseC
                             <Input
                                 label="Transaction Date"
                                 type="date"
+                                {...postingDate.inputProps}
                                 value={formData.transaction_date}
                                 onChange={(e) => setFormData({ ...formData, transaction_date: e.target.value })}
                                 error={errors.transaction_date}

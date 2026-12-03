@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Salary;
 
+use App\Rules\FinancialPostingDate;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\StoreSalaryPaymentRequest;
 use App\Http\Requests\UpdateSalaryPaymentRequest;
@@ -360,7 +361,7 @@ class SalaryPaymentController extends Controller
             'teacher_ids.*' => 'required|exists:teachers,id',
             'month' => 'required|integer|min:1|max:12',
             'year' => 'required|integer|min:2020|max:2100',
-            'payment_date' => 'required|date',
+            'payment_date' => FinancialPostingDate::rules($request->user()),
             'account_id' => 'required|exists:accounts,id',
             'payment_method' => 'required|in:cash,bank_transfer,cheque',
             'reference_number' => 'nullable|string|max:255',

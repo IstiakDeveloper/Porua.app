@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Rules\FinancialPostingDate;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -27,7 +28,7 @@ class StoreSalaryPaymentRequest extends FormRequest
             'month' => ['required', 'integer', 'between:1,12'],
             'year' => ['required', 'integer', 'min:2020', 'max:2100'],
             'base_salary' => ['required', 'numeric', 'min:0'],
-            'payment_date' => ['required', 'date'],
+            'payment_date' => FinancialPostingDate::rules($this->user()),
             'account_id' => ['required', 'exists:accounts,id'],
             'payment_method' => ['required', 'in:cash,bank_transfer,cheque'],
             'reference_number' => ['nullable', 'string', 'max:255'],

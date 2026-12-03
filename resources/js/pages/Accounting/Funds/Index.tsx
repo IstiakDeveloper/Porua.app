@@ -1,3 +1,4 @@
+import { useFinancialPostingDate } from '@/hooks/useFinancialPostingDate';
 import { formatAmount } from '@/lib/formatCurrency';
 import React, { useState } from 'react';
 import { Head, Link, router, useForm } from '@inertiajs/react';
@@ -78,6 +79,7 @@ interface Props {
 }
 
 export default function Index({ investors, accounts, stats }: Props) {
+    const postingDate = useFinancialPostingDate();
     const institute = useInstitute();
     const [showFundInModal, setShowFundInModal] = useState(false);
     const [showFundOutModal, setShowFundOutModal] = useState(false);
@@ -97,7 +99,7 @@ export default function Index({ investors, accounts, stats }: Props) {
         investor_id: '',
         account_id: defaultAccountId,
         amount: '',
-        transaction_date: new Date().toISOString().split('T')[0],
+        transaction_date: postingDate.today,
         description: '',
     });
 
@@ -105,7 +107,7 @@ export default function Index({ investors, accounts, stats }: Props) {
         investor_id: '',
         account_id: defaultAccountId,
         amount: '',
-        transaction_date: new Date().toISOString().split('T')[0],
+        transaction_date: postingDate.today,
         description: '',
     });
 
@@ -457,11 +459,13 @@ export default function Index({ investors, accounts, stats }: Props) {
                                 </label>
                                 <input
                                     type="date"
+                                    {...postingDate.inputProps}
                                     value={fundInForm.data.transaction_date}
                                     onChange={(e) => fundInForm.setData('transaction_date', e.target.value)}
                                     className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500"
                                     required
                                 />
+                                {fundInForm.errors.transaction_date && <p role="alert" className="mt-1 text-sm text-red-600">{fundInForm.errors.transaction_date}</p>}
                             </div>
 
                             <div>
@@ -580,11 +584,13 @@ export default function Index({ investors, accounts, stats }: Props) {
                                 </label>
                                 <input
                                     type="date"
+                                    {...postingDate.inputProps}
                                     value={fundOutForm.data.transaction_date}
                                     onChange={(e) => fundOutForm.setData('transaction_date', e.target.value)}
                                     className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-red-500"
                                     required
                                 />
+                                {fundOutForm.errors.transaction_date && <p role="alert" className="mt-1 text-sm text-red-600">{fundOutForm.errors.transaction_date}</p>}
                             </div>
 
                             <div>
@@ -1006,11 +1012,13 @@ export default function Index({ investors, accounts, stats }: Props) {
                                 </label>
                                 <input
                                     type="date"
+                                    {...postingDate.inputProps}
                                     value={editForm.data.transaction_date}
                                     onChange={(e) => editForm.setData('transaction_date', e.target.value)}
                                     className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
                                     required
                                 />
+                                {editForm.errors.transaction_date && <p role="alert" className="mt-1 text-sm text-red-600">{editForm.errors.transaction_date}</p>}
                             </div>
 
                             <div>

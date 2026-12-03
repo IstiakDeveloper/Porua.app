@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Accounting;
 
+use App\Rules\FinancialPostingDate;
 use App\Http\Controllers\Controller;
 use App\Models\FixedAsset;
 use App\Models\Account;
@@ -61,7 +62,7 @@ class FixedAssetController extends Controller
             'asset_code' => 'required|string|max:50|unique:fixed_assets',
             'category' => 'required|string|max:100',
             'account_id' => 'required|exists:accounts,id',
-            'purchase_date' => 'required|date',
+            'purchase_date' => FinancialPostingDate::rules($request->user()),
             'depreciation_rate' => 'nullable|numeric|min:0|max:100',
             'description' => 'nullable|string',
             'status' => 'required|in:active,disposed,damaged',
@@ -153,7 +154,7 @@ class FixedAssetController extends Controller
             'asset_name' => 'required|string|max:255',
             'asset_code' => 'required|string|max:50|unique:fixed_assets,asset_code,' . $fixedAsset->id,
             'category' => 'required|string|max:100',
-            'purchase_date' => 'required|date',
+            'purchase_date' => FinancialPostingDate::rules($request->user()),
             'depreciation_rate' => 'nullable|numeric|min:0|max:100',
             'current_value' => 'required|numeric|min:0',
             'description' => 'nullable|string',
@@ -202,7 +203,7 @@ class FixedAssetController extends Controller
 
         $validated = $request->validate([
             'account_id' => 'required|exists:accounts,id',
-            'purchase_date' => 'nullable|date',
+            'purchase_date' => FinancialPostingDate::rules($request->user(), required: false),
             'quantity' => 'required|numeric|min:0.01',
             'amount' => 'required|numeric|min:0.01',
         ]);

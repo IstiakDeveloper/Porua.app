@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Fee;
 
+use App\Rules\FinancialPostingDate;
 use App\Http\Controllers\Controller;
 use App\Models\Account;
 use App\Models\FeeCollection;
@@ -343,7 +344,7 @@ class FeeCollectionController extends Controller
             'fee_structures.*.discount' => 'nullable|numeric|min:0',
             'account_id' => 'required|exists:accounts,id',
             'payment_method' => 'required|in:cash,bank_transfer,cheque,mobile_banking,online',
-            'payment_date' => 'required|date',
+            'payment_date' => FinancialPostingDate::rules($request->user()),
             'discount' => 'nullable|numeric|min:0',
             'remarks' => 'nullable|string|max:500',
         ]);
@@ -686,7 +687,7 @@ class FeeCollectionController extends Controller
         $validated = $request->validate([
             'account_id' => 'required|exists:accounts,id',
             'payment_method' => 'required|in:cash,bank_transfer,cheque,mobile_banking,online',
-            'payment_date' => 'required|date',
+            'payment_date' => FinancialPostingDate::rules($request->user()),
             'remarks' => 'nullable|string|max:500',
             'lines' => 'required|array|min:1',
             'lines.*.id' => 'required|exists:fee_collections,id',

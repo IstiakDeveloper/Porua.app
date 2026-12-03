@@ -1,3 +1,4 @@
+import { useFinancialPostingDate } from '@/hooks/useFinancialPostingDate';
 import React, { FormEvent, useState } from 'react';
 import { Head, router } from '@inertiajs/react';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
@@ -14,6 +15,7 @@ interface CreateProps {
 }
 
 export default function Create({ accounts, incomeCategories, expenseCategories }: CreateProps) {
+    const postingDate = useFinancialPostingDate();
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [errors, setErrors] = useState<Record<string, string>>({});
     const [formData, setFormData] = useState({
@@ -23,7 +25,7 @@ export default function Create({ accounts, incomeCategories, expenseCategories }
         expense_category_id: expenseCategories.length > 0 ? expenseCategories[0].id.toString() : '',
         transfer_to_account_id: '',
         amount: '',
-        transaction_date: new Date().toISOString().split('T')[0],
+        transaction_date: postingDate.today,
         description: '',
     });
 
@@ -194,6 +196,7 @@ export default function Create({ accounts, incomeCategories, expenseCategories }
                             <Input
                                 label="Transaction Date"
                                 type="date"
+                                {...postingDate.inputProps}
                                 value={formData.transaction_date}
                                 onChange={(e) => setFormData({ ...formData, transaction_date: e.target.value })}
                                 error={errors.transaction_date}

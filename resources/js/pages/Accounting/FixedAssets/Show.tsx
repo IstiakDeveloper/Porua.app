@@ -1,3 +1,4 @@
+import { useFinancialPostingDate } from '@/hooks/useFinancialPostingDate';
 import React, { FormEvent, useState } from 'react';
 import { Head, Link, router } from '@inertiajs/react';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
@@ -15,12 +16,13 @@ interface ShowProps {
 }
 
 export default function Show({ asset, accounts }: ShowProps) {
+    const postingDate = useFinancialPostingDate();
     const [showAddModal, setShowAddModal] = useState(false);
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [errors, setErrors] = useState<Record<string, string>>({});
     const [addForm, setAddForm] = useState({
         account_id: asset.account_id?.toString() || accounts[0]?.id?.toString() || '',
-        purchase_date: new Date().toISOString().split('T')[0],
+        purchase_date: postingDate.today,
         quantity: '',
         amount: '',
     });
@@ -49,7 +51,7 @@ export default function Show({ asset, accounts }: ShowProps) {
         setErrors({});
         setAddForm({
             account_id: asset.account_id?.toString() || accounts[0]?.id?.toString() || '',
-            purchase_date: new Date().toISOString().split('T')[0],
+            purchase_date: postingDate.today,
             quantity: '',
             amount: '',
         });
@@ -316,6 +318,7 @@ export default function Show({ asset, accounts }: ShowProps) {
                     <Input
                         label="Purchase Date"
                         type="date"
+                        {...postingDate.inputProps}
                         value={addForm.purchase_date}
                         onChange={(e) => setAddForm({ ...addForm, purchase_date: e.target.value })}
                         error={errors.purchase_date}

@@ -21,6 +21,7 @@ export interface Institute {
 }
 
 export interface SharedData {
+    postingToday: string;
     name: string;
     institute: Institute;
     quote: { message: string; author: string };
@@ -29,6 +30,7 @@ export interface SharedData {
 }
 
 export interface User {
+    is_super_admin?: boolean;
     id: number;
     name: string;
     email: string;

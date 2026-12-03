@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Rules\FinancialPostingDate;
 use App\Http\Controllers\Controller;
 use App\Models\Salary;
 use App\Models\Teacher;
@@ -52,7 +53,7 @@ class SalaryController extends Controller
             'allowances' => 'nullable|numeric|min:0',
             'deductions' => 'nullable|numeric|min:0',
             'net_salary' => 'required|numeric|min:0',
-            'payment_date' => 'required|date',
+            'payment_date' => FinancialPostingDate::rules($request->user()),
             'payment_method' => 'required|in:cash,bank_transfer,cheque',
             'remarks' => 'nullable|string',
             'status' => 'required|in:pending,paid,cancelled',
@@ -110,7 +111,7 @@ class SalaryController extends Controller
             'allowances' => 'nullable|numeric|min:0',
             'deductions' => 'nullable|numeric|min:0',
             'net_salary' => 'required|numeric|min:0',
-            'payment_date' => 'required|date',
+            'payment_date' => FinancialPostingDate::rules($request->user()),
             'payment_method' => 'required|in:cash,bank_transfer,cheque',
             'remarks' => 'nullable|string',
             'status' => 'required|in:pending,paid,cancelled',

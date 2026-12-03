@@ -1,3 +1,4 @@
+import { useFinancialPostingDate } from '@/hooks/useFinancialPostingDate';
 import React, { useState, useEffect } from 'react';
 import { Head, Link, router, useForm } from '@inertiajs/react';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
@@ -101,6 +102,7 @@ export default function Index({
     filters,
     metrics,
 }: Props) {
+    const postingDate = useFinancialPostingDate();
     const [search, setSearch] = useState(filters.search || '');
     const [selectedBatch, setSelectedBatch] = useState(filters.batch_id || '');
     const [selectedMonth, setSelectedMonth] = useState(filters.month || '');
@@ -122,7 +124,7 @@ export default function Index({
         amount: 0,
         discount: 0,
         paid_amount: 0,
-        payment_date: new Date().toISOString().split('T')[0],
+        payment_date: postingDate.today,
         payment_method: 'cash',
         account_id: accounts[0]?.id || '',
         remarks: '',
@@ -662,11 +664,13 @@ export default function Index({
                             </label>
                             <input
                                 type="date"
+                                {...postingDate.inputProps}
                                 value={data.payment_date}
                                 onChange={(e) => setData('payment_date', e.target.value)}
                                 className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500"
                                 required
                             />
+                            {errors.payment_date && <p role="alert" className="mt-1 text-sm text-red-600">{errors.payment_date}</p>}
                         </div>
 
                         <div>

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Accounting;
 
+use App\Rules\FinancialPostingDate;
 use App\Http\Controllers\Controller;
 use App\Models\Account;
 use App\Models\ExpenseCategory;
@@ -68,7 +69,7 @@ class TransactionController extends Controller
             'expense_category_id' => 'required_if:type,expense|nullable|exists:expense_categories,id',
             'transfer_to_account_id' => 'required_if:type,transfer|nullable|exists:accounts,id',
             'amount' => 'required|numeric|min:0.01',
-            'transaction_date' => 'required|date',
+            'transaction_date' => FinancialPostingDate::rules($request->user()),
             'payment_method' => 'nullable|string|max:255',
             'reference_number' => 'nullable|string|max:255',
             'description' => 'nullable|string',
@@ -148,7 +149,7 @@ class TransactionController extends Controller
             'expense_category_id' => 'required_if:type,expense|nullable|exists:expense_categories,id',
             'transfer_to_account_id' => 'required_if:type,transfer|nullable|exists:accounts,id|different:account_id',
             'amount' => 'required|numeric|min:0.01',
-            'transaction_date' => 'required|date',
+            'transaction_date' => FinancialPostingDate::rules($request->user()),
             'payment_method' => 'nullable|string|max:255',
             'reference_number' => 'nullable|string|max:255',
             'description' => 'nullable|string',

@@ -1,3 +1,4 @@
+import { useFinancialPostingDate } from '@/hooks/useFinancialPostingDate';
 import React from 'react';
 import { formatAmount } from '@/lib/formatCurrency';
 import { useForm } from '@inertiajs/react';
@@ -16,10 +17,11 @@ interface DonationModalProps {
 }
 
 export default function DonationModal({ show, onClose, welfareFundAccount }: DonationModalProps) {
+    const postingDate = useFinancialPostingDate();
     const form = useForm({
         account_id: welfareFundAccount?.id || '',
         amount: '',
-        donation_date: new Date().toISOString().split('T')[0],
+        donation_date: postingDate.today,
         donor_name: '',
         payment_method: 'cash',
         reference_number: '',
@@ -86,11 +88,13 @@ export default function DonationModal({ show, onClose, welfareFundAccount }: Don
                             </label>
                             <input
                                 type="date"
+                                {...postingDate.inputProps}
                                 value={form.data.donation_date}
                                 onChange={(e) => form.setData('donation_date', e.target.value)}
                                 className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
                                 required
                             />
+                            {form.errors.donation_date && <p role="alert" className="mt-1 text-sm text-red-600">{form.errors.donation_date}</p>}
                         </div>
                     </div>
 

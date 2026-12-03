@@ -1,3 +1,4 @@
+import { useFinancialPostingDate } from '@/hooks/useFinancialPostingDate';
 import { Head, useForm, router } from '@inertiajs/react';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import { useState, useEffect } from 'react';
@@ -82,6 +83,7 @@ interface NewFeeItem {
 }
 
 export default function StudentFees({ students, accounts }: Props) {
+    const postingDate = useFinancialPostingDate();
     const [selectedStudent, setSelectedStudent] = useState<Student | null>(null);
     const [pendingFees, setPendingFees] = useState<PendingFee[]>([]);
     const [paymentHistory, setPaymentHistory] = useState<PaymentHistory[]>([]);
@@ -101,7 +103,7 @@ export default function StudentFees({ students, accounts }: Props) {
         fee_structures: [] as { fee_structure_id: number; month: number; year: number }[],
         account_id: accounts[0]?.id || '',
         payment_method: 'cash',
-        payment_date: new Date().toISOString().split('T')[0],
+        payment_date: postingDate.today,
         discount: 0,
         remarks: '',
     });
@@ -236,6 +238,7 @@ export default function StudentFees({ students, accounts }: Props) {
         }
 
         router.post(route('fee-collections.store'), submitData, {
+            onError: (errors) => form.setError('payment_date', errors.payment_date ?? ''),
             onSuccess: () => {
                 // Reset form
                 setSelectedPendingFees([]);
@@ -734,11 +737,13 @@ export default function StudentFees({ students, accounts }: Props) {
                                             </label>
                                             <input
                                                 type="date"
+                                                {...postingDate.inputProps}
                                                 value={form.data.payment_date}
                                                 onChange={(e) => form.setData('payment_date', e.target.value)}
                                                 className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500"
                                                 required
                                             />
+                                            {form.errors.payment_date && <p role="alert" className="mt-1 text-sm text-red-600">{form.errors.payment_date}</p>}
                                         </div>
 
                                         {/* Discount */}
