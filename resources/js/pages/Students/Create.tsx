@@ -1,3 +1,4 @@
+import { bdToday, calendarParts } from '@/utils/datetime';
 import React, { FormEvent, useState, useEffect } from 'react';
 import { formatAmount } from '@/lib/formatCurrency';
 import { Head, router, Link } from '@inertiajs/react';
@@ -72,7 +73,7 @@ export default function Create({ academicYears, classes }: CreateProps) {
         form_number: '',
         monthly_fee: '',
         roll_number: '',
-        admission_date: new Date().toISOString().slice(0, 10),
+        admission_date: bdToday(),
         first_name: '',
         last_name: '',
         first_name_bengali: '',
@@ -160,7 +161,7 @@ export default function Create({ academicYears, classes }: CreateProps) {
     // Auto-generate admission number
     useEffect(() => {
         const generateAdmissionNumber = () => {
-            const year = new Date().getFullYear();
+            const year = calendarParts().year;
             const random = Math.floor(Math.random() * 10000).toString().padStart(4, '0');
             return `ADM${year}${random}`;
         };

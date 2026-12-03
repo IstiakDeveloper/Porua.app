@@ -1,3 +1,4 @@
+import { calendarParts } from '@/utils/datetime';
 import React from 'react';
 import { Head, Link, usePage } from '@inertiajs/react';
 import { useInstitute } from '@/hooks/useInstitute';
@@ -187,7 +188,7 @@ export default function Welcome() {
                     </div>
 
                     <div className="flex items-center gap-2 text-[11px] text-slate-500">
-                        <span>© {new Date().getFullYear()} {institute.name}</span>
+                        <span>© {calendarParts().year} {institute.name}</span>
                         <span>•</span>
                         <span className="text-indigo-600 font-bold">Powered by Porua.app</span>
                     </div>

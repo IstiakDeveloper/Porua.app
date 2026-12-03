@@ -142,7 +142,7 @@ class ProvidentFundController extends Controller
                     'employee_contribution' => (float) $transaction->employee_contribution,
                     'employer_contribution' => (float) $transaction->employer_contribution,
                     'total_contribution' => (float) $transaction->total_contribution,
-                    'transaction_date' => $transaction->transaction_date,
+                    'transaction_date' => $transaction->transaction_date?->toDateString(),
                 ];
 
                 if ($transaction->salaryPayment) {
@@ -167,7 +167,7 @@ class ProvidentFundController extends Controller
                     'employee_contribution' => (float) $withdrawal->employee_contribution,
                     'employer_contribution' => (float) $withdrawal->employer_contribution,
                     'total_amount' => (float) $withdrawal->total_amount,
-                    'withdrawal_date' => $withdrawal->withdrawal_date,
+                    'withdrawal_date' => $withdrawal->withdrawal_date?->toDateString(),
                     'reason' => $withdrawal->reason,
                     'remarks' => $withdrawal->remarks,
                     'approved_by' => $withdrawal->approvedBy ? $withdrawal->approvedBy->name : null,

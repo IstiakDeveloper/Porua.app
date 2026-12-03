@@ -9,7 +9,6 @@ use Illuminate\Support\Facades\Auth;
 use App\Models\Student;
 use App\Models\Book;
 use App\Models\BookIssue;
-use Carbon\Carbon;
 
 class StudentLibraryController extends Controller
 {
@@ -25,8 +24,8 @@ class StudentLibraryController extends Controller
             ->orderBy('issue_date', 'desc')
             ->get()
             ->map(function($issue) {
-                $isOverdue = $issue->status === 'issued' && Carbon::parse($issue->due_date)->isPast();
-                $daysOverdue = $isOverdue ? Carbon::parse($issue->due_date)->diffInDays(Carbon::now()) : 0;
+                $isOverdue = $issue->isOverdue();
+                $daysOverdue = $isOverdue ? $issue->due_date->diffInDays(today()) : 0;
 
                 return [
                     'id' => $issue->id,

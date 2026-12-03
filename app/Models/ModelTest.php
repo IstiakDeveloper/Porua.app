@@ -28,7 +28,7 @@ class ModelTest extends Model
     ];
 
     protected $casts = [
-        'test_date' => 'date',
+        'test_date' => 'date:Y-m-d',
         'total_marks' => 'decimal:2',
         'pass_marks' => 'decimal:2',
         'highest_marks' => 'decimal:2',

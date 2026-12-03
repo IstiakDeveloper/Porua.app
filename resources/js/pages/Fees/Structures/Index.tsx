@@ -1,3 +1,4 @@
+import { bdDateLabel } from '@/utils/datetime';
 import { Head, router, useForm } from '@inertiajs/react';
 import { useState } from 'react';
 import { formatAmount } from '@/lib/formatCurrency';
@@ -19,8 +20,7 @@ function route(name: string, params?: any): string {
 }
 
 function formatDate(dateString: string): string {
-    const date = new Date(dateString);
-    return date.toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' });
+    return bdDateLabel(dateString, 'en-US', { year: 'numeric', month: 'short', day: 'numeric' });
 }
 
 interface FeeStructure {

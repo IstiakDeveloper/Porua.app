@@ -1,3 +1,4 @@
+import { bdToday, bdDateInput } from '@/utils/datetime';
 import React, { FormEvent, useState } from 'react';
 import { Head, router, useForm } from '@inertiajs/react';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
@@ -59,7 +60,7 @@ export default function Index({ student, children, selectedDate, attendanceRecor
         receiver_id: receiverId,
         subject: student ? `Absence Notice: ${student.full_name}` : 'Absence Notice',
         message: '',
-        absent_on: selectedDate?.slice(0, 10) || new Date().toISOString().slice(0, 10),
+        absent_on: bdDateInput(selectedDate) || bdToday(),
         reason: '',
     });
 
@@ -159,8 +160,8 @@ export default function Index({ student, children, selectedDate, attendanceRecor
                                         id="attendance-date"
                                         type="date"
                                         className="h-9 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-mono font-medium text-slate-800 shadow-2xs focus:border-indigo-400 focus:outline-none focus:ring-2 focus:ring-indigo-100"
-                                        value={selectedDate?.slice(0, 10) || ''}
-                                        max={new Date().toISOString().slice(0, 10)}
+                                        value={bdDateInput(selectedDate) || ''}
+                                        max={bdToday()}
                                         onChange={(event) => {
                                             router.get(route('parent.attendance.index'), {
                                                 student_id: student.id,

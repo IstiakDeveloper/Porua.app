@@ -1,3 +1,4 @@
+import { bdDateLabel } from '@/utils/datetime';
 import React, { useState } from 'react';
 import { Link, router, usePage } from '@inertiajs/react';
 import { Bell, User, LogOut, ChevronDown, Receipt, Menu, X } from 'lucide-react';
@@ -69,7 +70,7 @@ export default function Navbar({ onToggleMobileMenu, isMobileMenuOpen = false }:
                             {auth?.user?.name}
                         </p>
                         <p className="text-[10px] sm:text-[11px] text-emerald-700/80 truncate">
-                            {new Date().toLocaleDateString('en-US', {
+                            {bdDateLabel(new Date(), 'en-US', {
                                 weekday: 'short',
                                 month: 'short',
                                 day: 'numeric',

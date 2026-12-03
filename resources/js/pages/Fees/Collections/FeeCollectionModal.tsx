@@ -1,3 +1,4 @@
+import { calendarParts, calendarDate, bdDateLabel } from '@/utils/datetime';
 import { useFinancialPostingDate } from '@/hooks/useFinancialPostingDate';
 import React, { useState } from 'react';
 import { useForm, router } from '@inertiajs/react';
@@ -85,7 +86,7 @@ interface Props {
 const formatMoney = formatAmount;
 
 const getMonthName = (month: number) =>
-    new Date(2000, month - 1).toLocaleString('default', { month: 'short' });
+    bdDateLabel(calendarDate(2000, month, 1), 'en-GB', { month: 'short' });
 
 const generateMonthsList = (startMonth: number, startYear: number, count: number) => {
     const months: string[] = [];
@@ -104,9 +105,7 @@ const generateMonthsList = (startMonth: number, startYear: number, count: number
 
 export default function FeeCollectionModal({ isOpen, onClose, students, accounts, defaultAccountId }: Props) {
     const postingDate = useFinancialPostingDate();
-    const currentDate = new Date();
-    const currentMonth = currentDate.getMonth() + 1;
-    const currentYear = currentDate.getFullYear();
+    const { year: currentYear, month: currentMonth } = calendarParts();
     const resolvedDefaultAccountId =
         defaultAccountId?.toString()
         ?? accounts.find((a) => a.account_name.toLowerCase().includes('prime'))?.id?.toString()

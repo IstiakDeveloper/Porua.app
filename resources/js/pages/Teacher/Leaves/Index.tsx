@@ -17,7 +17,7 @@ import {
     HeartPulse,
     Coffee,
 } from 'lucide-react';
-import { formatBdDate, formatBdDateRange, formatDays, formatDaysCount } from '@/utils/datetime';
+import { formatBdDate, formatBdDateRange, formatDays, formatDaysCount, bdToday, calendarParts } from '@/utils/datetime';
 
 interface LeaveBalance {
     leave_type_id: number;
@@ -86,8 +86,8 @@ export default function Index({
 
     const { data, setData, post, processing, errors, reset } = useForm({
         leave_type_id: leaveTypes[0]?.id ? String(leaveTypes[0].id) : '',
-        start_date: new Date().toISOString().split('T')[0],
-        end_date: new Date().toISOString().split('T')[0],
+        start_date: bdToday(),
+        end_date: bdToday(),
         is_half_day: false,
         half_day_type: 'first_half',
         reason: '',
@@ -140,7 +140,7 @@ export default function Index({
                 {/* Balances Grid */}
                 <div>
                     <h2 className="text-xs font-bold uppercase tracking-wider text-slate-400 mb-3">
-                        Yearly Leave Quota Balances ({new Date().getFullYear()})
+                        Yearly Leave Quota Balances ({calendarParts().year})
                     </h2>
                     <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3">
                         {balances.map((b) => (

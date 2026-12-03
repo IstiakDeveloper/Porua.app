@@ -1,3 +1,4 @@
+import { bdDateLabel } from '@/utils/datetime';
 import React from 'react';
 import { Head } from '@inertiajs/react';
 import { User, Mail, Phone, Calendar, Building2, UserCircle, Heart, X, ShieldCheck } from 'lucide-react';
@@ -44,7 +45,7 @@ export default function TeacherPrintIDCard({ teacher }: Props) {
 
     const formatDate = (date: string | null) => {
         if (!date) return 'N/A';
-        return new Date(date).toLocaleDateString('en-US', {
+        return bdDateLabel(date, 'en-US', {
             year: 'numeric',
             month: 'short',
             day: 'numeric'

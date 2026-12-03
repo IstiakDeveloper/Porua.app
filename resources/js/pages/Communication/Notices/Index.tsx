@@ -1,3 +1,4 @@
+import { bdDateLabel } from '@/utils/datetime';
 import { Head, router, Link } from '@inertiajs/react';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import Card from '@/Components/Card';
@@ -150,7 +151,7 @@ export default function Index({ notices, filters }: Props) {
                                         </span>
                                         {notice.published_at && (
                                             <span className="text-[11px] text-gray-400 font-mono ml-auto">
-                                                {new Date(notice.published_at).toLocaleDateString()}
+                                                {bdDateLabel(notice.published_at)}
                                             </span>
                                         )}
                                     </div>
@@ -243,7 +244,7 @@ export default function Index({ notices, filters }: Props) {
                                                 </span>
                                             </td>
                                             <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                                                {notice.published_at ? new Date(notice.published_at).toLocaleDateString() : '-'}
+                                                {notice.published_at ? bdDateLabel(notice.published_at) : '-'}
                                             </td>
                                             <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
                                                 <div className="flex justify-end gap-2">

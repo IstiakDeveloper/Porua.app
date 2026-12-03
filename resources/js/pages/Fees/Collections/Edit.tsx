@@ -1,3 +1,4 @@
+import { calendarDate, bdDateLabel } from '@/utils/datetime';
 import { useFinancialPostingDate } from '@/hooks/useFinancialPostingDate';
 import React from 'react';
 import { formatAmount } from '@/lib/formatCurrency';
@@ -47,7 +48,7 @@ interface Props {
 }
 
 function getMonthName(month: number): string {
-    return new Date(2000, month - 1).toLocaleString('default', { month: 'long' });
+    return bdDateLabel(calendarDate(2000, month, 1), 'en-GB', { month: 'long' });
 }
 
 function linePaid(row: { amount: number; late_fee: number; discount: number }): number {

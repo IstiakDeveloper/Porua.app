@@ -29,7 +29,7 @@ class OtherStaffAttendance extends Model
     protected function casts(): array
     {
         return [
-            'date' => 'date',
+            'date' => 'date:Y-m-d',
             'in_time' => 'datetime',
             'out_time' => 'datetime',
             'punch_time' => 'datetime',

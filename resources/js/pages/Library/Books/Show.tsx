@@ -1,3 +1,4 @@
+import { bdDateLabel } from '@/utils/datetime';
 import { Head, Link, router } from '@inertiajs/react';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import FormPageHeader from '@/Components/FormPageHeader';
@@ -14,7 +15,7 @@ interface ShowProps {
 
 export default function Show({ book }: ShowProps) {
     const formatDate = (date: string) => {
-        return new Date(date).toLocaleDateString('en-US', {
+        return bdDateLabel(date, 'en-US', {
             year: 'numeric',
             month: 'short',
             day: 'numeric'

@@ -1,3 +1,4 @@
+import { bdDateLabel } from '@/utils/datetime';
 import React from 'react';
 import { formatAmount } from '@/lib/formatCurrency';
 import { Link } from '@inertiajs/react';
@@ -37,13 +38,12 @@ interface LoansTableProps {
 }
 
 function formatDate(dateString: string): string {
-    const date = new Date(dateString);
     const options: Intl.DateTimeFormatOptions = {
         year: 'numeric',
         month: 'short',
         day: 'numeric'
     };
-    return date.toLocaleDateString('en-US', options);
+    return bdDateLabel(dateString, 'en-US', options);
 }
 
 function getStatusBadge(status: string) {

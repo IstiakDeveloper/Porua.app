@@ -1,3 +1,4 @@
+import { calendarDate, bdDateLabel } from '@/utils/datetime';
 import React, { useEffect } from 'react';
 import { formatAmount } from '@/lib/formatCurrency';
 import { formatReceiptNumber } from '@/lib/formatReceipt';
@@ -8,13 +9,12 @@ import { useInstitute } from '@/hooks/useInstitute';
 
 function formatDate(dateString: string): string {
     if (!dateString) return 'N/A';
-    const date = new Date(dateString);
-    return date.toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' });
+    return bdDateLabel(dateString, 'en-US', { year: 'numeric', month: 'short', day: 'numeric' });
 }
 
 function getMonthName(month: number | null): string {
     if (!month) return '';
-    return new Date(2000, month - 1).toLocaleString('default', { month: 'long' });
+    return bdDateLabel(calendarDate(2000, month, 1), 'en-GB', { month: 'long' });
 }
 
 interface FeeType {

@@ -25,7 +25,7 @@ import {
     AlertCircle,
     Building2
 } from 'lucide-react';
-import { formatBdDate } from '@/utils/datetime';
+import { formatBdDate, bdTimeLabel } from '@/utils/datetime';
 
 interface Permission {
     id: number;
@@ -319,7 +319,7 @@ export default function Show({ user }: ShowProps) {
                                     <p className="text-gray-700 bg-slate-50 px-2.5 py-1.5 rounded-lg border border-slate-200 flex items-center gap-1.5">
                                         <Clock className="w-3.5 h-3.5 text-gray-400" />
                                         {user.last_login_at
-                                            ? `${formatBdDate(user.last_login_at)} ${new Date(user.last_login_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`
+                                            ? `${formatBdDate(user.last_login_at)} ${bdTimeLabel(user.last_login_at, 'en-GB', { hour: '2-digit', minute: '2-digit' })}`
                                             : 'No recorded login'}
                                     </p>
                                 </div>

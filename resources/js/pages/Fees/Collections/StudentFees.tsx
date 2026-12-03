@@ -1,3 +1,4 @@
+import { calendarParts, calendarDate, bdDateLabel } from '@/utils/datetime';
 import { useFinancialPostingDate } from '@/hooks/useFinancialPostingDate';
 import { Head, useForm, router } from '@inertiajs/react';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
@@ -93,9 +94,7 @@ export default function StudentFees({ students, accounts }: Props) {
     const [loading, setLoading] = useState(false);
     const [activeTab, setActiveTab] = useState<'pending' | 'new' | 'history'>('pending');
 
-    const currentDate = new Date();
-    const currentMonth = currentDate.getMonth() + 1;
-    const currentYear = currentDate.getFullYear();
+    const { year: currentYear, month: currentMonth } = calendarParts();
 
     const form = useForm({
         student_id: '',
@@ -201,7 +200,7 @@ export default function StudentFees({ students, accounts }: Props) {
 
     // Get month name
     const getMonthName = (month: number) => {
-        return new Date(2000, month - 1).toLocaleString('default', { month: 'long' });
+        return bdDateLabel(calendarDate(2000, month, 1), 'en-GB', { month: 'long' });
     };
 
     // Submit payment
@@ -657,7 +656,7 @@ export default function StudentFees({ students, accounts }: Props) {
                                                                 </p>
                                                                 <p className="text-xs text-gray-500">
                                                                     <Calendar className="w-3 h-3 inline mr-1" />
-                                                                    {new Date(payment.payment_date).toLocaleDateString()} via{' '}
+                                                                    {bdDateLabel(payment.payment_date)} via{' '}
                                                                     {payment.payment_method}
                                                                 </p>
                                                             </div>

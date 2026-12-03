@@ -1,3 +1,4 @@
+import { bdDateInput, calendarParts, bdDateLabel } from '@/utils/datetime';
 import React, { useState } from 'react';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import { Head, router } from '@inertiajs/react';
@@ -166,10 +167,10 @@ export default function Index({ events = [], filters }: Props) {
                                         <div className="flex items-start gap-3">
                                             <div className="w-12 h-12 rounded-xl bg-indigo-50 border border-indigo-100 flex flex-col items-center justify-center shrink-0">
                                                 <span className="text-[10px] uppercase font-bold text-indigo-500">
-                                                    {new Date(event.event_date).toLocaleDateString('en-GB', { month: 'short' })}
+                                                    {bdDateLabel(event.event_date, 'en-GB', { month: 'short' })}
                                                 </span>
                                                 <span className="text-base font-bold text-indigo-700 leading-none">
-                                                    {new Date(event.event_date).getDate()}
+                                                    {calendarParts(bdDateInput(event.event_date)).day}
                                                 </span>
                                             </div>
                                             <div>

@@ -1,3 +1,4 @@
+import { bdToday, addCalendarDays } from '@/utils/datetime';
 import React, { useState } from 'react';
 import { Head, Link, router } from '@inertiajs/react';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
@@ -68,19 +69,15 @@ export default function AttendanceIndex({ batches, date, dayName, summary, filte
     };
 
     const handlePreviousDay = () => {
-        const d = new Date(date);
-        d.setDate(d.getDate() - 1);
-        handleDateChange(d.toISOString().split('T')[0]);
+        handleDateChange(addCalendarDays(date, -1));
     };
 
     const handleNextDay = () => {
-        const d = new Date(date);
-        d.setDate(d.getDate() + 1);
-        handleDateChange(d.toISOString().split('T')[0]);
+        handleDateChange(addCalendarDays(date, 1));
     };
 
     const handleToday = () => {
-        const today = new Date().toISOString().split('T')[0];
+        const today = bdToday();
         handleDateChange(today);
     };
 
@@ -100,7 +97,7 @@ export default function AttendanceIndex({ batches, date, dayName, summary, filte
         return true;
     });
 
-    const isToday = date === new Date().toISOString().split('T')[0];
+    const isToday = date === bdToday();
 
     return (
         <AuthenticatedLayout>

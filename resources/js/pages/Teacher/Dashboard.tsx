@@ -1,3 +1,4 @@
+import { bdDateLabel } from '@/utils/datetime';
 import React from 'react';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import { Head, Link } from '@inertiajs/react';
@@ -112,7 +113,7 @@ export default function Dashboard({
         ? Math.round((myAttendance.present / myAttendance.total_days) * 100)
         : 0;
 
-    const formattedToday = new Date().toLocaleDateString('en-GB', {
+    const formattedToday = bdDateLabel(new Date(), 'en-GB', {
         weekday: 'short',
         day: 'numeric',
         month: 'short',

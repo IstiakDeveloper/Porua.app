@@ -15,7 +15,7 @@ import {
     Clock,
     Filter
 } from 'lucide-react';
-import { formatBdDate, formatBdDateRange, formatDays, formatDaysCount } from '@/utils/datetime';
+import { formatBdDate, formatBdDateRange, formatDays, formatDaysCount, calendarParts } from '@/utils/datetime';
 
 interface LeaveType {
     id: number;
@@ -113,7 +113,7 @@ export default function Report({
     teachers = [],
     departments = [],
 }: Props) {
-    const [year, setYear] = useState<number>(filters.year || new Date().getFullYear());
+    const [year, setYear] = useState<number>(filters.year || calendarParts().year);
     const [month, setMonth] = useState<string>(filters.month ? String(filters.month) : '');
     const [teacherId, setTeacherId] = useState<string>(filters.teacher_id ? String(filters.teacher_id) : '');
     const [department, setDepartment] = useState<string>(filters.department || '');

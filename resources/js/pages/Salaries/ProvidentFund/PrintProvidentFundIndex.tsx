@@ -1,3 +1,4 @@
+import { bdDateLabel } from '@/utils/datetime';
 import React from 'react';
 import { formatAmount } from '@/lib/formatCurrency';
 
@@ -32,7 +33,7 @@ const PrintProvidentFundIndex = React.forwardRef<HTMLDivElement, PrintProvidentF
     ({ teachers, summary }, ref) => {
         const formatDate = (date: string | null) => {
             if (!date) return 'N/A';
-            return new Date(date).toLocaleDateString('en-GB');
+            return bdDateLabel(date, 'en-GB');
         };
 
         return (
@@ -80,7 +81,7 @@ const PrintProvidentFundIndex = React.forwardRef<HTMLDivElement, PrintProvidentF
                 <div style={{ textAlign: 'center', marginBottom: '20px', borderBottom: '2px solid #000', paddingBottom: '10px' }}>
                     <h1 style={{ fontSize: '16pt', fontWeight: 'bold', margin: '0 0 5px 0' }}>Provident Fund Ledger Report</h1>
                     <p style={{ fontSize: '9pt', margin: '0' }}>
-                        Generated: {new Date().toLocaleDateString('en-GB')}
+                        Generated: {bdDateLabel(new Date(), 'en-GB')}
                     </p>
                 </div>
 

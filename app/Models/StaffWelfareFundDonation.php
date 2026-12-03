@@ -25,7 +25,7 @@ class StaffWelfareFundDonation extends Model
     {
         return [
             'amount' => 'decimal:2',
-            'donation_date' => 'date',
+            'donation_date' => 'date:Y-m-d',
         ];
     }
 

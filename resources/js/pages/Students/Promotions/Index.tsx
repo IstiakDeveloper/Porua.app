@@ -1,3 +1,4 @@
+import { bdDateLabel } from '@/utils/datetime';
 import React, { useState } from 'react';
 import { Head, Link, router } from '@inertiajs/react';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
@@ -307,7 +308,7 @@ export default function Index({ promotions, academicYears, canGenerateFees, filt
                                     <div className="flex items-center justify-between pt-2 border-t border-slate-100 text-[11px] text-slate-500">
                                         <div className="flex items-center gap-1.5 truncate">
                                             <Calendar className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                                            <span>{new Date(promotion.promotion_date).toLocaleDateString()}</span>
+                                            <span>{bdDateLabel(promotion.promotion_date)}</span>
                                             {promotion.remarks && (
                                                 <span className="text-slate-400 italic truncate max-w-[140px]">
                                                     • {promotion.remarks}
@@ -406,7 +407,7 @@ export default function Index({ promotions, academicYears, canGenerateFees, filt
                                                     </p>
                                                 </td>
                                                 <td className="px-4 py-2.5 text-slate-600 whitespace-nowrap text-[11px]">
-                                                    {new Date(promotion.promotion_date).toLocaleDateString()}
+                                                    {bdDateLabel(promotion.promotion_date)}
                                                 </td>
                                                 <td className="px-4 py-2.5">
                                                     {getStatusBadge(promotion.status)}

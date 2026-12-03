@@ -1,3 +1,4 @@
+import { bdDateInput, calendarParts } from '@/utils/datetime';
 import { useFinancialPostingDate } from '@/hooks/useFinancialPostingDate';
 import React from 'react';
 import { formatAmount } from '@/lib/formatCurrency';
@@ -47,12 +48,6 @@ function getMonthName(month?: number | string | null): string {
     return MONTH_NAMES[m - 1] || '';
 }
 
-function formatDateInput(value: any): string {
-    if (!value) return '';
-    const str = String(value);
-    return str.length >= 10 ? str.slice(0, 10) : str;
-}
-
 function calcAmounts(baseSalary: number) {
     const employeePF = Math.round(baseSalary * 0.05 * 100) / 100;
     const employerPF = Math.round(baseSalary * 0.05 * 100) / 100;
@@ -65,10 +60,10 @@ export default function Edit({ payment, accounts = [] }: Props) {
     const postingDate = useFinancialPostingDate();
     const form = useForm({
         staff_id: String(payment?.staff_id ?? ''),
-        month: Number(payment?.month ?? (new Date().getMonth() + 1)),
-        year: Number(payment?.year ?? new Date().getFullYear()),
+        month: Number(payment?.month ?? (calendarParts().month)),
+        year: Number(payment?.year ?? calendarParts().year),
         base_salary: String(payment?.base_salary ?? '0'),
-        payment_date: formatDateInput(payment?.payment_date),
+        payment_date: bdDateInput(payment?.payment_date),
         account_id: String(payment?.account_id ?? (accounts[0]?.id ?? '')),
         payment_method: payment?.payment_method ?? 'bank_transfer',
         reference_number: payment?.reference_number ?? '',

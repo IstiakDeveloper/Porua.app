@@ -164,7 +164,7 @@ class BookIssueController extends Controller
 
         $issues = BookIssue::with(['book', 'student.user', 'teacher.user'])
             ->where('status', 'issued')
-            ->where('due_date', '<', now())
+            ->where('due_date', '<', today()->toDateString())
             ->latest('due_date')
             ->paginate(50)->withQueryString();
 

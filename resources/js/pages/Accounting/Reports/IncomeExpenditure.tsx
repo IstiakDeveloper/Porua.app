@@ -1,3 +1,4 @@
+import { bdDateLabel, bdDateTimeLabel } from '@/utils/datetime';
 import { useState } from 'react';
 import { Head, router } from '@inertiajs/react';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
@@ -77,22 +78,22 @@ export default function IncomeExpenditure({
     };
 
     const selectedAccount = accounts.find(a => a.id == accountId);
-    const dateRange = `${new Date(filters.start_date).toLocaleDateString('en-GB', {
+    const dateRange = `${bdDateLabel(filters.start_date, 'en-GB', {
         day: '2-digit',
         month: 'long',
         year: 'numeric',
-    })} to ${new Date(filters.end_date).toLocaleDateString('en-GB', {
+    })} to ${bdDateLabel(filters.end_date, 'en-GB', {
         day: '2-digit',
         month: 'long',
         year: 'numeric',
     })}`;
     const printDateText =
         startDate && endDate
-            ? `${new Date(startDate).toLocaleDateString('en-GB', {
+            ? `${bdDateLabel(startDate, 'en-GB', {
                   day: '2-digit',
                   month: 'long',
                   year: 'numeric',
-              })} to ${new Date(endDate).toLocaleDateString('en-GB', {
+              })} to ${bdDateLabel(endDate, 'en-GB', {
                   day: '2-digit',
                   month: 'long',
                   year: 'numeric',
@@ -203,11 +204,11 @@ export default function IncomeExpenditure({
                             </div>
                             <div className="text-right">
                                 Date: {startDate && endDate
-                                    ? `${new Date(startDate).toLocaleDateString('en-GB', {
+                                    ? `${bdDateLabel(startDate, 'en-GB', {
                                           day: '2-digit',
                                           month: 'long',
                                           year: 'numeric',
-                                      })} to ${new Date(endDate).toLocaleDateString('en-GB', {
+                                      })} to ${bdDateLabel(endDate, 'en-GB', {
                                           day: '2-digit',
                                           month: 'long',
                                           year: 'numeric',
@@ -607,7 +608,7 @@ export default function IncomeExpenditure({
 
                 {/* Footer */}
                 <div className="text-center mt-4 text-gray-600" style={{fontSize: '11px'}}>
-                    <p>Printed on: {new Date().toLocaleString('en-US', {
+                    <p>Printed on: {bdDateTimeLabel(new Date(), 'en-US', {
                         year: 'numeric',
                         month: 'long',
                         day: 'numeric',

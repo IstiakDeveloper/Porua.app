@@ -1,3 +1,4 @@
+import { bdDateLabel } from '@/utils/datetime';
 import React, { useState, FormEvent } from 'react';
 import { Head, router } from '@inertiajs/react';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
@@ -277,7 +278,7 @@ export default function Index({ student, documents = [] }: IndexProps) {
                                     </div>
 
                                     <div className="flex items-center justify-between pt-2 border-t border-slate-100 text-[11px] text-slate-500">
-                                        <span>Uploaded: {new Date(doc.created_at).toLocaleDateString()}</span>
+                                        <span>Uploaded: {bdDateLabel(doc.created_at)}</span>
                                         <div className="flex items-center gap-1.5">
                                             <button
                                                 type="button"
@@ -356,7 +357,7 @@ export default function Index({ student, documents = [] }: IndexProps) {
                                                     {formatFileSize(doc.file_size)}
                                                 </td>
                                                 <td className="px-4 py-2.5 text-slate-500 text-[11px]">
-                                                    {new Date(doc.created_at).toLocaleDateString()}
+                                                    {bdDateLabel(doc.created_at)}
                                                 </td>
                                                 <td className="px-4 py-2.5 text-right">
                                                     <div className="flex items-center justify-end gap-1">

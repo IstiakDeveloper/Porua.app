@@ -1,3 +1,4 @@
+import { bdToday, bdDateInput, calendarDate } from '@/utils/datetime';
 import { Head, router, Link } from '@inertiajs/react';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import Card from '@/Components/Card';
@@ -18,7 +19,7 @@ interface Props {
 }
 
 export default function Calendar({ events }: Props) {
-    const [currentDate, setCurrentDate] = useState(new Date());
+    const [currentDate, setCurrentDate] = useState(new Date(bdToday()));
 
     const eventTypeColors: Record<string, string> = {
         academic: 'bg-blue-500',
@@ -29,25 +30,25 @@ export default function Calendar({ events }: Props) {
         other: 'bg-gray-500',
     };
 
-    const daysInMonth = new Date(currentDate.getFullYear(), currentDate.getMonth() + 1, 0).getDate();
-    const firstDayOfMonth = new Date(currentDate.getFullYear(), currentDate.getMonth(), 1).getDay();
+    const daysInMonth = new Date(Date.UTC(currentDate.getUTCFullYear(), currentDate.getUTCMonth() + 1, 0)).getUTCDate();
+    const firstDayOfMonth = new Date(Date.UTC(currentDate.getUTCFullYear(), currentDate.getUTCMonth(), 1)).getUTCDay();
 
     const monthNames = ["January", "February", "March", "April", "May", "June",
         "July", "August", "September", "October", "November", "December"];
 
     const previousMonth = () => {
-        setCurrentDate(new Date(currentDate.getFullYear(), currentDate.getMonth() - 1));
+        setCurrentDate(new Date(Date.UTC(currentDate.getUTCFullYear(), currentDate.getUTCMonth() - 1)));
     };
 
     const nextMonth = () => {
-        setCurrentDate(new Date(currentDate.getFullYear(), currentDate.getMonth() + 1));
+        setCurrentDate(new Date(Date.UTC(currentDate.getUTCFullYear(), currentDate.getUTCMonth() + 1)));
     };
 
     const getEventsForDate = (date: number) => {
-        const dateStr = `${currentDate.getFullYear()}-${String(currentDate.getMonth() + 1).padStart(2, '0')}-${String(date).padStart(2, '0')}`;
+        const dateStr = `${currentDate.getUTCFullYear()}-${String(currentDate.getUTCMonth() + 1).padStart(2, '0')}-${String(date).padStart(2, '0')}`;
         return events.filter(event => {
-            const start = event.start_date.split(' ')[0];
-            const end = event.end_date.split(' ')[0];
+            const start = bdDateInput(event.start_date);
+            const end = bdDateInput(event.end_date);
             return dateStr >= start && dateStr <= end;
         });
     };
@@ -75,13 +76,13 @@ export default function Calendar({ events }: Props) {
                 <Card>
                     <div className="mb-6 flex justify-between items-center">
                         <h2 className="text-xl font-bold text-gray-900">
-                            {monthNames[currentDate.getMonth()]} {currentDate.getFullYear()}
+                            {monthNames[currentDate.getUTCMonth()]} {currentDate.getUTCFullYear()}
                         </h2>
                         <div className="flex gap-2">
                             <Button size="sm" variant="secondary" onClick={previousMonth}>
                                 <ChevronLeft className="h-4 w-4" />
                             </Button>
-                            <Button size="sm" variant="secondary" onClick={() => setCurrentDate(new Date())}>
+                            <Button size="sm" variant="secondary" onClick={() => setCurrentDate(new Date(bdToday()))}>
                                 Today
                             </Button>
                             <Button size="sm" variant="secondary" onClick={nextMonth}>
@@ -104,7 +105,7 @@ export default function Calendar({ events }: Props) {
                         {Array.from({ length: daysInMonth }).map((_, i) => {
                             const date = i + 1;
                             const dayEvents = getEventsForDate(date);
-                            const isToday = new Date().toDateString() === new Date(currentDate.getFullYear(), currentDate.getMonth(), date).toDateString();
+                            const isToday = bdToday() === calendarDate(currentDate.getUTCFullYear(), currentDate.getUTCMonth() + 1, date);
 
                             return (
                                 <div

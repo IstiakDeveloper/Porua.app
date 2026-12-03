@@ -914,7 +914,7 @@ class FeeCollectionController extends Controller
                         'year' => $structure->academicYear->year,
                     ],
                     'amount' => $structure->amount,
-                    'due_date' => $structure->due_date,
+                    'due_date' => $structure->due_date?->toDateString(),
                     'status' => $structure->status,
                 ];
             });

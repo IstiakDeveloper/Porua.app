@@ -54,7 +54,7 @@ class StudentExamController extends Controller
                     $q->where('class_id', $student->class_id);
                 });
             })
-            ->where('exam_date', '>=', now())
+            ->where('exam_date', '>=', today()->toDateString())
             ->orderBy('exam_date', 'asc')
             ->orderBy('start_time', 'asc')
             ->take(10)

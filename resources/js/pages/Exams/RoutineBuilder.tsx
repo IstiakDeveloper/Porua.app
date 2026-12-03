@@ -32,22 +32,19 @@ interface RoutineBuilderProps {
 
 function addDaysSkippingWeekend(dateStr: string, step: number, skipFriday: boolean): string {
     if (!dateStr) return '';
-    const date = new Date(`${dateStr}T00:00:00`);
+    const date = new Date(dateStr);
     let remaining = step;
     while (remaining > 0) {
-        date.setDate(date.getDate() + 1);
-        if (skipFriday && date.getDay() === 5) {
+        date.setUTCDate(date.getUTCDate() + 1);
+        if (skipFriday && date.getUTCDay() === 5) {
             continue;
         }
         remaining--;
     }
-    if (skipFriday && date.getDay() === 5) {
-        date.setDate(date.getDate() + 1);
+    if (skipFriday && date.getUTCDay() === 5) {
+        date.setUTCDate(date.getUTCDate() + 1);
     }
-    const y = date.getFullYear();
-    const m = String(date.getMonth() + 1).padStart(2, '0');
-    const d = String(date.getDate()).padStart(2, '0');
-    return `${y}-${m}-${d}`;
+    return date.toISOString().slice(0, 10);
 }
 
 export default function RoutineBuilder({ exam, allSubjects }: RoutineBuilderProps) {

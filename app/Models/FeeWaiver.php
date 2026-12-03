@@ -27,8 +27,8 @@ class FeeWaiver extends Model
     {
         return [
             'waiver_value' => 'decimal:2',
-            'valid_from' => 'date',
-            'valid_to' => 'date',
+            'valid_from' => 'date:Y-m-d',
+            'valid_to' => 'date:Y-m-d',
         ];
     }
 

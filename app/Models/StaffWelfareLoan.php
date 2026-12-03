@@ -37,8 +37,8 @@ class StaffWelfareLoan extends Model
             'installment_amount' => 'decimal:2',
             'installment_count' => 'integer',
             'paid_installments' => 'integer',
-            'loan_date' => 'date',
-            'first_installment_date' => 'date',
+            'loan_date' => 'date:Y-m-d',
+            'first_installment_date' => 'date:Y-m-d',
         ];
     }
 

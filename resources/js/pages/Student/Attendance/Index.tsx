@@ -1,3 +1,4 @@
+import { bdDateLabel } from '@/utils/datetime';
 import React, { useState } from 'react';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import { Head, Link, router } from '@inertiajs/react';
@@ -236,7 +237,7 @@ export default function Index({ student, attendance = [], summary, yearlySummary
                                         <div className="flex items-center justify-between">
                                             <div>
                                                 <span className="text-xs font-bold text-slate-900">
-                                                    {new Date(record.date).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })}
+                                                    {bdDateLabel(record.date, 'en-GB', { day: '2-digit', month: 'short', year: 'numeric' })}
                                                 </span>
                                                 <span className="text-xs text-slate-500 ml-1.5">({record.day})</span>
                                             </div>
@@ -274,7 +275,7 @@ export default function Index({ student, attendance = [], summary, yearlySummary
                                         {attendance.map((record) => (
                                             <tr key={record.id} className="hover:bg-slate-50/60 transition-colors">
                                                 <td className="px-4 py-3 font-semibold text-slate-900">
-                                                    {new Date(record.date).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })}
+                                                    {bdDateLabel(record.date, 'en-GB', { day: '2-digit', month: 'short', year: 'numeric' })}
                                                 </td>
                                                 <td className="px-4 py-3 text-slate-600">{record.day}</td>
                                                 <td className="px-4 py-3">{getStatusBadge(record.status)}</td>

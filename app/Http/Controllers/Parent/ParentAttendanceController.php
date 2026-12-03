@@ -90,7 +90,7 @@ class ParentAttendanceController extends Controller
             'selectedDate' => $date,
             'attendanceRecord' => $attendanceRecord ? [
                 'id' => $attendanceRecord->id,
-                'date' => $attendanceRecord->date,
+                'date' => $attendanceRecord->date?->toDateString(),
                 'status' => $attendanceRecord->status,
                 'in_time' => $attendanceRecord->in_time ? (is_string($attendanceRecord->in_time) ? $attendanceRecord->in_time : $attendanceRecord->in_time->format('H:i:s')) : null,
                 'out_time' => $attendanceRecord->out_time ? (is_string($attendanceRecord->out_time) ? $attendanceRecord->out_time : $attendanceRecord->out_time->format('H:i:s')) : null,

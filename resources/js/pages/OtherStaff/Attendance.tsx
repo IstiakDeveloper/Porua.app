@@ -1,3 +1,4 @@
+import { bdToday, bdDateInput, calendarParts, calendarDate, bdTimeLabel } from '@/utils/datetime';
 import React, { useState } from 'react';
 import { Head, useForm, router } from '@inertiajs/react';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
@@ -133,22 +134,22 @@ export default function OtherStaffAttendance({
     const [tab, setTab] = useState<'daily' | 'calculator'>(activeTab || 'daily');
 
     // Daily Filters
-    const [dailyDate, setDailyDate] = useState(filters.date || new Date().toISOString().substring(0, 10));
+    const [dailyDate, setDailyDate] = useState(filters.date || bdToday());
     const [dailyStaffId, setDailyStaffId] = useState(filters.other_staff_id || '');
     const [dailyStatus, setDailyStatus] = useState(filters.status || '');
 
     // Calculator Filters
     const [calcStartDate, setCalcStartDate] = useState(
-        filters.start_date || new Date(new Date().getFullYear(), new Date().getMonth(), 1).toISOString().substring(0, 10)
+        filters.start_date || bdToday().slice(0, 7) + '-01'
     );
-    const [calcEndDate, setCalcEndDate] = useState(filters.end_date || new Date().toISOString().substring(0, 10));
+    const [calcEndDate, setCalcEndDate] = useState(filters.end_date || bdToday());
     const [calcStaffId, setCalcStaffId] = useState(filters.other_staff_id || '');
 
     // Manual Entry Modal
     const [isManualModalOpen, setIsManualModalOpen] = useState(false);
     const { data: manualData, setData: setManualData, post: postManual, processing: manualProcessing, errors: manualErrors, reset: resetManual } = useForm({
         other_staff_id: '',
-        date: new Date().toISOString().substring(0, 10),
+        date: bdToday(),
         status: 'present',
         in_time: '08:00',
         out_time: '17:00',
@@ -175,10 +176,9 @@ export default function OtherStaffAttendance({
     };
 
     const handleQuickMonthSelect = (monthsAgo: number) => {
-        const d = new Date();
-        d.setMonth(d.getMonth() - monthsAgo);
-        const start = new Date(d.getFullYear(), d.getMonth(), 1).toISOString().substring(0, 10);
-        const end = new Date(d.getFullYear(), d.getMonth() + 1, 0).toISOString().substring(0, 10);
+        const { year, month } = calendarParts();
+        const start = calendarDate(year, month - monthsAgo, 1);
+        const end = calendarDate(year, month - monthsAgo + 1, 0);
         setCalcStartDate(start);
         setCalcEndDate(end);
         router.get('/other-staff-attendance', { tab: 'calculator', start_date: start, end_date: end, other_staff_id: calcStaffId }, { preserveState: true });
@@ -188,10 +188,10 @@ export default function OtherStaffAttendance({
         if (record) {
             setManualData({
                 other_staff_id: String(record.other_staff_id),
-                date: record.date ? record.date.substring(0, 10) : dailyDate,
+                date: record.date ? bdDateInput(record.date) : dailyDate,
                 status: record.status,
-                in_time: record.in_time ? new Date(record.in_time).toTimeString().substring(0, 5) : '08:00',
-                out_time: record.out_time ? new Date(record.out_time).toTimeString().substring(0, 5) : '17:00',
+                in_time: record.in_time ? bdTimeLabel(record.in_time, 'en-GB', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }) : '08:00',
+                out_time: record.out_time ? bdTimeLabel(record.out_time, 'en-GB', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }) : '17:00',
                 notes: record.notes || '',
             });
         } else {
@@ -391,7 +391,7 @@ export default function OtherStaffAttendance({
                                             attendances.data.map((record) => (
                                                 <tr key={record.id} className="hover:bg-emerald-50/20 transition-colors">
                                                     <td className="py-2.5 px-3 font-mono text-gray-800 text-[11px]">
-                                                        {record.date ? record.date.substring(0, 10) : dailyDate}
+                                                        {record.date ? bdDateInput(record.date) : dailyDate}
                                                     </td>
                                                     <td className="py-2.5 px-3 font-mono font-bold text-emerald-700 text-[11px]">
                                                         {record.employee_id}
@@ -401,10 +401,10 @@ export default function OtherStaffAttendance({
                                                         {record.notes && <p className="text-[10px] text-gray-400 font-normal">{record.notes}</p>}
                                                     </td>
                                                     <td className="py-2.5 px-3 font-mono text-gray-900 font-medium text-[11px]">
-                                                        {record.in_time ? new Date(record.in_time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '--:--'}
+                                                        {record.in_time ? bdTimeLabel(record.in_time, 'en-GB', { hour: '2-digit', minute: '2-digit' }) : '--:--'}
                                                     </td>
                                                     <td className="py-2.5 px-3 font-mono text-gray-900 font-medium text-[11px]">
-                                                        {record.out_time ? new Date(record.out_time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '--:--'}
+                                                        {record.out_time ? bdTimeLabel(record.out_time, 'en-GB', { hour: '2-digit', minute: '2-digit' }) : '--:--'}
                                                     </td>
                                                     <td className="py-2.5 px-3">
                                                         {getStatusBadge(record.status)}

@@ -1,3 +1,4 @@
+import { bdDateLabel } from '@/utils/datetime';
 import React, { useState } from 'react';
 import { Head, Link, router } from '@inertiajs/react';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
@@ -47,7 +48,7 @@ export default function Index({ transactions, filters, accounts, stats }: IndexP
     };
 
     const formatDate = (date: string) =>
-        new Date(date).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+        bdDateLabel(date, 'en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
 
     const categoryName = (t: Transaction) => {
         // Always resolve category based on transaction type to avoid mismatches

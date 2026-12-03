@@ -1,3 +1,4 @@
+import { bdDateLabel } from '@/utils/datetime';
 import React from 'react';
 import { Head, Link } from '@inertiajs/react';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
@@ -13,7 +14,7 @@ interface ShowProps {
 
 export default function Show({ transaction }: ShowProps) {
     const formatDate = (date: string) => {
-        return new Date(date).toLocaleDateString('en-US', {
+        return bdDateLabel(date, 'en-US', {
             year: 'numeric',
             month: 'long',
             day: 'numeric',

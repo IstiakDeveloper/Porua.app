@@ -1,3 +1,4 @@
+import { bdDateLabel } from '@/utils/datetime';
 import { useFinancialPostingDate } from '@/hooks/useFinancialPostingDate';
 import React, { FormEvent, useState } from 'react';
 import { Head, Link, router } from '@inertiajs/react';
@@ -30,7 +31,7 @@ export default function Show({ asset, accounts }: ShowProps) {
     const summary = asset.quantity_summary ?? { quantity: 0, amount: 0, unit_price: 0 };
 
     const formatDate = (date: string) => {
-        return new Date(date).toLocaleDateString('en-US', {
+        return bdDateLabel(date, 'en-US', {
             year: 'numeric',
             month: 'long',
             day: 'numeric',

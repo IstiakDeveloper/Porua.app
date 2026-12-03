@@ -1,3 +1,4 @@
+import { bdDateLabel, bdDateTimeLabel } from '@/utils/datetime';
 import { useEffect, useState } from 'react';
 import { Head, router } from '@inertiajs/react';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
@@ -44,8 +45,8 @@ interface Props {
 }
 
 function formatPeriodLabel(start: string, end: string): string {
-    const a = new Date(start).toLocaleDateString('en-GB', { day: '2-digit', month: 'long', year: 'numeric' });
-    const b = new Date(end).toLocaleDateString('en-GB', { day: '2-digit', month: 'long', year: 'numeric' });
+    const a = bdDateLabel(start, 'en-GB', { day: '2-digit', month: 'long', year: 'numeric' });
+    const b = bdDateLabel(end, 'en-GB', { day: '2-digit', month: 'long', year: 'numeric' });
     return `${a} – ${b}`;
 }
 
@@ -319,7 +320,7 @@ export default function StaffWelfareLoanLedger({
                 <div className="text-center mt-4 text-gray-600" style={{ fontSize: '11px' }}>
                     <p>
                         Printed on:{' '}
-                        {new Date().toLocaleString('en-US', {
+                        {bdDateTimeLabel(new Date(), 'en-US', {
                             year: 'numeric',
                             month: 'long',
                             day: 'numeric',

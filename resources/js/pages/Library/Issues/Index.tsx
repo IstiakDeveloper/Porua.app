@@ -1,3 +1,4 @@
+import { bdToday, bdDateInput, bdDateLabel } from '@/utils/datetime';
 import { useState } from 'react';
 import { Head, Link, router } from '@inertiajs/react';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
@@ -58,7 +59,7 @@ export default function Index({ issues, filters }: IndexProps) {
     };
 
     const formatDate = (date: string) => {
-        return new Date(date).toLocaleDateString('en-US', {
+        return bdDateLabel(date, 'en-US', {
             year: 'numeric',
             month: 'short',
             day: 'numeric'
@@ -69,7 +70,7 @@ export default function Index({ issues, filters }: IndexProps) {
     const returnedCount = issues.data.filter(i => i.status === 'returned').length;
     const overdueCount = issues.data.filter(i => {
         if (i.status === 'issued') {
-            return new Date(i.due_date) < new Date();
+            return bdDateInput(i.due_date) < bdToday();
         }
         return false;
     }).length;
@@ -220,7 +221,7 @@ export default function Index({ issues, filters }: IndexProps) {
                                 const borrowerName = issue.student?.user?.name || issue.teacher?.user?.name || 'Unknown';
                                 const borrowerRole = issue.student ? 'Student' : 'Teacher';
                                 const borrowerId = issue.student?.admission_number || issue.teacher?.employee_id || '';
-                                const isOverdue = issue.status === 'issued' && new Date(issue.due_date) < new Date();
+                                const isOverdue = issue.status === 'issued' && bdDateInput(issue.due_date) < bdToday();
 
                                 return (
                                     <div key={issue.id} className="p-4 space-y-3 active:bg-slate-50/50 transition-colors">
@@ -306,7 +307,7 @@ export default function Index({ issues, filters }: IndexProps) {
                                         const borrowerName = issue.student?.user?.name || issue.teacher?.user?.name || 'Unknown';
                                         const borrowerRole = issue.student ? 'Student' : 'Teacher';
                                         const borrowerId = issue.student?.admission_number || issue.teacher?.employee_id || '';
-                                        const isOverdue = issue.status === 'issued' && new Date(issue.due_date) < new Date();
+                                        const isOverdue = issue.status === 'issued' && bdDateInput(issue.due_date) < bdToday();
 
                                         return (
                                             <tr key={issue.id} className="hover:bg-emerald-50/30 transition-colors group">

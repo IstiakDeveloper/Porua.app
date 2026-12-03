@@ -1,3 +1,4 @@
+import { bdDateLabel } from '@/utils/datetime';
 import React from 'react';
 import { Head, Link } from '@inertiajs/react';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
@@ -239,7 +240,7 @@ export default function Show({ investor, stats }: Props) {
                                                 </div>
                                                 <div>
                                                     <p className="text-gray-500">Created Date</p>
-                                                    <p className="font-medium text-gray-900">{new Date(fund.created_at).toLocaleDateString()}</p>
+                                                    <p className="font-medium text-gray-900">{bdDateLabel(fund.created_at)}</p>
                                                 </div>
                                                 <div>
                                                     <p className="text-gray-500">Account</p>

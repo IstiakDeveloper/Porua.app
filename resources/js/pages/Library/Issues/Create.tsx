@@ -1,3 +1,4 @@
+import { bdToday, addCalendarDays } from '@/utils/datetime';
 import { FormEvent, useState } from 'react';
 import { Head, router } from '@inertiajs/react';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
@@ -32,27 +33,21 @@ const DURATION_PRESETS = [
 export default function Create({ books, students, teachers }: CreateProps) {
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [errors, setErrors] = useState<Record<string, string>>({});
-    const today = new Date().toISOString().split('T')[0];
+    const today = bdToday();
 
     const [formData, setFormData] = useState({
         book_id: '',
         borrower_type: 'student' as 'student' | 'teacher',
         borrower_id: '',
         issue_date: today,
-        due_date: (() => {
-            const d = new Date();
-            d.setDate(d.getDate() + 14);
-            return d.toISOString().split('T')[0];
-        })(),
+        due_date: addCalendarDays(today, 14),
         remarks: '',
     });
 
     const handleApplyDuration = (days: number) => {
-        const base = formData.issue_date ? new Date(formData.issue_date) : new Date();
-        base.setDate(base.getDate() + days);
         setFormData(prev => ({
             ...prev,
-            due_date: base.toISOString().split('T')[0]
+            due_date: addCalendarDays(formData.issue_date || today, days)
         }));
     };
 

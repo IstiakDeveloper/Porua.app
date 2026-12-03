@@ -28,7 +28,7 @@ class StudentPromotion extends Model
     protected function casts(): array
     {
         return [
-            'promotion_date' => 'date',
+            'promotion_date' => 'date:Y-m-d',
         ];
     }
 

@@ -1,3 +1,4 @@
+import { bdToday } from '@/utils/datetime';
 import React, { FormEvent, useState } from 'react';
 import { Head, router } from '@inertiajs/react';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
@@ -42,7 +43,7 @@ export default function Create({ exams = [], teachers = [], halls = [] }: Create
         exam_id: defaultExam?.id ? defaultExam.id.toString() : '',
         teacher_id: teachers[0]?.id ? teachers[0].id.toString() : '',
         hall_id: halls[0]?.id ? halls[0].id.toString() : '',
-        duty_date: defaultExam?.start_date || new Date().toISOString().split('T')[0],
+        duty_date: defaultExam?.start_date || bdToday(),
         duty_time: '10:00',
         remarks: '',
     });

@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import { Head, Link } from '@inertiajs/react';
 import { formatReceiptNumber } from '@/lib/formatReceipt';
-import { formatWhen } from '@/utils/datetime';
+import { formatWhen, bdHour, bdDateLabel } from '@/utils/datetime';
 import { useInstitute } from '@/hooks/useInstitute';
 import {
     LayoutDashboard,
@@ -154,7 +154,7 @@ function formatCurrency(val: number): string {
 }
 
 function getGreeting(): string {
-    const h = new Date().getHours();
+    const h = bdHour();
     if (h < 12) return 'Good morning';
     if (h < 17) return 'Good afternoon';
     return 'Good evening';
@@ -260,7 +260,7 @@ export default function Dashboard({
                         <div className="flex flex-wrap items-center gap-3 mt-1.5 text-xs text-slate-500">
                             <span className="flex items-center gap-1 font-medium text-slate-600">
                                 <Clock className="w-3.5 h-3.5 text-slate-400" />
-                                {new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'short', year: 'numeric' })}
+                                {bdDateLabel(new Date(), 'en-GB', { weekday: 'long', day: 'numeric', month: 'short', year: 'numeric' })}
                             </span>
                             <span className="text-slate-300">•</span>
                             <span className="inline-flex items-center gap-1 font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-100 text-[11px]">

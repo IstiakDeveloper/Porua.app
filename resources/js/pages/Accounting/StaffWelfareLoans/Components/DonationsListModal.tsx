@@ -1,3 +1,4 @@
+import { bdDateLabel } from '@/utils/datetime';
 import React from 'react';
 import { formatAmount } from '@/lib/formatCurrency';
 import { router } from '@inertiajs/react';
@@ -26,8 +27,7 @@ interface DonationsListModalProps {
 }
 
 function formatDate(dateString: string): string {
-    const date = new Date(dateString);
-    return date.toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' });
+    return bdDateLabel(dateString, 'en-US', { year: 'numeric', month: 'short', day: 'numeric' });
 }
 
 function getPaymentMethodBadge(method: string) {

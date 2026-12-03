@@ -110,11 +110,11 @@ class Student extends Model
     protected function casts(): array
     {
         return [
-            'date_of_birth' => 'date',
-            'admission_date' => 'date',
+            'date_of_birth' => 'date:Y-m-d',
+            'admission_date' => 'date:Y-m-d',
             'status_changed_at' => 'date:Y-m-d',
-            'mother_dob' => 'date',
-            'father_dob' => 'date',
+            'mother_dob' => 'date:Y-m-d',
+            'father_dob' => 'date:Y-m-d',
             'minorities' => 'boolean',
             'mother_dead' => 'boolean',
             'father_dead' => 'boolean',

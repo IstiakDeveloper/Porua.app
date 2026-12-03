@@ -25,7 +25,7 @@ class FeeStructure extends Model
             'amount' => 'decimal:2',
             'late_fee' => 'decimal:2',
             'late_fee_days' => 'integer',
-            'due_date' => 'date',
+            'due_date' => 'date:Y-m-d',
         ];
     }
 

@@ -1,3 +1,4 @@
+import { bdToday } from '@/utils/datetime';
 import { Head, useForm, router } from '@inertiajs/react';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import Card from '@/Components/Card';
@@ -44,7 +45,7 @@ interface Props {
 export default function Create({ classes, sections }: Props) {
     const [selectedClass, setSelectedClass] = useState<number | ''>('');
     const [selectedSection, setSelectedSection] = useState<number | ''>('');
-    const [selectedDate, setSelectedDate] = useState<string>(new Date().toISOString().split('T')[0]);
+    const [selectedDate, setSelectedDate] = useState<string>(bdToday());
     const [students, setStudents] = useState<Student[]>([]);
     const [loading, setLoading] = useState(false);
     const [attendanceData, setAttendanceData] = useState<Record<number, string>>({});

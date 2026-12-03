@@ -1,3 +1,4 @@
+import { bdDateLabel } from '@/utils/datetime';
 import { Head, router, Link } from '@inertiajs/react';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import Card from '@/Components/Card';
@@ -183,10 +184,10 @@ export default function Index({ events, filters }: Props) {
                                                 </span>
                                             </td>
                                             <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                                                <div>{new Date(event.start_date).toLocaleDateString()}</div>
+                                                <div>{bdDateLabel(event.start_date)}</div>
                                                 {event.start_date !== event.end_date && (
                                                     <div className="text-xs text-gray-500">
-                                                        to {new Date(event.end_date).toLocaleDateString()}
+                                                        to {bdDateLabel(event.end_date)}
                                                     </div>
                                                 )}
                                             </td>

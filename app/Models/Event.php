@@ -28,8 +28,8 @@ class Event extends Model
     protected function casts(): array
     {
         return [
-            'start_date' => 'date',
-            'end_date' => 'date',
+            'start_date' => 'date:Y-m-d',
+            'end_date' => 'date:Y-m-d',
             'start_time' => 'datetime',
             'end_time' => 'datetime',
             'target_audience' => 'array',
@@ -44,7 +44,7 @@ class Event extends Model
 
     public function scopeUpcoming($query)
     {
-        return $query->where('start_date', '>=', now());
+        return $query->where('start_date', '>=', today()->toDateString());
     }
 
     public function scopeByType($query, $type)

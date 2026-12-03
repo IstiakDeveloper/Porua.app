@@ -1,3 +1,4 @@
+import { bdDateTimeLabel } from '@/utils/datetime';
 import React, { useState } from 'react';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import { Head, Link, router } from '@inertiajs/react';
@@ -407,7 +408,7 @@ export default function Calendar({ teachers, year, month, daysInMonth, filters }
 
                 {/* Footer */}
                 <div className="text-center mt-6 text-gray-600" style={{ fontSize: '9px' }}>
-                    <p>Printed on: {new Date().toLocaleString('en-US', {
+                    <p>Printed on: {bdDateTimeLabel(new Date(), 'en-US', {
                         year: 'numeric',
                         month: 'long',
                         day: 'numeric',

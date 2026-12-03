@@ -21,7 +21,7 @@ class Holiday extends Model
     protected function casts(): array
     {
         return [
-            'date' => 'date',
+            'date' => 'date:Y-m-d',
             'is_active' => 'boolean',
         ];
     }
@@ -47,8 +47,8 @@ class Holiday extends Model
      */
     public function scopeUpcoming($query, $days = 30)
     {
-        return $query->where('date', '>=', now())
-            ->where('date', '<=', now()->addDays($days))
+        return $query->where('date', '>=', today()->toDateString())
+            ->where('date', '<=', today()->addDays($days)->toDateString())
             ->orderBy('date');
     }
 

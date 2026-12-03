@@ -1,3 +1,4 @@
+import { bdHour, bdDateLabel } from '@/utils/datetime';
 import React from 'react';
 import { Head, Link } from '@inertiajs/react';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
@@ -84,7 +85,7 @@ function formatTaka(amount: number | null | undefined): string {
 }
 
 function getGreeting(): string {
-    const h = new Date().getHours();
+    const h = bdHour();
     if (h < 12) return 'Good morning';
     if (h < 17) return 'Good afternoon';
     return 'Good evening';
@@ -99,7 +100,7 @@ export default function Dashboard({ parent, children = [], recentNotices = [], n
     const totalOverdueCount = children.reduce((sum, c) => sum + (c.fee_status?.overdue_count || 0), 0);
     const presentChildrenCount = children.filter(c => c.today_attendance?.status === 'present').length;
 
-    const formattedToday = new Date().toLocaleDateString('en-GB', {
+    const formattedToday = bdDateLabel(new Date(), 'en-GB', {
         weekday: 'short',
         day: 'numeric',
         month: 'short',

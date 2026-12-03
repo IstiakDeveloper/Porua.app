@@ -1,3 +1,4 @@
+import { addCalendarDays } from '@/utils/datetime';
 import React, { FormEvent, useMemo, useState } from 'react';
 import { router } from '@inertiajs/react';
 import Button from '@/Components/Button';
@@ -121,15 +122,6 @@ export default function ExamForm({ mode, exam, academicYears, classes }: ExamFor
         }));
     };
 
-    const addDays = (dateStr: string, days: number): string => {
-        const date = new Date(`${dateStr}T00:00:00`);
-        date.setDate(date.getDate() + days);
-        const y = date.getFullYear();
-        const m = String(date.getMonth() + 1).padStart(2, '0');
-        const d = String(date.getDate()).padStart(2, '0');
-        return `${y}-${m}-${d}`;
-    };
-
     const handleStartDateChange = (startDateStr: string) => {
         if (!startDateStr) {
             setFormData((prev) => ({ ...prev, start_date: startDateStr }));
@@ -139,8 +131,8 @@ export default function ExamForm({ mode, exam, academicYears, classes }: ExamFor
         setFormData((prev) => ({
             ...prev,
             start_date: startDateStr,
-            end_date: prev.end_date || addDays(startDateStr, 10),
-            result_publish_date: prev.result_publish_date || addDays(startDateStr, 18),
+            end_date: prev.end_date || addCalendarDays(startDateStr, 10),
+            result_publish_date: prev.result_publish_date || addCalendarDays(startDateStr, 18),
         }));
     };
 

@@ -1,3 +1,4 @@
+import { bdDateLabel } from '@/utils/datetime';
 import React from 'react';
 import { Head, Link, router } from '@inertiajs/react';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
@@ -67,7 +68,7 @@ export default function AttendanceReport({ batch, month, dates, students, totalC
             : 0;
 
     // Format month display (e.g. "September 2026")
-    const monthFormatted = new Date(`${month}-01`).toLocaleDateString('en-US', {
+    const monthFormatted = bdDateLabel(`${month}-01`, 'en-US', {
         month: 'long',
         year: 'numeric',
     });

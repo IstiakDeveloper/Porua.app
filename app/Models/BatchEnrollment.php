@@ -21,7 +21,7 @@ class BatchEnrollment extends Model
     ];
 
     protected $casts = [
-        'enrolled_date' => 'date',
+        'enrolled_date' => 'date:Y-m-d',
         'agreed_fee' => 'decimal:2',
         'discount_amount' => 'decimal:2',
     ];

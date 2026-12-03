@@ -1,3 +1,4 @@
+import { bdToday, calendarDate, bdDateLabel } from '@/utils/datetime';
 import React, { useMemo, useState, FormEvent } from 'react';
 import { Head, router } from '@inertiajs/react';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
@@ -164,7 +165,7 @@ function assignRolls(
 function formatDate(value: string): string {
     const [year, month, day] = value.split('-').map(Number);
     if (!year || !month || !day) return value;
-    return new Date(year, month - 1, day).toLocaleDateString('en-GB', {
+    return bdDateLabel(calendarDate(year, month, day), 'en-GB', {
         day: 'numeric',
         month: 'short',
         year: 'numeric',
@@ -176,7 +177,7 @@ export default function Create({ academicYears, classes }: Props) {
     const [currentClassId, setCurrentClassId] = useState('');
     const [currentSectionId, setCurrentSectionId] = useState('');
     const [targetAcademicYearId, setTargetAcademicYearId] = useState('');
-    const [promotionDate, setPromotionDate] = useState(new Date().toISOString().split('T')[0]);
+    const [promotionDate, setPromotionDate] = useState(bdToday());
     const [remarks, setRemarks] = useState('');
     const [preview, setPreview] = useState<Preview | null>(null);
     const [decisions, setDecisions] = useState<Record<number, Decision>>({});

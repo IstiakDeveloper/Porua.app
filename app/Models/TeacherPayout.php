@@ -41,7 +41,7 @@ class TeacherPayout extends Model
         'bonus_amount' => 'decimal:2',
         'deduction_amount' => 'decimal:2',
         'paid_amount' => 'decimal:2',
-        'payout_date' => 'date',
+        'payout_date' => 'date:Y-m-d',
     ];
 
     public static function nextVoucherNumber(): string

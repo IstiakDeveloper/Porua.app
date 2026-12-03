@@ -1,3 +1,4 @@
+import { bdDateLabel } from '@/utils/datetime';
 import React from 'react';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import { Head, Link } from '@inertiajs/react';
@@ -184,7 +185,7 @@ export default function Dashboard({
         }
     };
 
-    const formattedToday = new Date().toLocaleDateString('en-GB', {
+    const formattedToday = bdDateLabel(new Date(), 'en-GB', {
         weekday: 'short',
         day: 'numeric',
         month: 'short',
@@ -485,7 +486,7 @@ export default function Dashboard({
                                                     </span>
                                                 </div>
                                                 <p className="text-[11px] text-slate-500 mt-1">
-                                                    Published: {new Date(notice.created_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}
+                                                    Published: {bdDateLabel(notice.created_at, 'en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}
                                                 </p>
                                             </div>
                                         </Link>

@@ -1,3 +1,4 @@
+import { bdToday, bdDateLabel, addCalendarMonths } from '@/utils/datetime';
 import { useFinancialPostingDate } from '@/hooks/useFinancialPostingDate';
 import React, { useState } from 'react';
 import { formatAmount } from '@/lib/formatCurrency';
@@ -28,13 +29,12 @@ function route(name: string, params?: any): string {
 
 // Date formatter helper
 function formatDate(dateString: string): string {
-    const date = new Date(dateString);
     const options: Intl.DateTimeFormatOptions = {
         year: 'numeric',
         month: 'short',
         day: 'numeric'
     };
-    return date.toLocaleDateString('en-US', options);
+    return bdDateLabel(dateString, 'en-US', options);
 }
 
 interface Teacher {
@@ -125,7 +125,7 @@ export default function Index({ loans, donations, teachers, welfareFundAccount, 
         loan_amount: '',
         installment_count: '12',
         loan_date: postingDate.today,
-        first_installment_date: new Date(new Date().setMonth(new Date().getMonth() + 1)).toISOString().split('T')[0],
+        first_installment_date: addCalendarMonths(bdToday(), 1),
         purpose: '',
         remarks: '',
     });

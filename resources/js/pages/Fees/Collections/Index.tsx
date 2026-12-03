@@ -1,3 +1,4 @@
+import { bdToday, calendarParts, calendarDate, bdDateLabel, bdDateTimeLabel } from '@/utils/datetime';
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { Head, router, Link } from '@inertiajs/react';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
@@ -28,8 +29,7 @@ import { formatReceiptNumber } from '@/lib/formatReceipt';
 
 function formatDate(dateString: string): string {
     if (!dateString) return 'N/A';
-    const date = new Date(dateString);
-    return date.toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' });
+    return bdDateLabel(dateString, 'en-US', { year: 'numeric', month: 'short', day: 'numeric' });
 }
 
 interface SchoolClass {
@@ -218,13 +218,9 @@ export default function Index({
     };
 
     const handleDatePreset = (preset: 'today' | 'this_month') => {
-        const now = new Date();
-        const y = now.getFullYear();
-        const m = String(now.getMonth() + 1).padStart(2, '0');
-        const d = String(now.getDate()).padStart(2, '0');
+        const todayStr = bdToday();
 
         if (preset === 'today') {
-            const todayStr = `${y}-${m}-${d}`;
             setDateFrom(todayStr);
             setDateTo(todayStr);
             router.get(
@@ -233,9 +229,9 @@ export default function Index({
                 { preserveState: true, preserveScroll: true }
             );
         } else if (preset === 'this_month') {
-            const firstDay = `${y}-${m}-01`;
-            const lastDay = new Date(y, now.getMonth() + 1, 0).getDate();
-            const lastDayStr = `${y}-${m}-${String(lastDay).padStart(2, '0')}`;
+            const { year, month } = calendarParts(todayStr);
+            const firstDay = calendarDate(year, month, 1);
+            const lastDayStr = calendarDate(year, month + 1, 0);
             setDateFrom(firstDay);
             setDateTo(lastDayStr);
             router.get(
@@ -432,7 +428,7 @@ export default function Index({
                                         ৳{formatAmount(stats.this_month_collected ?? stats.total_collected)}
                                     </p>
                                     <span className="text-[10px] text-slate-500 block">
-                                        {new Date().toLocaleString('default', { month: 'long', year: 'numeric' })}
+                                        {bdDateTimeLabel(new Date(), 'en-GB', { month: 'long', year: 'numeric' })}
                                     </span>
                                 </div>
                                 <div className="w-7 h-7 rounded-md bg-indigo-50 text-indigo-600 border border-indigo-100 inline-flex items-center justify-center shrink-0">

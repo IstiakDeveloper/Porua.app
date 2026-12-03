@@ -1,3 +1,4 @@
+import { bdDateLabel } from '@/utils/datetime';
 import React, { useState } from 'react';
 import { Head, router, Link } from '@inertiajs/react';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
@@ -405,7 +406,7 @@ export default function Index({ parents, students, classes = [], filters }: Inde
 
                                             {/* Created At */}
                                             <td className="px-4 py-3 text-xs text-slate-500 whitespace-nowrap">
-                                                {new Date(parent.created_at).toLocaleDateString()}
+                                                {bdDateLabel(parent.created_at)}
                                             </td>
 
                                             {/* Actions */}

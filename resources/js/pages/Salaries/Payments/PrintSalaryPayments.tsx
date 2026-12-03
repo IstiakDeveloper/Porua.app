@@ -1,3 +1,4 @@
+import { bdDateLabel } from '@/utils/datetime';
 import React from 'react';
 import { formatAmount } from '@/lib/formatCurrency';
 
@@ -45,7 +46,7 @@ const PrintSalaryPayments = React.forwardRef<HTMLDivElement, PrintSalaryPayments
         const formatDate = (dateString?: string | null) => {
             if (!dateString) return '-';
             try {
-                return new Date(dateString).toLocaleDateString('en-GB');
+                return bdDateLabel(dateString, 'en-GB');
             } catch {
                 return String(dateString);
             }
@@ -102,7 +103,7 @@ const PrintSalaryPayments = React.forwardRef<HTMLDivElement, PrintSalaryPayments
                 <div style={{ textAlign: 'center', marginBottom: '20px', borderBottom: '2px solid #000', paddingBottom: '10px' }}>
                     <h1 style={{ fontSize: '16pt', fontWeight: 'bold', margin: '0 0 5px 0' }}>Salary Payment Report</h1>
                     <p style={{ fontSize: '9pt', margin: '0' }}>
-                        Generated: {new Date().toLocaleDateString('en-GB')}
+                        Generated: {bdDateLabel(new Date(), 'en-GB')}
                         {filters?.month && ` | Month: ${getMonthName(filters.month)}`}
                         {filters?.year && ` | Year: ${filters.year}`}
                     </p>

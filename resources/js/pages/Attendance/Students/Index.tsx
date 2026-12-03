@@ -1,3 +1,4 @@
+import { bdToday, bdDateLabel, bdTimeLabel } from '@/utils/datetime';
 import React, { useState } from 'react';
 import { Head, Link, router } from '@inertiajs/react';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
@@ -56,7 +57,7 @@ interface IndexProps {
 }
 
 export default function Index({ attendances, filters, stats, classes, sections }: IndexProps) {
-    const [selectedDate, setSelectedDate] = useState(filters.date || new Date().toISOString().split('T')[0]);
+    const [selectedDate, setSelectedDate] = useState(filters.date || bdToday());
     const [selectedClass, setSelectedClass] = useState(filters.class_id || '');
     const [selectedSection, setSelectedSection] = useState(filters.section_id || '');
     const [selectedStatus, setSelectedStatus] = useState(filters.status || '');
@@ -112,7 +113,7 @@ export default function Index({ attendances, filters, stats, classes, sections }
     const formatTime = (time: string | null) => {
         if (!time) return '—';
         try {
-            return new Date(time).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true });
+            return bdTimeLabel(time, 'en-US', { hour: '2-digit', minute: '2-digit', hour12: true });
         } catch {
             return time;
         }
@@ -233,7 +234,7 @@ export default function Index({ attendances, filters, stats, classes, sections }
                         <div className="col-span-2 sm:col-span-1 flex gap-1.5 pt-1 sm:pt-0">
                             <button
                                 type="button"
-                                onClick={() => handleDateChange(new Date().toISOString().split('T')[0])}
+                                onClick={() => handleDateChange(bdToday())}
                                 className="flex-1 sm:flex-none h-8.5 rounded-xl border border-slate-200 px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50 shadow-2xs transition-colors justify-center flex items-center"
                             >
                                 Today
@@ -247,7 +248,7 @@ export default function Index({ attendances, filters, stats, classes, sections }
                             </button>
                         </div>
                         <p className="col-span-2 sm:col-span-1 text-[11px] font-medium text-slate-400 sm:ml-auto self-center text-center sm:text-right">
-                            {new Date(selectedDate).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })}
+                            {bdDateLabel(selectedDate, 'en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })}
                         </p>
                     </div>
                 </div>

@@ -1,3 +1,4 @@
+import { bdDateLabel } from '@/utils/datetime';
 import { useFinancialPostingDate } from '@/hooks/useFinancialPostingDate';
 import { formatAmount } from '@/lib/formatCurrency';
 import React, { useState } from 'react';
@@ -26,13 +27,12 @@ function route(name: string, params?: any): string {
 
 // Date formatter helper
 function formatDate(dateString: string): string {
-    const date = new Date(dateString);
     const options: Intl.DateTimeFormatOptions = {
         year: 'numeric',
         month: 'short',
         day: 'numeric'
     };
-    return date.toLocaleDateString('en-US', options);
+    return bdDateLabel(dateString, 'en-US', options);
 }
 
 interface FundTransaction {
@@ -781,7 +781,7 @@ export default function Index({ investors, accounts, stats }: Props) {
                                     <h2 className="text-xl font-semibold text-emerald-700 mt-1">Fund Ledger Report</h2>
                                     <div className="mt-3 text-sm text-gray-600">
                                         <p><strong>Investor:</strong> {selectedInvestor.name} ({selectedInvestor.investor_code})</p>
-                                        <p><strong>Print Date:</strong> {new Date().toLocaleDateString('en-US', {year: 'numeric', month: 'long', day: 'numeric'})}</p>
+                                        <p><strong>Print Date:</strong> {bdDateLabel(new Date(), 'en-US', {year: 'numeric', month: 'long', day: 'numeric'})}</p>
                                         {(fromDate || toDate) && (
                                             <p><strong>Period:</strong> {fromDate ? formatDate(fromDate) : 'Start'} to {toDate ? formatDate(toDate) : 'End'}</p>
                                         )}

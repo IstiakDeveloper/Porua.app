@@ -1,3 +1,4 @@
+import { bdDateLabel } from '@/utils/datetime';
 import React from 'react';
 import { Head } from '@inertiajs/react';
 import {
@@ -90,7 +91,7 @@ export default function TeacherPrintProfile({ teacher }: Props) {
 
     const formatDate = (date: string | null) => {
         if (!date) return 'N/A';
-        return new Date(date).toLocaleDateString('en-US', {
+        return bdDateLabel(date, 'en-US', {
             year: 'numeric',
             month: 'short',
             day: 'numeric'
@@ -191,7 +192,7 @@ export default function TeacherPrintProfile({ teacher }: Props) {
                         <span className="inline-block px-2 py-0.5 rounded bg-slate-900 text-white font-mono text-[10px] font-bold">
                             {teacher.employee_id}
                         </span>
-                        <p className="text-[9px] text-slate-400 mt-1">Generated: {new Date().toLocaleDateString('en-GB')}</p>
+                        <p className="text-[9px] text-slate-400 mt-1">Generated: {bdDateLabel(new Date(), 'en-GB')}</p>
                     </div>
                 </div>
 

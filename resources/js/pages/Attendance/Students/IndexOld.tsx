@@ -1,3 +1,4 @@
+import { bdDateLabel } from '@/utils/datetime';
 import React, { useState } from 'react';
 import { Head, Link, router } from '@inertiajs/react';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
@@ -248,7 +249,7 @@ export default function Index({ attendances, filters, classes, sections }: Index
                                 {attendances.data.map((attendance) => (
                                     <tr key={attendance.id} className="hover:bg-gray-50 transition-colors">
                                         <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                                            {new Date(attendance.date).toLocaleDateString()}
+                                            {bdDateLabel(attendance.date)}
                                         </td>
                                         <td className="px-6 py-4">
                                             <div>

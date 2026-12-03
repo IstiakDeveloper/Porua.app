@@ -34,9 +34,9 @@ class Staff extends Model
     protected function casts(): array
     {
         return [
-            'date_of_birth' => 'date',
-            'joining_date' => 'date',
-            'leaving_date' => 'date',
+            'date_of_birth' => 'date:Y-m-d',
+            'joining_date' => 'date:Y-m-d',
+            'leaving_date' => 'date:Y-m-d',
             'salary' => 'decimal:2',
         ];
     }

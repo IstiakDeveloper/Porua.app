@@ -1,3 +1,4 @@
+import { bdDateLabel } from '@/utils/datetime';
 import { useFinancialPostingDate } from '@/hooks/useFinancialPostingDate';
 import React, { useState, useRef } from 'react';
 import { formatAmount } from '@/lib/formatCurrency';
@@ -75,7 +76,7 @@ export default function Show({ teacher, transactions, withdrawals, summary, filt
 
     const handlePrint = useReactToPrint({
         contentRef: printRef,
-        documentTitle: `PF_Statement_${teacher?.user?.name?.replace(/\s+/g, '_')}_${new Date().toLocaleDateString('en-GB').replace(/\//g, '-')}`,
+        documentTitle: `PF_Statement_${teacher?.user?.name?.replace(/\s+/g, '_')}_${bdDateLabel(new Date(), 'en-GB').replace(/\//g, '-')}`,
     });
 
     const openingForm = useForm({
@@ -91,7 +92,7 @@ export default function Show({ teacher, transactions, withdrawals, summary, filt
     });
 
     const formatDate = (date: string) => {
-        return new Date(date).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' });
+        return bdDateLabel(date, 'en-US', { year: 'numeric', month: 'short', day: 'numeric' });
     };
 
     const getMonthName = (month: number) => {

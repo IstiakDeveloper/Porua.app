@@ -35,7 +35,7 @@ class Salary extends Model
             'allowances' => 'decimal:2',
             'deductions' => 'decimal:2',
             'net_salary' => 'decimal:2',
-            'payment_date' => 'date',
+            'payment_date' => 'date:Y-m-d',
         ];
     }
 

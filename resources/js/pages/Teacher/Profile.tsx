@@ -23,7 +23,7 @@ import {
     Calendar,
     Paperclip,
 } from 'lucide-react';
-import { formatBdDate, formatBdDateRange, formatDays, formatDaysCount } from '@/utils/datetime';
+import { formatBdDate, formatBdDateRange, formatDays, formatDaysCount, bdToday } from '@/utils/datetime';
 
 interface Subject {
     id: number;
@@ -110,8 +110,8 @@ export default function Profile({
 
     const leaveForm = useForm({
         leave_type_id: leaveTypes[0]?.id ? String(leaveTypes[0].id) : '',
-        start_date: new Date().toISOString().split('T')[0],
-        end_date: new Date().toISOString().split('T')[0],
+        start_date: bdToday(),
+        end_date: bdToday(),
         is_half_day: false,
         half_day_type: 'first_half',
         reason: '',

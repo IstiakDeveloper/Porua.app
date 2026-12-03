@@ -1,3 +1,4 @@
+import { bdDateLabel, bdDateTimeLabel } from '@/utils/datetime';
 import { useState } from 'react';
 import { Head, router } from '@inertiajs/react';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
@@ -64,13 +65,13 @@ export default function BalanceSheet({
         window.print();
     };
 
-    const reportDate = new Date(filters.end_date).toLocaleDateString('en-GB', {
+    const reportDate = bdDateLabel(filters.end_date, 'en-GB', {
         day: '2-digit',
         month: 'long',
         year: 'numeric',
     });
     const printDateText = endDate
-        ? new Date(endDate).toLocaleDateString('en-GB', {
+        ? bdDateLabel(endDate, 'en-GB', {
               day: '2-digit',
               month: 'long',
               year: 'numeric',
@@ -438,7 +439,7 @@ export default function BalanceSheet({
 
                 {/* Footer */}
                 <div className="text-center mt-4 text-gray-600" style={{fontSize: '11px'}}>
-                    <p>Printed on: {new Date().toLocaleString('en-US', {
+                    <p>Printed on: {bdDateTimeLabel(new Date(), 'en-US', {
                         year: 'numeric',
                         month: 'long',
                         day: 'numeric',

@@ -1,3 +1,4 @@
+import { calendarParts } from '@/utils/datetime';
 import React, { FormEvent, useState } from 'react';
 import { Head, Link, useForm, usePage } from '@inertiajs/react';
 import { User, Mail, Lock, GraduationCap, ArrowRight, Eye, EyeOff, ShieldCheck, AlertCircle, CheckCircle2, Loader2 } from 'lucide-react';
@@ -216,7 +217,7 @@ export default function Login({ status }: LoginProps) {
 
                 {/* Footer */}
                 <div className="mt-8 text-center text-xs text-slate-400">
-                    <p>© {new Date().getFullYear()} {institute.name}. All rights reserved.</p>
+                    <p>© {calendarParts().year} {institute.name}. All rights reserved.</p>
                 </div>
             </div>
         </div>

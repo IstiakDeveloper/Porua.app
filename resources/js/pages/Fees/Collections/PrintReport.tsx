@@ -1,3 +1,4 @@
+import { calendarDate, bdDateLabel } from '@/utils/datetime';
 import React from 'react';
 import { formatAmount } from '@/lib/formatCurrency';
 import { useInstitute } from '@/hooks/useInstitute';
@@ -21,12 +22,11 @@ interface PrintReportProps {
 }
 
 function getMonthName(month: number) {
-    return new Date(2000, month - 1).toLocaleString('default', { month: 'long' });
+    return bdDateLabel(calendarDate(2000, month, 1), 'en-GB', { month: 'long' });
 }
 
 function formatDate(dateString: string): string {
-    const date = new Date(dateString);
-    return date.toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' });
+    return bdDateLabel(dateString, 'en-US', { year: 'numeric', month: 'short', day: 'numeric' });
 }
 
 export default function PrintReport({ collections, onClose }: PrintReportProps) {
@@ -172,7 +172,7 @@ export default function PrintReport({ collections, onClose }: PrintReportProps) 
                             {institute.address && <p className="text-xs text-gray-600 mb-2">{institute.address}</p>}
                             <h2 className="text-xl font-semibold text-gray-700 mb-2">Fee Collection Report</h2>
                             <p className="text-sm text-gray-600">
-                                Generated on: {new Date().toLocaleDateString('en-US', {
+                                Generated on: {bdDateLabel(new Date(), 'en-US', {
                                     year: 'numeric',
                                     month: 'long',
                                     day: 'numeric'

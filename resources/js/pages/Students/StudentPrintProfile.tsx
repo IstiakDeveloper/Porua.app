@@ -1,3 +1,4 @@
+import { bdDateLabel } from '@/utils/datetime';
 import React from 'react';
 import { Student } from './Show';
 import { useInstitute } from '@/hooks/useInstitute';
@@ -10,7 +11,7 @@ interface StudentPrintProfileProps {
 export function openStudentProfilePrint(student: Student, institute: ReturnType<typeof useInstitute>, appName?: string) {
     const effectiveAppName = appName || institute.name;
     const formatDate = (date: string) => {
-        return new Date(date).toLocaleDateString('en-US', {
+        return bdDateLabel(date, 'en-US', {
             year: 'numeric',
             month: 'long',
             day: 'numeric'
@@ -521,7 +522,7 @@ function buildStudentProfileHTML(
             <div style="text-align: right;">
                 <div class="signature-line"></div>
                 <div><strong>Authorized Signature</strong></div>
-                <div style="font-size: 9px; color: #6b7280; margin-top: 5px;">Printed on: ${new Date().toLocaleDateString('en-US')}</div>
+                <div style="font-size: 9px; color: #6b7280; margin-top: 5px;">Printed on: ${bdDateLabel(new Date(), 'en-US')}</div>
             </div>
         </div>
     </div>

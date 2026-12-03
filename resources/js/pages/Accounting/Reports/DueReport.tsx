@@ -1,3 +1,4 @@
+import { bdDateLabel } from '@/utils/datetime';
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { Head, router } from '@inertiajs/react';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
@@ -1492,7 +1493,7 @@ export default function DueReport({
                     {effectiveSchoolAddress && <p className="text-[9px] mb-0.5 text-gray-700">{effectiveSchoolAddress}</p>}
                     <h2 className="text-xs font-bold uppercase tracking-wider mt-1">{getReportTitle()}</h2>
                     <p className="text-[9px] font-medium text-gray-600">
-                        Financial Session: {academicYear?.name} | Generated: {new Date().toLocaleDateString('en-GB')}
+                        Financial Session: {academicYear?.name} | Generated: {bdDateLabel(new Date(), 'en-GB')}
                     </p>
                 </div>
 

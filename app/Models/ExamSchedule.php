@@ -24,7 +24,7 @@ class ExamSchedule extends Model
     protected function casts(): array
     {
         return [
-            'exam_date' => 'date',
+            'exam_date' => 'date:Y-m-d',
             'duration_minutes' => 'integer',
         ];
     }
@@ -80,7 +80,7 @@ class ExamSchedule extends Model
     // Scopes
     public function scopeUpcoming($query)
     {
-        return $query->where('exam_date', '>=', now());
+        return $query->where('exam_date', '>=', today()->toDateString());
     }
 
     public function scopeToday($query)

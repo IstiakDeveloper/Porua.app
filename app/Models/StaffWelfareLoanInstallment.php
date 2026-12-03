@@ -28,8 +28,8 @@ class StaffWelfareLoanInstallment extends Model
         return [
             'amount' => 'decimal:2',
             'installment_number' => 'integer',
-            'due_date' => 'date',
-            'paid_date' => 'date',
+            'due_date' => 'date:Y-m-d',
+            'paid_date' => 'date:Y-m-d',
         ];
     }
 
@@ -65,14 +65,14 @@ class StaffWelfareLoanInstallment extends Model
         return $query->where('status', 'overdue')
             ->orWhere(function ($q) {
                 $q->where('status', 'pending')
-                    ->where('due_date', '<', now());
+                    ->where('due_date', '<', today()->toDateString());
             });
     }
 
     // Accessors
     public function getIsOverdueAttribute()
     {
-        return $this->status === 'pending' && $this->due_date < now();
+        return $this->status === 'pending' && $this->due_date < today();
     }
 
     public function getDaysOverdueAttribute()

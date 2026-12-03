@@ -1,3 +1,4 @@
+import { bdToday } from '@/utils/datetime';
 import React, { FormEvent, useEffect, useState } from 'react';
 import { router } from '@inertiajs/react';
 import Button from '@/Components/Button';
@@ -47,14 +48,6 @@ const TEACHER_REASON_CHIPS = [
 
 const REACTIVATE_CHIPS = ['Re-admitted / Rejoined', 'Leave ended', 'Administrative restoration'];
 
-function getTodayYmd(): string {
-    const now = new Date();
-    const y = now.getFullYear();
-    const m = String(now.getMonth() + 1).padStart(2, '0');
-    const d = String(now.getDate()).padStart(2, '0');
-    return `${y}-${m}-${d}`;
-}
-
 export default function StatusChangeModal({
     isOpen,
     onClose,
@@ -66,7 +59,7 @@ export default function StatusChangeModal({
     const defaultExitStatus = exitOptions[0].value;
 
     const [status, setStatus] = useState<string>(isCurrentlyActive ? defaultExitStatus : 'active');
-    const [effectiveDate, setEffectiveDate] = useState<string>(getTodayYmd());
+    const [effectiveDate, setEffectiveDate] = useState<string>(bdToday());
     const [reason, setReason] = useState<string>('');
     const [errors, setErrors] = useState<Record<string, string>>({});
     const [processing, setProcessing] = useState(false);
@@ -74,7 +67,7 @@ export default function StatusChangeModal({
     useEffect(() => {
         if (isOpen && target) {
             setStatus(target.currentStatus === 'active' ? defaultExitStatus : 'active');
-            setEffectiveDate(getTodayYmd());
+            setEffectiveDate(bdToday());
             setReason('');
             setErrors({});
         }

@@ -26,7 +26,7 @@ class ProvidentFundTransaction extends Model
             'employee_contribution' => 'decimal:2',
             'employer_contribution' => 'decimal:2',
             'total_contribution' => 'decimal:2',
-            'transaction_date' => 'date',
+            'transaction_date' => 'date:Y-m-d',
         ];
     }
 

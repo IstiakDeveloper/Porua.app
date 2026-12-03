@@ -1,3 +1,4 @@
+import { bdDateTimeLabel } from '@/utils/datetime';
 import { Head, router } from '@inertiajs/react';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import Card from '@/Components/Card';
@@ -116,7 +117,7 @@ export default function Index({ notifications }: Props) {
                                                     <h3 className="font-semibold text-gray-900">{notification.title}</h3>
                                                     <p className="text-sm text-gray-600 mt-1">{notification.message}</p>
                                                     <p className="text-xs text-gray-500 mt-2">
-                                                        {new Date(notification.created_at).toLocaleString()}
+                                                        {bdDateTimeLabel(notification.created_at)}
                                                     </p>
                                                 </div>
                                                 <div className="flex gap-2">

@@ -1,3 +1,4 @@
+import { bdDateLabel } from '@/utils/datetime';
 import React, { useState, useRef } from 'react';
 import { Head, Link, router } from '@inertiajs/react';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
@@ -224,7 +225,7 @@ export default function Show({ parent }: ShowProps) {
                                         </Badge>
                                     </div>
                                     <p className="text-[11px] text-slate-400 mt-0.5">
-                                        Registered: {new Date(parent.created_at).toLocaleDateString()}
+                                        Registered: {bdDateLabel(parent.created_at)}
                                     </p>
                                 </div>
                             </div>

@@ -1,3 +1,4 @@
+import { bdToday, bdDateTimeLabel } from '@/utils/datetime';
 import React, { useMemo, useState } from 'react';
 import { Head, Link, router } from '@inertiajs/react';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
@@ -139,7 +140,7 @@ export default function Index({
 }: IndexProps) {
     const isStudent = reportType === 'student';
     const personLabel = isStudent ? 'student' : 'teacher';
-    const [selectedDate, setSelectedDate] = useState(filters.date || new Date().toISOString().split('T')[0]);
+    const [selectedDate, setSelectedDate] = useState(filters.date || bdToday());
     const [selectedStatus, setSelectedStatus] = useState(filters.status || '');
     const [search, setSearch] = useState(filters.search || '');
     const [department, setDepartment] = useState(filters.department || '');
@@ -206,7 +207,7 @@ export default function Index({
                         <div className="hidden xl:flex items-center gap-1.5 rounded-xl border border-slate-200/80 bg-slate-50/80 px-3 py-1.5 text-[11px] text-slate-500 shadow-sm">
                             <span className="font-semibold text-slate-700">{deviceSetting.device_name || 'Device'}</span>
                             {deviceSetting.last_sync_at && (
-                                <span>· {new Date(deviceSetting.last_sync_at).toLocaleString()}</span>
+                                <span>· {bdDateTimeLabel(deviceSetting.last_sync_at)}</span>
                             )}
                         </div>
                     ) : undefined}
@@ -325,7 +326,7 @@ export default function Index({
                                 size="sm"
                                 className="h-9 rounded-xl border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-50"
                                 onClick={() => {
-                                    const today = new Date().toISOString().split('T')[0];
+                                    const today = bdToday();
                                     setSelectedDate(today);
                                     applyFilters({ date: today });
                                 }}

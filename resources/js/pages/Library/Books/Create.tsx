@@ -1,3 +1,4 @@
+import { calendarParts } from '@/utils/datetime';
 import { FormEvent, useState } from 'react';
 import { Head, router } from '@inertiajs/react';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
@@ -38,7 +39,7 @@ export default function Create() {
         author: '',
         isbn: '',
         publisher: '',
-        publication_year: new Date().getFullYear().toString(),
+        publication_year: calendarParts().year.toString(),
         category: '',
         quantity: '1',
         available_quantity: '1',
@@ -56,7 +57,7 @@ export default function Create() {
     };
 
     const handleGenerateAccession = () => {
-        const year = new Date().getFullYear();
+        const year = calendarParts().year;
         const rand = Math.floor(1000 + Math.random() * 9000);
         const code = `LIB-${year}-${rand}`;
         setFormData(prev => ({ ...prev, isbn: code }));
@@ -204,7 +205,7 @@ export default function Create() {
                                     <input
                                         type="number"
                                         min="1900"
-                                        max={new Date().getFullYear()}
+                                        max={calendarParts().year}
                                         value={formData.publication_year}
                                         onChange={(e) => setFormData({ ...formData, publication_year: e.target.value })}
                                         placeholder="e.g. 2026"

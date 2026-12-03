@@ -1,3 +1,4 @@
+import { bdDateInput } from '@/utils/datetime';
 import { useFinancialPostingDate } from '@/hooks/useFinancialPostingDate';
 import React, { FormEvent, useMemo, useState } from 'react';
 import { Head, Link, router } from '@inertiajs/react';
@@ -33,7 +34,7 @@ export default function Edit({ transaction, accounts, incomeCategories, expenseC
         expense_category_id: initialExpenseCategoryId || (expenseCategories[0]?.id?.toString() ?? ''),
         transfer_to_account_id: initialTransferToAccountId || '',
         amount: transaction.amount != null ? String(transaction.amount) : '',
-        transaction_date: (transaction.transaction_date ?? '').toString().slice(0, 10),
+        transaction_date: bdDateInput(transaction.transaction_date),
         payment_method: (transaction.payment_method ?? '') as string,
         reference_number: (transaction.reference_number ?? '') as string,
         description: (transaction.description ?? '') as string,

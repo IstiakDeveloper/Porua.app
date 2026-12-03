@@ -1,3 +1,4 @@
+import { bdDateLabel, bdDateTimeLabel } from '@/utils/datetime';
 import { Head, useForm, router, usePage } from '@inertiajs/react';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import Card from '@/Components/Card';
@@ -246,7 +247,7 @@ export default function DeviceSettings({ settings, holidays }: Props) {
                     <div className="flex items-center gap-3">
                         {settings.last_sync_at && (
                             <div className="text-xs sm:text-sm text-gray-600 bg-slate-50 px-2.5 py-1 rounded-lg border border-slate-200">
-                                <span className="font-medium">Last Sync:</span> {new Date(settings.last_sync_at).toLocaleString()}
+                                <span className="font-medium">Last Sync:</span> {bdDateTimeLabel(settings.last_sync_at)}
                                 <span className="ml-1 text-slate-400">({settings.total_synced} records)</span>
                             </div>
                         )}
@@ -605,7 +606,7 @@ export default function DeviceSettings({ settings, holidays }: Props) {
                                                             )}
                                                         </td>
                                                         <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                                                            {new Date(holiday.date).toLocaleDateString()}
+                                                            {bdDateLabel(holiday.date)}
                                                         </td>
                                                         <td className="px-6 py-4 whitespace-nowrap">
                                                             <span className={`inline-flex px-2 py-1 text-xs font-semibold rounded-full ${

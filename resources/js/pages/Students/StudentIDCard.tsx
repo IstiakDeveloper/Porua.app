@@ -1,3 +1,4 @@
+import { bdDateLabel } from '@/utils/datetime';
 import React from 'react';
 import { Student } from './Show';
 import { useInstitute } from '@/hooks/useInstitute';
@@ -13,7 +14,7 @@ export default function StudentIDCard({ student, appName, schoolLogo }: StudentI
     const effectiveAppName = appName || institute.name;
     const effectiveLogo = schoolLogo || institute.logo_url || '/logo.png';
     const formatDate = (date: string) => {
-        return new Date(date).toLocaleDateString('en-US', {
+        return bdDateLabel(date, 'en-US', {
             year: 'numeric',
             month: 'short',
             day: 'numeric'

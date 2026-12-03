@@ -1,3 +1,4 @@
+import { bdToday } from '@/utils/datetime';
 import React, { useState } from 'react';
 import { Head, Link, router } from '@inertiajs/react';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
@@ -104,7 +105,7 @@ export default function Show({ batch, enrollments, availableStudents, filters }:
     // Enrollment Modal
     const [isEnrollModalOpen, setIsEnrollModalOpen] = useState(false);
     const [selectedStudentId, setSelectedStudentId] = useState<string | number>('');
-    const [enrolledDate, setEnrolledDate] = useState(new Date().toISOString().split('T')[0]);
+    const [enrolledDate, setEnrolledDate] = useState(bdToday());
     const [agreedFee, setAgreedFee] = useState(String(batch.course?.standard_fee || ''));
     const [discountAmount, setDiscountAmount] = useState('0');
     const [enrollmentNotes, setEnrollmentNotes] = useState('');

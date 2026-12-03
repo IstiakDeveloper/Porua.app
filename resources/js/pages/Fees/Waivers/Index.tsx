@@ -1,3 +1,4 @@
+import { bdDateLabel } from '@/utils/datetime';
 import { formatAmount } from '@/lib/formatCurrency';
 import { Head } from '@inertiajs/react';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
@@ -18,8 +19,7 @@ function route(name: string, params?: any): string {
 }
 
 function formatDate(dateString: string): string {
-    const date = new Date(dateString);
-    return date.toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' });
+    return bdDateLabel(dateString, 'en-US', { year: 'numeric', month: 'short', day: 'numeric' });
 }
 
 interface FeeWaiver {

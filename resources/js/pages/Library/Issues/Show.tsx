@@ -1,3 +1,4 @@
+import { bdToday, bdDateInput, bdDateLabel, calendarDaysBetween } from '@/utils/datetime';
 import { FormEvent, useState } from 'react';
 import { Head, Link, router } from '@inertiajs/react';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
@@ -18,14 +19,14 @@ export default function Show({ issue }: ShowProps) {
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [errors, setErrors] = useState<Record<string, string>>({});
 
-    const isOverdue = issue.status === 'issued' && new Date(issue.due_date) < new Date();
+    const isOverdue = issue.status === 'issued' && bdDateInput(issue.due_date) < bdToday();
     const daysOverdue = isOverdue
-        ? Math.floor((new Date().getTime() - new Date(issue.due_date).getTime()) / (1000 * 60 * 60 * 24))
+        ? calendarDaysBetween(bdDateInput(issue.due_date), bdToday())
         : 0;
     const defaultFine = daysOverdue > 0 ? (daysOverdue * 2).toFixed(2) : '0';
 
     const [returnData, setReturnData] = useState({
-        return_date: new Date().toISOString().split('T')[0],
+        return_date: bdToday(),
         fine_amount: defaultFine,
         condition: 'good' as 'good' | 'damaged' | 'lost',
         return_remarks: '',
@@ -48,7 +49,7 @@ export default function Show({ issue }: ShowProps) {
     };
 
     const formatDate = (date: string) => {
-        return new Date(date).toLocaleDateString('en-US', {
+        return bdDateLabel(date, 'en-US', {
             year: 'numeric',
             month: 'short',
             day: 'numeric'

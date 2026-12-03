@@ -1,3 +1,4 @@
+import { bdDateLabel } from '@/utils/datetime';
 import React from 'react';
 import { formatAmount } from '@/lib/formatCurrency';
 import { Head, Link, router } from '@inertiajs/react';
@@ -237,7 +238,7 @@ export default function Show({ schoolClass }: ShowProps) {
                                                     <Calendar className="w-4 h-4" />
                                                     Academic Year: {fee.academic_year.year}
                                                 </span>
-                                                <span>Due Date: {new Date(fee.due_date).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' })}</span>
+                                                <span>Due Date: {bdDateLabel(fee.due_date, 'en-US', { year: 'numeric', month: 'short', day: 'numeric' })}</span>
                                             </div>
                                         </div>
                                         <div className="text-right">

@@ -1,3 +1,4 @@
+import { bdDateLabel, bdDateTimeLabel } from '@/utils/datetime';
 import { useState } from 'react';
 import { Head, router } from '@inertiajs/react';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
@@ -73,7 +74,7 @@ export default function BankReport({
     };
 
     const formatDate = (dateStr: string) => {
-        return new Date(dateStr).toLocaleDateString('en-GB', {
+        return bdDateLabel(dateStr, 'en-GB', {
             day: 'numeric',
             month: 'numeric',
             year: 'numeric',
@@ -84,7 +85,7 @@ export default function BankReport({
         window.print();
     };
 
-    const dateRange = `${new Date(filters.start_date).toLocaleDateString('en-US', { day: 'numeric', month: 'short', year: 'numeric' })} to ${new Date(filters.end_date).toLocaleDateString('en-US', { day: 'numeric', month: 'short', year: 'numeric' })}`;
+    const dateRange = `${bdDateLabel(filters.start_date, 'en-US', { day: 'numeric', month: 'short', year: 'numeric' })} to ${bdDateLabel(filters.end_date, 'en-US', { day: 'numeric', month: 'short', year: 'numeric' })}`;
 
     // Calculate total columns
     const totalCreditCols = creditCategories.length + 1; // +1 for Total
@@ -486,7 +487,7 @@ export default function BankReport({
 
                 {/* Footer */}
                 <div className="text-center mt-4 text-gray-600" style={{ fontSize: '6px' }}>
-                    <p>Printed on: {new Date().toLocaleString('en-US', {
+                    <p>Printed on: {bdDateTimeLabel(new Date(), 'en-US', {
                         year: 'numeric',
                         month: 'long',
                         day: 'numeric',

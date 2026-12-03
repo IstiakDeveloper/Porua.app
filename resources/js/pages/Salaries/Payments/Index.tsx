@@ -1,3 +1,4 @@
+import { bdDateInput, calendarParts, bdDateLabel } from '@/utils/datetime';
 import { useFinancialPostingDate } from '@/hooks/useFinancialPostingDate';
 import React, { useState, useRef } from 'react';
 import { formatAmount } from '@/lib/formatCurrency';
@@ -116,7 +117,7 @@ export default function Index({ payments, summary, monthCounts, availableYears, 
     const [selectedTeacher, setSelectedTeacher] = useState<Teacher | null>(null);
     const [search, setSearch] = useState(filters.search || '');
     const [filterMonth, setFilterMonth] = useState(filters.month?.toString() || '');
-    const [filterYear, setFilterYear] = useState(filters.year?.toString() || (new Date().getFullYear()).toString());
+    const [filterYear, setFilterYear] = useState(filters.year?.toString() || (calendarParts().year).toString());
     const [perPage, setPerPage] = useState<string>(filters.per_page?.toString() || '50');
     const [teacherSearch, setTeacherSearch] = useState('');
     const [bulkPayment, setBulkPayment] = useState(false);
@@ -125,9 +126,9 @@ export default function Index({ payments, summary, monthCounts, availableYears, 
     const [showShiftModal, setShowShiftModal] = useState(false);
     const [shiftData, setShiftData] = useState({
         from_month: filters.month ? Number(filters.month) : 8,
-        from_year: filters.year ? Number(filters.year) : new Date().getFullYear(),
+        from_year: filters.year ? Number(filters.year) : calendarParts().year,
         target_month: filters.month ? (Number(filters.month) === 8 ? 7 : Number(filters.month)) : 7,
-        target_year: filters.year ? Number(filters.year) : new Date().getFullYear(),
+        target_year: filters.year ? Number(filters.year) : calendarParts().year,
     });
     const [shifting, setShifting] = useState(false);
     const printRef = useRef<HTMLDivElement>(null);
@@ -153,7 +154,7 @@ export default function Index({ payments, summary, monthCounts, availableYears, 
             month: p.month,
             year: p.year,
             base_salary: String(p.base_salary),
-            payment_date: p.payment_date ? p.payment_date.slice(0, 10) : postingDate.today,
+            payment_date: p.payment_date ? bdDateInput(p.payment_date) : postingDate.today,
             account_id: String(p.account_id || (accounts[0]?.id || '')),
             payment_method: p.payment_method || 'bank_transfer',
             reference_number: p.reference_number || '',
@@ -185,8 +186,8 @@ export default function Index({ payments, summary, monthCounts, availableYears, 
 
     const [formData, setFormData] = useState({
         staff_id: '',
-        month: new Date().getMonth() + 1,
-        year: new Date().getFullYear(),
+        month: calendarParts().month,
+        year: calendarParts().year,
         base_salary: '',
         payment_date: postingDate.today,
         account_id: accounts.length > 0 ? accounts[0].id.toString() : '',
@@ -271,8 +272,8 @@ export default function Index({ payments, summary, monthCounts, availableYears, 
                     setBulkPayment(false);
                     setFormData({
                         staff_id: '',
-                        month: new Date().getMonth() + 1,
-                        year: new Date().getFullYear(),
+                        month: calendarParts().month,
+                        year: calendarParts().year,
                         base_salary: '',
                         payment_date: postingDate.today,
                         account_id: accounts.length > 0 ? accounts[0].id.toString() : '',
@@ -293,8 +294,8 @@ export default function Index({ payments, summary, monthCounts, availableYears, 
                     setSelectedTeacher(null);
                     setFormData({
                         staff_id: '',
-                        month: new Date().getMonth() + 1,
-                        year: new Date().getFullYear(),
+                        month: calendarParts().month,
+                        year: calendarParts().year,
                         base_salary: '',
                         payment_date: postingDate.today,
                         account_id: accounts.length > 0 ? accounts[0].id.toString() : '',
@@ -340,11 +341,11 @@ export default function Index({ payments, summary, monthCounts, availableYears, 
     const handleClearFilters = () => {
         setSearch('');
         setFilterMonth('');
-        setFilterYear((new Date().getFullYear()).toString());
+        setFilterYear((calendarParts().year).toString());
         setPerPage('50');
         router.get(route('salary-payments.index'), {
             per_page: '50',
-            year: new Date().getFullYear(),
+            year: calendarParts().year,
         }, {
             preserveState: true,
             replace: true,
@@ -407,7 +408,7 @@ export default function Index({ payments, summary, monthCounts, availableYears, 
     };
 
     const formatDate = (dateString: string) => {
-        return new Date(dateString).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' });
+        return bdDateLabel(dateString, 'en-US', { year: 'numeric', month: 'short', day: 'numeric' });
     };
 
     const totalPaid = summary ? summary.total_paid : payments.data.reduce((sum, p) => sum + parseFloat(p.total_amount.toString()), 0);
@@ -451,7 +452,7 @@ export default function Index({ payments, summary, monthCounts, availableYears, 
                                     type="button"
                                     onClick={() => {
                                         const currentM = filters.month ? Number(filters.month) : (filterMonth ? Number(filterMonth) : 8);
-                                        const currentY = filters.year ? Number(filters.year) : (filterYear ? Number(filterYear) : new Date().getFullYear());
+                                        const currentY = filters.year ? Number(filters.year) : (filterYear ? Number(filterYear) : calendarParts().year);
                                         setShiftData({
                                             from_month: currentM,
                                             from_year: currentY,
@@ -775,7 +776,7 @@ export default function Index({ payments, summary, monthCounts, availableYears, 
                                                 <div>
                                                     <h3 className="text-base font-semibold text-gray-900">
                                                         {filterMonth
-                                                            ? `${getMonthName(Number(filterMonth))} ${filterYear || new Date().getFullYear()} - No salary payments found`
+                                                            ? `${getMonthName(Number(filterMonth))} ${filterYear || calendarParts().year} - No salary payments found`
                                                             : 'No salary payments found'}
                                                     </h3>
                                                     <p className="text-xs text-gray-500 mt-1 max-w-sm mx-auto">
@@ -790,8 +791,8 @@ export default function Index({ payments, summary, monthCounts, availableYears, 
                                                         onClick={() => {
                                                             setFormData((prev) => ({
                                                                 ...prev,
-                                                                month: filterMonth ? Number(filterMonth) : (new Date().getMonth() + 1),
-                                                                year: filterYear ? Number(filterYear) : new Date().getFullYear(),
+                                                                month: filterMonth ? Number(filterMonth) : (calendarParts().month),
+                                                                year: filterYear ? Number(filterYear) : calendarParts().year,
                                                             }));
                                                             setShowModal(true);
                                                         }}

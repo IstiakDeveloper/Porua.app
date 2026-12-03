@@ -1,3 +1,4 @@
+import { bdDateInput } from '@/utils/datetime';
 import React, { FormEvent, useState, useEffect } from 'react';
 import { Head, router, Link } from '@inertiajs/react';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
@@ -163,7 +164,7 @@ export default function Edit({ student, academicYears, classes, sections: initia
         form_number: student.form_number || '',
         monthly_fee: student.monthly_fee || '',
         roll_number: student.roll_number || '',
-        admission_date: student.admission_date ? student.admission_date.split('T')[0] : '',
+        admission_date: bdDateInput(student.admission_date),
         name: student.user?.name || `${student.first_name} ${student.last_name}`,
         first_name: student.first_name,
         last_name: student.last_name,
@@ -173,7 +174,7 @@ export default function Edit({ student, academicYears, classes, sections: initia
         name_en: student.name_en || '',
         email: student.user?.email || student.email || '',
         phone: student.user?.phone || student.phone || '',
-        date_of_birth: student.date_of_birth ? student.date_of_birth.split('T')[0] : '',
+        date_of_birth: bdDateInput(student.date_of_birth),
         birth_place_district: student.birth_place_district || 'Naogaon',
         gender: student.gender || 'male',
         blood_group: student.blood_group || '',
@@ -210,7 +211,7 @@ export default function Edit({ student, academicYears, classes, sections: initia
         father_phone: student.father_phone || '',
         father_mobile: student.father_mobile || '',
         father_nid: student.father_nid || '',
-        father_dob: student.father_dob ? student.father_dob.split('T')[0] : '',
+        father_dob: bdDateInput(student.father_dob),
         father_occupation: student.father_occupation || '',
         father_dead: student.father_dead || false,
         mother_name: student.mother_name || '',
@@ -219,7 +220,7 @@ export default function Edit({ student, academicYears, classes, sections: initia
         mother_phone: student.mother_phone || '',
         mother_mobile: student.mother_mobile || '',
         mother_nid: student.mother_nid || '',
-        mother_dob: student.mother_dob ? student.mother_dob.split('T')[0] : '',
+        mother_dob: bdDateInput(student.mother_dob),
         mother_occupation: student.mother_occupation || '',
         mother_dead: student.mother_dead || false,
         guardian_name: student.guardian_name || '',

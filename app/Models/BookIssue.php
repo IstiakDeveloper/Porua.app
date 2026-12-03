@@ -27,9 +27,9 @@ class BookIssue extends Model
     protected function casts(): array
     {
         return [
-            'issue_date' => 'date',
-            'due_date' => 'date',
-            'return_date' => 'date',
+            'issue_date' => 'date:Y-m-d',
+            'due_date' => 'date:Y-m-d',
+            'return_date' => 'date:Y-m-d',
             'fine_amount' => 'decimal:2',
             'fine_paid' => 'boolean',
         ];
@@ -82,6 +82,6 @@ class BookIssue extends Model
 
     public function isOverdue()
     {
-        return $this->status === 'issued' && $this->due_date->isPast();
+        return $this->status === 'issued' && $this->due_date->lt(today());
     }
 }

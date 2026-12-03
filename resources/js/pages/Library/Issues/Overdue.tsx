@@ -1,3 +1,4 @@
+import { bdToday, bdDateInput, bdDateLabel, calendarDaysBetween } from '@/utils/datetime';
 import { Head, Link, router } from '@inertiajs/react';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import Button from '@/Components/Button';
@@ -13,17 +14,17 @@ interface OverdueProps {
 
 export default function Overdue({ issues }: OverdueProps) {
     const calculateFine = (dueDate: string, finePerDay: number = 2) => {
-        const days = Math.floor((new Date().getTime() - new Date(dueDate).getTime()) / (1000 * 60 * 60 * 24));
+        const days = calendarDaysBetween(bdDateInput(dueDate), bdToday());
         return Math.max(0, days * finePerDay);
     };
 
     const calculateDaysOverdue = (dueDate: string) => {
-        const days = Math.floor((new Date().getTime() - new Date(dueDate).getTime()) / (1000 * 60 * 60 * 24));
+        const days = calendarDaysBetween(bdDateInput(dueDate), bdToday());
         return Math.max(0, days);
     };
 
     const formatDate = (date: string) => {
-        return new Date(date).toLocaleDateString('en-US', {
+        return bdDateLabel(date, 'en-US', {
             year: 'numeric',
             month: 'short',
             day: 'numeric'

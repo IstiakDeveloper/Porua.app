@@ -1,3 +1,4 @@
+import { calendarParts } from '@/utils/datetime';
 import { useFinancialPostingDate } from '@/hooks/useFinancialPostingDate';
 import React, { useState, useEffect } from 'react';
 import { Head, Link, router, useForm } from '@inertiajs/react';
@@ -118,8 +119,8 @@ export default function Index({
         batch_id: '',
         student_id: '',
         collection_mode: 'monthly' as 'monthly' | 'installment',
-        month: new Date().getMonth() + 1,
-        year: new Date().getFullYear(),
+        month: calendarParts().month,
+        year: calendarParts().year,
         installment_title: '1st Installment',
         amount: 0,
         discount: 0,

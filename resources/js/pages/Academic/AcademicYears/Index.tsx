@@ -1,3 +1,4 @@
+import { bdDateLabel } from '@/utils/datetime';
 import React, { useState } from 'react';
 import { Head, Link, router } from '@inertiajs/react';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
@@ -63,7 +64,7 @@ export default function Index({ academicYears }: AcademicYearsIndexProps) {
             label: 'Start Date',
             render: (date: string) => (
                 <span className="text-sm text-gray-900">
-                    {new Date(date).toLocaleDateString()}
+                    {bdDateLabel(date)}
                 </span>
             ),
         },
@@ -72,7 +73,7 @@ export default function Index({ academicYears }: AcademicYearsIndexProps) {
             label: 'End Date',
             render: (date: string) => (
                 <span className="text-sm text-gray-900">
-                    {new Date(date).toLocaleDateString()}
+                    {bdDateLabel(date)}
                 </span>
             ),
         },

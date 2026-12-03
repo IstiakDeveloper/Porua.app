@@ -1,3 +1,4 @@
+import { bdDateLabel } from '@/utils/datetime';
 import React, { useState } from 'react';
 import { Head, Link, router } from '@inertiajs/react';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
@@ -161,9 +162,9 @@ export default function Index({ years }: IndexProps) {
                                     </td>
                                     <td className="px-6 py-4">
                                         <p className="text-sm text-gray-900">
-                                            {new Date(year.start_date).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
+                                            {bdDateLabel(year.start_date, 'en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
                                             {' - '}
-                                            {new Date(year.end_date).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
+                                            {bdDateLabel(year.end_date, 'en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
                                         </p>
                                     </td>
                                     <td className="px-6 py-4">

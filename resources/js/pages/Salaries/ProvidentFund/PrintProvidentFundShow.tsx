@@ -1,3 +1,4 @@
+import { bdDateLabel } from '@/utils/datetime';
 import React from 'react';
 import { formatAmount } from '@/lib/formatCurrency';
 
@@ -52,7 +53,7 @@ interface PrintProvidentFundShowProps {
 const PrintProvidentFundShow = React.forwardRef<HTMLDivElement, PrintProvidentFundShowProps>(
     ({ teacher, transactions, withdrawals, summary }, ref) => {
         const formatDate = (dateString: string) => {
-            return new Date(dateString).toLocaleDateString('en-GB');
+            return bdDateLabel(dateString, 'en-GB');
         };
 
         const getMonthName = (month: number) => {
@@ -117,7 +118,7 @@ const PrintProvidentFundShow = React.forwardRef<HTMLDivElement, PrintProvidentFu
                         {teacher.user.name} ({teacher.employee_id})
                     </p>
                     <p style={{ fontSize: '9pt', margin: '2px 0 0 0' }}>
-                        {teacher.designation} | Generated: {new Date().toLocaleDateString('en-GB')}
+                        {teacher.designation} | Generated: {bdDateLabel(new Date(), 'en-GB')}
                     </p>
                 </div>
 

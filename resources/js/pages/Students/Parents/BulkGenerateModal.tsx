@@ -1,3 +1,4 @@
+import { bdToday } from '@/utils/datetime';
 import React, { useState, useRef } from 'react';
 import Modal from '@/Components/Modal';
 import Button from '@/Components/Button';
@@ -130,7 +131,7 @@ export default function BulkGenerateModal({
         const csvContent = 'data:text/csv;charset=utf-8,\uFEFF' + encodeURIComponent(csvRows.join('\n'));
         const link = document.createElement('a');
         link.setAttribute('href', csvContent);
-        link.setAttribute('download', `porua_parent_credentials_${new Date().toISOString().slice(0, 10)}.csv`);
+        link.setAttribute('download', `porua_parent_credentials_${bdToday()}.csv`);
         document.body.appendChild(link);
         link.click();
         document.body.removeChild(link);

@@ -1,3 +1,4 @@
+import { bdDateLabel } from '@/utils/datetime';
 import { Head, router, Link } from '@inertiajs/react';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import Card from '@/Components/Card';
@@ -104,7 +105,7 @@ export default function Show({ event }: Props) {
                                     <Calendar className="h-5 w-5 text-gray-400 mt-0.5" />
                                     <div>
                                         <p className="text-sm font-medium text-gray-500">Start Date</p>
-                                        <p className="text-gray-900">{new Date(event.start_date).toLocaleDateString('en-US', {
+                                        <p className="text-gray-900">{bdDateLabel(event.start_date, 'en-US', {
                                             weekday: 'long',
                                             year: 'numeric',
                                             month: 'long',
@@ -117,7 +118,7 @@ export default function Show({ event }: Props) {
                                     <Calendar className="h-5 w-5 text-gray-400 mt-0.5" />
                                     <div>
                                         <p className="text-sm font-medium text-gray-500">End Date</p>
-                                        <p className="text-gray-900">{new Date(event.end_date).toLocaleDateString('en-US', {
+                                        <p className="text-gray-900">{bdDateLabel(event.end_date, 'en-US', {
                                             weekday: 'long',
                                             year: 'numeric',
                                             month: 'long',
@@ -166,7 +167,7 @@ export default function Show({ event }: Props) {
                                         <div>
                                             <p className="text-sm font-medium text-blue-900">Multi-day Event</p>
                                             <p className="text-sm text-blue-700">
-                                                This event spans from {new Date(event.start_date).toLocaleDateString()} to {new Date(event.end_date).toLocaleDateString()}
+                                                This event spans from {bdDateLabel(event.start_date)} to {bdDateLabel(event.end_date)}
                                             </p>
                                         </div>
                                     </div>

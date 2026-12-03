@@ -1,3 +1,4 @@
+import { bdDateLabel } from '@/utils/datetime';
 import React, { useState } from 'react';
 import { Head, Link, router } from '@inertiajs/react';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
@@ -31,7 +32,7 @@ export default function Index({ assets, filters, stats }: IndexProps) {
     };
 
     const formatDate = (d: string) =>
-        new Date(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+        bdDateLabel(d, 'en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
 
     return (
         <AuthenticatedLayout>

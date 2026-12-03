@@ -28,7 +28,7 @@ class PfWithdrawal extends Model
             'employee_contribution' => 'decimal:2',
             'employer_contribution' => 'decimal:2',
             'total_amount' => 'decimal:2',
-            'withdrawal_date' => 'date',
+            'withdrawal_date' => 'date:Y-m-d',
         ];
     }
 

@@ -32,8 +32,8 @@ class Notice extends Model
         return [
             'target_audience' => 'array',
             'target_classes' => 'array',
-            'valid_from' => 'date',
-            'valid_to' => 'date',
+            'valid_from' => 'date:Y-m-d',
+            'valid_to' => 'date:Y-m-d',
             'send_sms' => 'boolean',
             'send_email' => 'boolean',
             'is_published' => 'boolean',

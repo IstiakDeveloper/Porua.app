@@ -1,3 +1,4 @@
+import { bdToday } from '@/utils/datetime';
 import React, { useState } from 'react';
 import { Head, Link, router, useForm } from '@inertiajs/react';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
@@ -97,7 +98,7 @@ export default function Index({
         batch_id: batches[0]?.id || '',
         title: '',
         test_type: 'weekly_test',
-        test_date: new Date().toISOString().split('T')[0],
+        test_date: bdToday(),
         total_marks: 50,
         pass_marks: 20,
         duration_minutes: 45,

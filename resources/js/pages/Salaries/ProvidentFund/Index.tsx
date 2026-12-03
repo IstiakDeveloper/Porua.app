@@ -1,3 +1,4 @@
+import { bdDateLabel } from '@/utils/datetime';
 import React, { useState, useRef } from 'react';
 import { formatAmount } from '@/lib/formatCurrency';
 import { Head, Link, router } from '@inertiajs/react';
@@ -67,7 +68,7 @@ export default function Index({ teacherSummary, summary, allTeachers, filters }:
 
     const handlePrint = useReactToPrint({
         contentRef: printRef,
-        documentTitle: `Provident_Fund_Ledger_${new Date().toLocaleDateString('en-GB').replace(/\//g, '-')}`,
+        documentTitle: `Provident_Fund_Ledger_${bdDateLabel(new Date(), 'en-GB').replace(/\//g, '-')}`,
     });
 
     const handleSearch = (e: React.FormEvent) => {
@@ -90,7 +91,7 @@ export default function Index({ teacherSummary, summary, allTeachers, filters }:
 
     const formatDate = (date: string | null) => {
         if (!date) return 'N/A';
-        return new Date(date).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' });
+        return bdDateLabel(date, 'en-US', { year: 'numeric', month: 'short', day: 'numeric' });
     };
 
     return (

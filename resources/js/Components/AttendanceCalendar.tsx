@@ -1,3 +1,4 @@
+import { bdToday, bdDateInput, calendarDate } from '@/utils/datetime';
 import React, { useState } from 'react';
 import { router } from '@inertiajs/react';
 import { ChevronLeft, ChevronRight, Calendar as CalendarIcon } from 'lucide-react';
@@ -31,46 +32,43 @@ export default function AttendanceCalendar({
     onDateSelect,
     type = 'teacher'
 }: AttendanceCalendarProps) {
-    const [viewDate, setViewDate] = useState(new Date(currentDate));
+    const [viewDate, setViewDate] = useState(new Date(bdDateInput(currentDate)));
 
     const getCalendarDays = (): CalendarDay[] => {
-        const year = viewDate.getFullYear();
-        const month = viewDate.getMonth();
+        const year = viewDate.getUTCFullYear();
+        const month = viewDate.getUTCMonth();
 
-        const firstDay = new Date(year, month, 1);
-        const lastDay = new Date(year, month + 1, 0);
-        const prevMonthLastDay = new Date(year, month, 0);
+        const firstDay = new Date(Date.UTC(year, month, 1));
+        const lastDay = new Date(Date.UTC(year, month + 1, 0));
+        const prevMonthLastDay = new Date(Date.UTC(year, month, 0));
 
         const days: CalendarDay[] = [];
-        const today = new Date();
-        today.setHours(0, 0, 0, 0);
+        const today = bdToday();
 
         // Previous month days
-        const firstDayOfWeek = firstDay.getDay();
+        const firstDayOfWeek = firstDay.getUTCDay();
         for (let i = firstDayOfWeek - 1; i >= 0; i--) {
-            const day = prevMonthLastDay.getDate() - i;
-            const date = new Date(year, month - 1, day);
-            const dateStr = date.toISOString().split('T')[0];
+            const day = prevMonthLastDay.getUTCDate() - i;
+            const dateStr = calendarDate(year, month, day);
 
             days.push({
                 date: dateStr,
                 day,
                 isCurrentMonth: false,
-                isToday: date.getTime() === today.getTime(),
+                isToday: dateStr === today,
                 ...attendanceData[dateStr]
             });
         }
 
         // Current month days
-        for (let day = 1; day <= lastDay.getDate(); day++) {
-            const date = new Date(year, month, day);
-            const dateStr = date.toISOString().split('T')[0];
+        for (let day = 1; day <= lastDay.getUTCDate(); day++) {
+            const dateStr = calendarDate(year, month + 1, day);
 
             days.push({
                 date: dateStr,
                 day,
                 isCurrentMonth: true,
-                isToday: date.getTime() === today.getTime(),
+                isToday: dateStr === today,
                 ...attendanceData[dateStr]
             });
         }
@@ -78,14 +76,13 @@ export default function AttendanceCalendar({
         // Next month days
         const remainingDays = 42 - days.length; // 6 rows * 7 days
         for (let day = 1; day <= remainingDays; day++) {
-            const date = new Date(year, month + 1, day);
-            const dateStr = date.toISOString().split('T')[0];
+            const dateStr = calendarDate(year, month + 2, day);
 
             days.push({
                 date: dateStr,
                 day,
                 isCurrentMonth: false,
-                isToday: date.getTime() === today.getTime(),
+                isToday: dateStr === today,
                 ...attendanceData[dateStr]
             });
         }
@@ -94,15 +91,15 @@ export default function AttendanceCalendar({
     };
 
     const handlePrevMonth = () => {
-        setViewDate(new Date(viewDate.getFullYear(), viewDate.getMonth() - 1, 1));
+        setViewDate(new Date(Date.UTC(viewDate.getUTCFullYear(), viewDate.getUTCMonth() - 1, 1)));
     };
 
     const handleNextMonth = () => {
-        setViewDate(new Date(viewDate.getFullYear(), viewDate.getMonth() + 1, 1));
+        setViewDate(new Date(Date.UTC(viewDate.getUTCFullYear(), viewDate.getUTCMonth() + 1, 1)));
     };
 
     const handleToday = () => {
-        setViewDate(new Date());
+        setViewDate(new Date(bdToday()));
     };
 
     const getStatusColor = (status?: string) => {
@@ -145,7 +142,7 @@ export default function AttendanceCalendar({
                         </button>
                         <div className="px-4 py-2 bg-white rounded-lg border border-gray-300 min-w-[180px] text-center">
                             <span className="text-sm font-semibold text-gray-900">
-                                {months[viewDate.getMonth()]} {viewDate.getFullYear()}
+                                {months[viewDate.getUTCMonth()]} {viewDate.getUTCFullYear()}
                             </span>
                         </div>
                         <button

@@ -1,3 +1,4 @@
+import { bdToday, bdDateInput, calendarDaysBetween } from '@/utils/datetime';
 import { Exam } from '@/types/exam';
 
 export type ExamStatus = 'upcoming' | 'ongoing' | 'completed' | 'cancelled';
@@ -62,14 +63,7 @@ export const EXAM_TYPE_LABELS: Record<string, string> = {
     practical: 'Practical',
 };
 
-export function toDateInputValue(value?: string | null): string {
-    if (!value) return '';
-    const match = String(value).match(/^\d{4}-\d{2}-\d{2}/);
-    if (match) return match[0];
-    const parsed = new Date(value);
-    if (Number.isNaN(parsed.getTime())) return '';
-    return parsed.toISOString().slice(0, 10);
-}
+export { bdDateInput as toDateInputValue, bdToday as getTodayDateString };
 
 export function toTimeInputValue(value?: string | null, fallback = '10:00'): string {
     if (!value) return fallback;
@@ -95,14 +89,6 @@ export function toTimeInputValue(value?: string | null, fallback = '10:00'): str
     return fallback;
 }
 
-export function getTodayDateString(): string {
-    const now = new Date();
-    const y = now.getFullYear();
-    const m = String(now.getMonth() + 1).padStart(2, '0');
-    const d = String(now.getDate()).padStart(2, '0');
-    return `${y}-${m}-${d}`;
-}
-
 export function resolveExamStatus(
     startDate?: string | null,
     endDate?: string | null,
@@ -110,27 +96,21 @@ export function resolveExamStatus(
 ): ExamStatus {
     if (isCancelled) return 'cancelled';
 
-    const start = toDateInputValue(startDate);
-    const end = toDateInputValue(endDate);
+    const start = bdDateInput(startDate);
+    const end = bdDateInput(endDate);
     if (!start || !end) return 'upcoming';
 
-    const today = getTodayDateString();
+    const today = bdToday();
     if (today < start) return 'upcoming';
     if (today <= end) return 'ongoing';
     return 'completed';
 }
 
-function diffDays(fromDate: string, toDate: string): number {
-    const a = new Date(`${fromDate}T00:00:00`);
-    const b = new Date(`${toDate}T00:00:00`);
-    return Math.round((b.getTime() - a.getTime()) / (1000 * 60 * 60 * 24));
-}
-
 export function getExamDurationDays(startDate?: string | null, endDate?: string | null): number | null {
-    const start = toDateInputValue(startDate);
-    const end = toDateInputValue(endDate);
+    const start = bdDateInput(startDate);
+    const end = bdDateInput(endDate);
     if (!start || !end) return null;
-    const days = diffDays(start, end) + 1;
+    const days = calendarDaysBetween(start, end) + 1;
     return days > 0 ? days : null;
 }
 
@@ -140,26 +120,26 @@ export function getExamTimelineHint(
     status?: string
 ): string {
     if (status === 'cancelled') return 'Exam cancelled';
-    const start = toDateInputValue(startDate);
-    const end = toDateInputValue(endDate);
+    const start = bdDateInput(startDate);
+    const end = bdDateInput(endDate);
     if (!start || !end) return 'Dates not set';
 
-    const today = getTodayDateString();
+    const today = bdToday();
 
     if (today < start) {
-        const days = diffDays(today, start);
+        const days = calendarDaysBetween(today, start);
         if (days === 1) return 'Starts tomorrow';
         return `Starts in ${days} days`;
     }
 
     if (today <= end) {
-        const total = diffDays(start, end) + 1;
-        const current = diffDays(start, today) + 1;
+        const total = calendarDaysBetween(start, end) + 1;
+        const current = calendarDaysBetween(start, today) + 1;
         if (total === 1) return 'Happening today';
         return `Day ${current} of ${total}`;
     }
 
-    const endedAgo = diffDays(end, today);
+    const endedAgo = calendarDaysBetween(end, today);
     if (endedAgo === 1) return 'Ended yesterday';
     return `Ended ${endedAgo} days ago`;
 }

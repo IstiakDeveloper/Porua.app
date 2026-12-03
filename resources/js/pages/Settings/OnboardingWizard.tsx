@@ -1,3 +1,4 @@
+import { calendarParts } from '@/utils/datetime';
 import React, { useState } from 'react';
 import { Head, router, usePage } from '@inertiajs/react';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
@@ -79,9 +80,9 @@ export default function OnboardingWizard({ currentSettings, currentYear, primary
     );
 
     // Step 2: Academic Session
-    const [sessionName, setSessionName] = useState(currentYear?.name || `${new Date().getFullYear()}-${new Date().getFullYear() + 1}`);
-    const [sessionStart, setSessionStart] = useState(currentYear?.start_date || `${new Date().getFullYear()}-01-01`);
-    const [sessionEnd, setSessionEnd] = useState(currentYear?.end_date || `${new Date().getFullYear()}-12-31`);
+    const [sessionName, setSessionName] = useState(currentYear?.name || `${calendarParts().year}-${calendarParts().year + 1}`);
+    const [sessionStart, setSessionStart] = useState(currentYear?.start_date || `${calendarParts().year}-01-01`);
+    const [sessionEnd, setSessionEnd] = useState(currentYear?.end_date || `${calendarParts().year}-12-31`);
 
     // Step 3: Operating Account
     const [accountName, setAccountName] = useState(primaryAccount?.account_name || 'Main Cash Counter');

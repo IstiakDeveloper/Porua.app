@@ -1,3 +1,4 @@
+import { calendarParts } from '@/utils/datetime';
 import React, { useState } from 'react';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import { Head, router, Link } from '@inertiajs/react';
@@ -90,7 +91,7 @@ export default function Index({ student, fees = [], summary, waivers = [], filte
         router.get('/student/fees', params, { preserveState: true });
     };
 
-    const currentYear = new Date().getFullYear();
+    const currentYear = calendarParts().year;
     const years = Array.from({ length: 5 }, (_, i) => currentYear - i);
 
     // Compute total billed

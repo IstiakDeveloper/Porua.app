@@ -1,3 +1,4 @@
+import { bdToday, addCalendarMonths } from '@/utils/datetime';
 import { useFinancialPostingDate } from '@/hooks/useFinancialPostingDate';
 import React from 'react';
 import { formatAmount } from '@/lib/formatCurrency';
@@ -32,7 +33,7 @@ export default function CreateLoanModal({ show, onClose, teachers, welfareFundAc
         loan_amount: '',
         installment_amount: '1000',
         loan_date: postingDate.today,
-        first_installment_date: new Date(new Date().setMonth(new Date().getMonth() + 1)).toISOString().split('T')[0],
+        first_installment_date: addCalendarMonths(bdToday(), 1),
         purpose: '',
         remarks: '',
     });

@@ -1,3 +1,4 @@
+import { calendarParts } from '@/utils/datetime';
 import { FormEvent, useState } from 'react';
 import { Head, router } from '@inertiajs/react';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
@@ -162,7 +163,7 @@ export default function Edit({ book }: EditProps) {
                                 <input
                                     type="number"
                                     min="1900"
-                                    max={new Date().getFullYear()}
+                                    max={calendarParts().year}
                                     value={formData.publication_year}
                                     onChange={(e) => setFormData({ ...formData, publication_year: e.target.value })}
                                     className="w-full px-3.5 py-2.5 text-sm bg-slate-50/70 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition-all text-slate-800"

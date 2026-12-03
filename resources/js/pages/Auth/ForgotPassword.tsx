@@ -1,3 +1,4 @@
+import { calendarParts } from '@/utils/datetime';
 import React, { FormEvent } from 'react';
 import { Head, Link, useForm } from '@inertiajs/react';
 import { Mail, ArrowRight, ArrowLeft, ShieldCheck, CheckCircle2, AlertCircle, Send, Loader2 } from 'lucide-react';
@@ -133,7 +134,7 @@ export default function ForgotPassword({ status }: ForgotPasswordProps) {
 
                 {/* Footer */}
                 <div className="mt-8 text-center text-xs text-slate-400">
-                    <p>© {new Date().getFullYear()} {institute.name}. All rights reserved.</p>
+                    <p>© {calendarParts().year} {institute.name}. All rights reserved.</p>
                 </div>
             </div>
         </div>
