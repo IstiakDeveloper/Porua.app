@@ -63,6 +63,7 @@ interface PaginationLink {
 }
 
 interface IndexProps {
+    canGenerateFees: boolean;
     promotions: {
         data: Promotion[];
         current_page: number;
@@ -78,7 +79,7 @@ interface IndexProps {
     };
 }
 
-export default function Index({ promotions, academicYears, filters = {} }: IndexProps) {
+export default function Index({ promotions, academicYears, canGenerateFees, filters = {} }: IndexProps) {
     const [deleteModal, setDeleteModal] = useState<{
         show: boolean;
         promotion: Promotion | null;
@@ -88,6 +89,8 @@ export default function Index({ promotions, academicYears, filters = {} }: Index
     });
     const [isDeleting, setIsDeleting] = useState(false);
     const [filterYear, setFilterYear] = useState(filters?.academic_year_id || '');
+    const [generatingFees, setGeneratingFees] = useState(false);
+    const appliedYear = academicYears.find(year => String(year.id) === String(filters.academic_year_id));
 
     const handleDeleteClick = (promotion: Promotion) => {
         setDeleteModal({ show: true, promotion });
@@ -139,6 +142,12 @@ export default function Index({ promotions, academicYears, filters = {} }: Index
                     <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200/60">
                         <Award className="w-3 h-3 text-indigo-600" />
                         Passed Out
+                    </span>
+                );
+            case 'repeat_parent_request':
+                return (
+                    <span className="inline-flex px-2 py-0.5 rounded-md text-[11px] font-semibold bg-blue-50 text-blue-700 border border-blue-200/60">
+                        Repeat Class (Parent Request)
                     </span>
                 );
             case 'detained':
@@ -220,6 +229,20 @@ export default function Index({ promotions, academicYears, filters = {} }: Index
                             Total Records: <span className="font-semibold text-slate-900">{promotions.total}</span>
                         </div>
                     </div>
+                    {canGenerateFees && appliedYear && String(appliedYear.id) === String(filterYear) && (
+                        <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-3">
+                            <Button size="sm" variant="secondary" disabled={generatingFees} onClick={() => {
+                                setGeneratingFees(true);
+                                router.post('/student-promotions/repeat-admission-fees', { academic_year_id: appliedYear.id }, {
+                                    preserveScroll: true,
+                                    onFinish: () => setGeneratingFees(false),
+                                });
+                            }}>
+                                {generatingFees ? 'Generating…' : 'Generate Missing Repeat Admission Fees'}
+                            </Button>
+                            <span className="text-xs text-slate-500">For students enrolled in the same class again in {appliedYear.name}.</span>
+                        </div>
+                    )}
                 </div>
 
                 {/* Content Section */}

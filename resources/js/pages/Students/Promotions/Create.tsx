@@ -68,7 +68,7 @@ interface Preview {
 }
 
 interface Decision {
-    status: string;
+    status: '' | 'promoted' | 'detained' | 'repeat_parent_request' | 'passed_out';
     classId: string;
     sectionId: string;
 }
@@ -79,15 +79,20 @@ interface Props {
 }
 
 function initialDecision(student: PromotionStudent): Decision {
+    const failed = student.result_status === 'fail';
     return {
-        status: student.next_class_id ? 'promoted' : '',
+        status: failed ? 'detained' : student.next_class_id ? 'promoted' : '',
         classId: student.next_class_id ? String(student.next_class_id) : '',
-        sectionId: student.default_section_id ? String(student.default_section_id) : '',
+        sectionId: String((failed ? student.section_id : student.default_section_id) ?? ''),
     };
 }
 
+function repeatsClass(status: Decision['status']): boolean {
+    return status === 'detained' || status === 'repeat_parent_request';
+}
+
 function targetClassId(student: PromotionStudent, decision: Decision): number {
-    if (decision.status === 'detained') {
+    if (repeatsClass(decision.status)) {
         return student.class_id;
     }
     return decision.status === 'promoted' ? Number(decision.classId) : 0;
@@ -230,10 +235,10 @@ export default function Create({ academicYears, classes }: Props) {
     }, [preview, decisions, selectedStudents, classes]);
 
     const counts = useMemo(() => {
-        const tally = { promoted: 0, detained: 0, passed_out: 0 };
+        const tally = { promoted: 0, detained: 0, repeat_parent_request: 0, passed_out: 0 };
         selectedStudents.forEach((id) => {
             const status = decisions[id]?.status;
-            if (status === 'promoted' || status === 'detained' || status === 'passed_out') {
+            if (status) {
                 tally[status] += 1;
             }
         });
@@ -342,7 +347,7 @@ export default function Create({ academicYears, classes }: Props) {
             const next = { ...existing, ...patch };
             if (patch.status !== undefined || patch.classId !== undefined) {
                 const target = classes.find((item) => item.id === targetClassId(student, next));
-                next.sectionId = next.status === 'detained' && student.section_id
+                next.sectionId = repeatsClass(next.status) && student.section_id
                     ? String(student.section_id)
                     : defaultSection(student, target);
             }
@@ -361,7 +366,7 @@ export default function Create({ academicYears, classes }: Props) {
 
         const missingDecision = selectedStudents.filter((id) => !decisions[id]?.status);
         if (missingDecision.length > 0) {
-            setErrorMessage('Choose Promoted, Detained, or Passed out for every selected student.');
+            setErrorMessage('Choose a session decision for every selected student.');
             return;
         }
 
@@ -375,7 +380,7 @@ export default function Create({ academicYears, classes }: Props) {
             return decision?.status !== 'passed_out' && !decision?.sectionId;
         });
         if (missingSection.length > 0) {
-            setErrorMessage('Choose a section for every promoted or detained student.');
+            setErrorMessage('Choose a section for each student enrolling in the target session.');
             return;
         }
 
@@ -532,7 +537,7 @@ export default function Create({ academicYears, classes }: Props) {
                                     <div>
                                         <h3 className="text-xs font-bold text-slate-900 uppercase tracking-wider">Decide Each Student</h3>
                                         <p className="text-[11px] text-slate-500">
-                                            {selectedFromClass?.name ?? 'All classes'} ({selectedFromSection?.name ?? 'All sections'}) · {selectedStudents.length} of {students.length} selected as promoted
+                                            {selectedFromClass?.name ?? 'All classes'} ({selectedFromSection?.name ?? 'All sections'}) · {selectedStudents.length} of {students.length} selected
                                         </p>
                                     </div>
                                 </div>
@@ -601,12 +606,14 @@ export default function Create({ academicYears, classes }: Props) {
                                                     <select
                                                         value={decision.status}
                                                         disabled={student.already_promoted}
-                                                        onChange={(event) => updateDecision(student, { status: event.target.value })}
+                                                        aria-label={`Session decision for ${student.first_name} ${student.last_name}`}
+                                                        onChange={(event) => updateDecision(student, { status: event.target.value as Decision['status'] })}
                                                         className="text-xs px-2.5 py-1.5 border border-slate-200 rounded-lg bg-white disabled:bg-slate-50"
                                                     >
                                                         <option value="">Choose decision</option>
                                                         <option value="promoted">Promoted</option>
                                                         <option value="detained">Detained</option>
+                                                        <option value="repeat_parent_request">Repeat Class (Parent Request)</option>
                                                         <option value="passed_out">Passed out</option>
                                                     </select>
                                                     {decision.status === 'promoted' ? (
@@ -624,10 +631,10 @@ export default function Create({ academicYears, classes }: Props) {
                                                         </select>
                                                     ) : (
                                                         <div className="text-xs px-2.5 py-1.5 rounded-lg bg-slate-50 border border-slate-100 text-slate-700">
-                                                            {decision.status === 'detained' ? student.class_name : '—'}
+                                                            {repeatsClass(decision.status) ? student.class_name : '—'}
                                                         </div>
                                                     )}
-                                                    {decision.status === 'promoted' || decision.status === 'detained' ? (
+                                                    {decision.status === 'promoted' || repeatsClass(decision.status) ? (
                                                         <select
                                                             value={decision.sectionId}
                                                             disabled={student.already_promoted || sectionOptions.length === 0}
@@ -641,7 +648,7 @@ export default function Create({ academicYears, classes }: Props) {
                                                         </select>
                                                     ) : (
                                                         <div className="text-xs px-2.5 py-1.5 text-slate-400">
-                                                            {decision.status === 'passed_out' ? 'Stays in this class' : 'New roll —'}
+                                                            {decision.status === 'passed_out' ? 'No new enrollment' : '—'}
                                                         </div>
                                                     )}
                                                 </div>
@@ -665,7 +672,7 @@ export default function Create({ academicYears, classes }: Props) {
                                 <div>
                                     <h3 className="text-xs font-bold text-slate-900 uppercase tracking-wider">Confirm The Move</h3>
                                     <p className="text-[11px] text-slate-500">
-                                        {counts.promoted} promoted · {counts.detained} detained · {counts.passed_out} passed out
+                                        {counts.promoted} promoted · {counts.detained} detained · {counts.repeat_parent_request} repeating by parent request · {counts.passed_out} passed out
                                     </p>
                                 </div>
                             </div>
@@ -730,12 +737,13 @@ export default function Create({ academicYears, classes }: Props) {
                             <div className="bg-slate-50 rounded-xl p-3 border border-slate-200/70 text-xs space-y-1">
                                 <div className="flex justify-between"><span className="text-slate-500">Promoted</span><span className="font-semibold text-slate-800">{counts.promoted}</span></div>
                                 <div className="flex justify-between"><span className="text-slate-500">Detained</span><span className="font-semibold text-slate-800">{counts.detained} stay in their class</span></div>
+                                <div className="flex justify-between"><span className="text-slate-500">Repeat Class (Parent Request)</span><span className="font-semibold text-slate-800">{counts.repeat_parent_request}</span></div>
                                 <div className="flex justify-between"><span className="text-slate-500">Passed out</span><span className="font-semibold text-slate-800">{counts.passed_out}</span></div>
                                 <div className="flex justify-between"><span className="text-slate-500">Target session</span><span className="font-semibold text-slate-800">{selectedToYear && sessionLabel(selectedToYear)}</span></div>
                             </div>
-                            {counts.promoted > 0 && (
+                            {selectedStudents.length > counts.passed_out && (
                                 <p className="text-[11px] text-slate-600">
-                                    Promoted students receive a pending admission fee when it is configured for their target class and session.
+                                    Students enrolling in the target session receive the admission fee configured for their class, including students repeating a class.
                                 </p>
                             )}
                             {preview?.source_year_is_current && (

@@ -219,22 +219,13 @@ class PromotionService
         });
 
         $rolls = $this->assignRolls($rows, $toYearId);
-        $missingFeeClasses = $this->missingFeeClassNames($toYearId, $rows->pluck('to_class_id')->filter()->unique()->all());
-        $promotedClassIds = $rows->where('status', 'promoted')->pluck('to_class_id')->unique();
-        $admissionFees = FeeStructure::query()
-            ->where('academic_year_id', $toYearId)
-            ->whereIn('class_id', $promotedClassIds)
-            ->whereHas('feeType', fn ($query) => $query->active()
-                ->where('frequency', '!=', 'monthly')
-                ->whereRaw('LOWER(name) LIKE ?', ['%admission%']))
-            ->orderBy('id')
-            ->get()
-            ->groupBy('class_id');
-        $missingAdmissionClasses = $activeClasses->whereIn('id', $promotedClassIds->diff($admissionFees->keys()));
-        $defaultDueDate = Carbon::parse($validated['promotion_date'])->startOfDay()
-            ->max(Carbon::parse(AcademicYear::whereKey($toYearId)->value('start_date')));
+        $classIds = $rows->pluck('to_class_id')->filter()->unique();
+        $missingFeeClasses = $this->missingFeeClassNames($toYearId, $classIds->all());
+        $admissionFees = $this->admissionFeeStructures($toYearId, $classIds);
+        $missingAdmissionClasses = SchoolClass::whereIn('id', $classIds->diff($admissionFees->keys()))->pluck('name');
+        $sessionStart = AcademicYear::findOrFail($toYearId)->start_date;
 
-        $admissionFeeCount = DB::transaction(function () use ($rows, $rolls, $validated, $fromYearId, $toYearId, $userId, $admissionFees, $defaultDueDate) {
+        $admissionFeeCount = DB::transaction(function () use ($rows, $rolls, $validated, $fromYearId, $toYearId, $userId, $admissionFees, $sessionStart) {
             $admissionFeeCount = 0;
 
             foreach ($rows as $row) {
@@ -284,7 +275,7 @@ class PromotionService
                     $student->update([
                         'status' => 'passed',
                         'status_changed_at' => $validated['promotion_date'],
-                        'status_reason' => $validated['remarks'] ?: 'Passed out',
+                        'status_reason' => ($validated['remarks'] ?? null) ?: 'Passed out',
                     ]);
                 } else {
                     $student->update([
@@ -298,28 +289,10 @@ class PromotionService
 
                 StudentSession::syncPlacement($student->fresh());
 
-                if ($row['status'] === 'promoted') {
-                    foreach ($admissionFees->get($row['to_class_id'], []) as $structure) {
-                        $created = FeeCollection::createPendingForSessionIfAbsent([
-                            'receipt_number' => 'FEE-PROMOTION-'.$promotion->id.'-'.$structure->fee_type_id,
-                            'student_id' => $student->id,
-                            'fee_type_id' => $structure->fee_type_id,
-                            'academic_year_id' => $toYearId,
-                            'student_promotion_id' => $promotion->id,
-                            'amount' => $structure->amount,
-                            'total_amount' => $structure->amount,
-                            'paid_amount' => 0,
-                            'payment_date' => $structure->due_date ?? $defaultDueDate,
-                            'status' => 'pending',
-                            'remarks' => 'Auto-generated on student promotion',
-                            'collected_by' => $userId,
-                        ]);
-                        $admissionFeeCount += (int) $created;
-                    }
-                }
+                $admissionFeeCount += $this->createAdmissionFees($promotion, $admissionFees, $sessionStart, $userId);
 
                 $name = $student->user->name ?? $student->full_name;
-                logActivity('create', "Promoted student: {$name}", StudentPromotion::class, $promotion->id);
+                logActivity('create', "Recorded session decision for {$name}: {$row['status']}", StudentPromotion::class, $promotion->id);
             }
 
             return $admissionFeeCount;
@@ -329,8 +302,66 @@ class PromotionService
             'count' => $rows->count(),
             'missing_fee_classes' => $missingFeeClasses,
             'admission_fee_count' => $admissionFeeCount,
-            'missing_admission_classes' => $missingAdmissionClasses->pluck('name')->all(),
+            'missing_admission_classes' => $missingAdmissionClasses->all(),
         ];
+    }
+
+    public function generateRepeatAdmissionFees(AcademicYear $year, int $userId): array
+    {
+        return DB::transaction(function () use ($year, $userId) {
+            $promotions = StudentPromotion::where('to_academic_year_id', $year->id)
+                ->whereIn('status', ['detained', 'repeat_parent_request'])
+                ->whereColumn('from_class_id', 'to_class_id')
+                ->whereHas('student')
+                ->orderBy('student_id')
+                ->lockForUpdate()
+                ->get();
+            $classIds = $promotions->pluck('to_class_id')->unique();
+            $structures = $this->admissionFeeStructures($year->id, $classIds);
+            $count = 0;
+            foreach ($promotions as $promotion) {
+                $count += $this->createAdmissionFees($promotion, $structures, $year->start_date, $userId, preserveVoidedFees: true);
+            }
+
+            return [
+                'count' => $count,
+                'missing_classes' => SchoolClass::whereIn('id', $classIds->diff($structures->keys()))->pluck('name')->all(),
+            ];
+        }, 3);
+    }
+
+    private function admissionFeeStructures(int $yearId, Collection $classIds): Collection
+    {
+        return FeeStructure::where('academic_year_id', $yearId)
+            ->whereIn('class_id', $classIds)
+            ->whereHas('feeType', fn ($query) => $query->active()
+                ->where('frequency', '!=', 'monthly')
+                ->whereRaw('LOWER(name) LIKE ?', ['%admission%']))
+            ->orderBy('id')->get()->groupBy('class_id');
+    }
+
+    private function createAdmissionFees(StudentPromotion $promotion, Collection $structures, Carbon $sessionStart, int $userId, bool $preserveVoidedFees = false): int
+    {
+        $count = 0;
+        foreach ($structures->get($promotion->to_class_id, []) as $structure) {
+            $created = FeeCollection::createPendingForSessionIfAbsent([
+                'receipt_number' => 'FEE-PROMOTION-'.$promotion->id.'-'.$structure->fee_type_id,
+                'student_id' => $promotion->student_id,
+                'fee_type_id' => $structure->fee_type_id,
+                'academic_year_id' => $promotion->to_academic_year_id,
+                'student_promotion_id' => $promotion->id,
+                'amount' => $structure->amount,
+                'total_amount' => $structure->amount,
+                'paid_amount' => 0,
+                'payment_date' => $structure->due_date ?? $promotion->promotion_date->max($sessionStart),
+                'status' => 'pending',
+                'remarks' => 'Admission fee for the new academic session',
+                'collected_by' => $userId,
+            ], $preserveVoidedFees);
+            $count += (int) $created;
+        }
+
+        return $count;
     }
 
     public function revert(StudentPromotion $promotion): void

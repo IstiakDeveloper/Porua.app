@@ -34,6 +34,7 @@ class StudentPromotionController extends Controller
 
         return Inertia::render('Students/Promotions/Index', [
             'promotions' => $promotions,
+            'canGenerateFees' => $request->user()->can('edit_students'),
             'academicYears' => AcademicYear::all(),
             'filters' => $request->only(['academic_year_id']),
         ]);
@@ -62,7 +63,7 @@ class StudentPromotionController extends Controller
             'remarks' => 'nullable|string',
             'decisions' => 'required|array|min:1',
             'decisions.*.student_id' => 'required|integer|exists:students,id',
-            'decisions.*.status' => 'required|in:promoted,detained,passed_out',
+            'decisions.*.status' => 'required|in:promoted,detained,repeat_parent_request,passed_out',
             'decisions.*.to_class_id' => 'nullable|integer',
             'decisions.*.to_section_id' => 'nullable|integer|exists:sections,id',
         ]);
@@ -83,6 +84,20 @@ class StudentPromotionController extends Controller
 
         return redirect()->route('student-promotions.index')
             ->with('success', $message);
+    }
+
+    public function generateRepeatAdmissionFees(Request $request)
+    {
+        $this->authorize('edit_students');
+        $validated = $request->validate(['academic_year_id' => 'required|integer|exists:academic_years,id']);
+        $year = AcademicYear::findOrFail($validated['academic_year_id']);
+        $result = $this->promotions->generateRepeatAdmissionFees($year, $request->user()->id);
+        $message = "New admission fees for students repeating a class in {$year->name}: {$result['count']}.";
+        if ($result['missing_classes'] !== []) {
+            $message .= ' No admission fee configured for '.implode(', ', $result['missing_classes']).'.';
+        }
+
+        return redirect()->route('student-promotions.index', ['academic_year_id' => $year->id])->with('success', $message);
     }
 
     public function getStudentsForPromotion(Request $request)

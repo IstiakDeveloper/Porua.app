@@ -293,16 +293,16 @@ class FeeCollection extends Model
         });
     }
 
-    public static function createPendingForSessionIfAbsent(array $attributes): bool
+    public static function createPendingForSessionIfAbsent(array $attributes, bool $preserveVoidedFees = false): bool
     {
-        return DB::transaction(function () use ($attributes) {
+        return DB::transaction(function () use ($attributes, $preserveVoidedFees) {
             Student::query()->lockForUpdate()->findOrFail($attributes['student_id']);
 
             $existingFee = static::query()
                 ->where('student_id', $attributes['student_id'])
                 ->where('fee_type_id', $attributes['fee_type_id'])
                 ->where('academic_year_id', $attributes['academic_year_id'])
-                ->excludeCancelled()
+                ->when($preserveVoidedFees, fn ($query) => $query->withTrashed(), fn ($query) => $query->excludeCancelled())
                 ->lockForUpdate()
                 ->first(['id']);
 

@@ -283,6 +283,7 @@ Route::middleware(['auth', 'restrict.admin.mutations'])->group(function () {
     Route::middleware(['role:Super Admin,Admin,Principal'])->group(function () {
         // Custom route must come BEFORE resource route to avoid conflicts
         Route::get('student-promotions/students', [StudentPromotionController::class, 'getStudentsForPromotion'])->name('student-promotions.students');
+        Route::post('student-promotions/repeat-admission-fees', [StudentPromotionController::class, 'generateRepeatAdmissionFees'])->name('student-promotions.repeat-admission-fees');
         Route::resource('student-promotions', StudentPromotionController::class)->except(['edit', 'update']);
     });
 
