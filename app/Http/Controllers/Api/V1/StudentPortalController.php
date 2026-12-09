@@ -88,8 +88,8 @@ class StudentPortalController extends Controller
                 'today' => $today,
                 'today_attendance' => [
                     'status' => $todayAttendance?->status ?? 'missing',
-                    'in_time' => $todayAttendance?->in_time?->setTimezone($tz)->toIso8601String(),
-                    'out_time' => $todayAttendance?->out_time?->setTimezone($tz)->toIso8601String(),
+                    'in_time' => $this->formatTimeIso($todayAttendance?->in_time, $today, $tz),
+                    'out_time' => $this->formatTimeIso($todayAttendance?->out_time, $today, $tz),
                     'reason' => $todayAttendance?->reason,
                 ],
                 'monthly_attendance_summary' => [
@@ -175,13 +175,15 @@ class StudentPortalController extends Controller
         $holidays = [];
         if (Schema::hasTable('holidays')) {
             $holidays = \Illuminate\Support\Facades\DB::table('holidays')
+                ->where('is_active', true)
                 ->whereBetween('date', [$monthStart->toDateString(), $monthEnd->toDateString()])
                 ->orderBy('date')
-                ->get(['id', 'date', 'title'])
+                ->get(['id', 'date', 'name', 'type'])
                 ->map(fn ($h) => [
                     'id' => $h->id,
                     'date' => $h->date,
-                    'title' => $h->title,
+                    'title' => $h->name,
+                    'type' => $h->type,
                 ])
                 ->values()
                 ->all();
@@ -266,11 +268,16 @@ class StudentPortalController extends Controller
             ->keyBy(fn (StudentAttendance $r) => $r->date->format('Y-m-d'));
 
         $holidayDates = [];
-        if (Schema::hasTable('holidays')) {
-            $holidayDates = \Illuminate\Support\Facades\DB::table('holidays')
-                ->whereBetween('date', [$monthStart->toDateString(), $monthEnd->toDateString()])
-                ->pluck('title', 'date')
-                ->toArray();
+        try {
+            if (Schema::hasTable('holidays')) {
+                $holidayDates = \Illuminate\Support\Facades\DB::table('holidays')
+                    ->where('is_active', true)
+                    ->whereBetween('date', [$monthStart->toDateString(), $monthEnd->toDateString()])
+                    ->pluck('name', 'date')
+                    ->toArray();
+            }
+        } catch (\Throwable) {
+            $holidayDates = [];
         }
 
         $days = [];
@@ -294,8 +301,8 @@ class StudentPortalController extends Controller
                 'date' => $dateStr,
                 'day_of_week' => $cursor->format('l'),
                 'status' => $status,
-                'in_time' => $record?->in_time?->setTimezone($tz)->toIso8601String(),
-                'out_time' => $record?->out_time?->setTimezone($tz)->toIso8601String(),
+                'in_time' => $this->formatTimeIso($record?->in_time, $dateStr, $tz),
+                'out_time' => $this->formatTimeIso($record?->out_time, $dateStr, $tz),
                 'reason' => $reason,
             ];
 
@@ -838,6 +845,28 @@ class StudentPortalController extends Controller
                 ],
             ] : [],
         ];
+    }
+
+    private function formatTimeIso(mixed $value, ?string $dateStr, string $tz): ?string
+    {
+        if (empty($value)) {
+            return null;
+        }
+
+        try {
+            if ($value instanceof \Carbon\CarbonInterface) {
+                return $value->copy()->setTimezone($tz)->toIso8601String();
+            }
+
+            $raw = trim((string) $value);
+            if ($dateStr && preg_match('/^\d{2}:\d{2}(:\d{2})?$/', $raw)) {
+                return Carbon::parse("{$dateStr} {$raw}", $tz)->toIso8601String();
+            }
+
+            return Carbon::parse($raw, $tz)->toIso8601String();
+        } catch (\Throwable) {
+            return null;
+        }
     }
 
     private function meta(Request $request): array

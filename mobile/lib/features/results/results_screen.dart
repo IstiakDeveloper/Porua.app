@@ -18,7 +18,7 @@ class _ResultsScreenState extends ConsumerState<ResultsScreen> {
   List<dynamic> _results = [];
   List<dynamic> _schedules = [];
   Map<String, dynamic>? _seatPlan;
-  int _tabIndex = 0; // 0 = Results, 1 = Exams & Seat Plan
+  int _tabIndex = 0;
   bool _loading = false;
   String? _error;
   int? _loadedStudentId;
@@ -113,64 +113,100 @@ class _ResultsScreenState extends ConsumerState<ResultsScreen> {
           const ActiveChildBanner(),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-            child: SegmentedButton<int>(
-              segments: [
-                ButtonSegment(value: 0, label: Text(l10n.resultsTab)),
-                ButtonSegment(value: 1, label: Text(l10n.examsTitle)),
-              ],
-              selected: {_tabIndex},
-              onSelectionChanged: (sel) => setState(() => _tabIndex = sel.first),
+            child: SizedBox(
+              width: double.infinity,
+              child: SegmentedButton<int>(
+                segments: [
+                  ButtonSegment(value: 0, label: Text(l10n.resultsTab)),
+                  ButtonSegment(value: 1, label: Text(l10n.examsTitle)),
+                ],
+                selected: {_tabIndex},
+                onSelectionChanged: (sel) =>
+                    setState(() => _tabIndex = sel.first),
+              ),
             ),
           ),
           Expanded(
             child: _loading && _loadedStudentId == null
                 ? const SkeletonList(count: 4)
                 : _error != null
-                    ? Center(child: Text(_error!))
+                    ? PoruaEmptyState(
+                        icon: Icons.cloud_off,
+                        title: 'Could not load results',
+                        subtitle: _error,
+                        actionLabel: l10n.retryBtn,
+                        onAction: () => _load(force: true),
+                      )
                     : RefreshIndicator(
                         onRefresh: () => _load(force: true),
                         child: _tabIndex == 0
-                            ? ListView(
-                                padding: const EdgeInsets.all(16),
-                                children: [
-                                  if (_results.isEmpty)
-                                    const Card(
-                                      child: Padding(
-                                        padding: EdgeInsets.all(20),
-                                        child: Text('No published results yet.'),
+                            ? _results.isEmpty
+                                ? ListView(
+                                    children: const [
+                                      SizedBox(height: 60),
+                                      PoruaEmptyState(
+                                        icon: Icons.assessment_outlined,
+                                        title: 'No published results yet',
+                                        subtitle:
+                                            'Published exam marksheets will appear here.',
                                       ),
-                                    )
-                                  else
-                                    for (final r in _results)
-                                      Card(
+                                    ],
+                                  )
+                                : ListView.separated(
+                                    padding: const EdgeInsets.all(16),
+                                    itemCount: _results.length,
+                                    separatorBuilder: (_, _) =>
+                                        const SizedBox(height: 10),
+                                    itemBuilder: (ctx, i) {
+                                      final r =
+                                          _results[i] as Map<String, dynamic>;
+                                      final passed =
+                                          (r['result_status'] as String? ??
+                                                  'pass') ==
+                                              'pass';
+                                      return Card(
                                         child: ListTile(
+                                          contentPadding:
+                                              const EdgeInsets.symmetric(
+                                            horizontal: 16,
+                                            vertical: 8,
+                                          ),
                                           leading: CircleAvatar(
-                                            backgroundColor:
-                                                PoruaColors.royalBlue.withAlpha(24),
+                                            radius: 24,
+                                            backgroundColor: (passed
+                                                    ? PoruaColors.royalBlue
+                                                    : PoruaColors.danger)
+                                                .withAlpha(24),
                                             child: Text(
                                               '${r['grade'] ?? '-'}',
-                                              style: const TextStyle(
-                                                fontWeight: FontWeight.bold,
-                                                color: PoruaColors.royalBlue,
+                                              style: TextStyle(
+                                                fontWeight: FontWeight.w800,
+                                                color: passed
+                                                    ? PoruaColors.royalBlue
+                                                    : PoruaColors.danger,
                                               ),
                                             ),
                                           ),
                                           title: Text(
                                             r['exam_name'] as String? ?? 'Exam',
                                             style: const TextStyle(
-                                              fontWeight: FontWeight.w600,
+                                                fontWeight: FontWeight.w700),
+                                          ),
+                                          subtitle: Padding(
+                                            padding:
+                                                const EdgeInsets.only(top: 4),
+                                            child: Text(
+                                              'GPA ${r['gpa']} · ${r['obtained_marks']}/${r['total_marks']} (${r['percentage']}%)',
                                             ),
                                           ),
-                                          subtitle: Text(
-                                            'GPA ${r['gpa']} · ${r['obtained_marks']}/${r['total_marks']} (${r['percentage']}%)',
-                                          ),
-                                          trailing: const Icon(Icons.chevron_right),
-                                          onTap: () =>
-                                              context.push('/results/${r['id']}'),
+                                          trailing:
+                                              const Icon(Icons.chevron_right),
+                                          onTap: () => context
+                                              .push('/results/${r['id']}'),
                                         ),
-                                      ),
-                                ],
-                              )
+                                      );
+                                    },
+                                  )
                             : ListView(
                                 padding: const EdgeInsets.all(16),
                                 children: [
@@ -185,34 +221,42 @@ class _ResultsScreenState extends ConsumerState<ResultsScreen> {
                                         title: Text(
                                           'Seat Plan: ${_seatPlan!['hall_name']}',
                                           style: const TextStyle(
-                                            fontWeight: FontWeight.w700,
-                                          ),
+                                              fontWeight: FontWeight.w700),
                                         ),
                                         subtitle: Text(
-                                          'Seat #${_seatPlan!['seat_number']}',
-                                        ),
+                                            'Seat #${_seatPlan!['seat_number']}'),
                                       ),
                                     ),
                                     const SizedBox(height: 12),
                                   ],
                                   if (_schedules.isEmpty)
-                                    const Card(
-                                      child: Padding(
-                                        padding: EdgeInsets.all(20),
-                                        child: Text(
-                                            'No upcoming exam schedules.'),
-                                      ),
+                                    const PoruaEmptyState(
+                                      icon: Icons.event_note_outlined,
+                                      title: 'No upcoming exams',
+                                      subtitle:
+                                          'Exam routines will appear once scheduled.',
                                     )
                                   else
-                                    for (final s in _schedules)
+                                    for (final s in _schedules) ...[
                                       Card(
                                         child: ListTile(
-                                          leading: const Icon(
-                                            Icons.schedule,
-                                            color: PoruaColors.royalBlue,
+                                          leading: Container(
+                                            padding: const EdgeInsets.all(10),
+                                            decoration: BoxDecoration(
+                                              color: PoruaColors.royalBlue
+                                                  .withAlpha(22),
+                                              borderRadius:
+                                                  BorderRadius.circular(12),
+                                            ),
+                                            child: const Icon(
+                                              Icons.schedule,
+                                              color: PoruaColors.royalBlue,
+                                            ),
                                           ),
                                           title: Text(
                                             '${s['subject_name']} (${s['exam_name']})',
+                                            style: const TextStyle(
+                                                fontWeight: FontWeight.w600),
                                           ),
                                           subtitle: Text(
                                             '${s['exam_date']} · ${s['start_time'] ?? ''} - ${s['end_time'] ?? ''}'
@@ -220,6 +264,8 @@ class _ResultsScreenState extends ConsumerState<ResultsScreen> {
                                           ),
                                         ),
                                       ),
+                                      const SizedBox(height: 8),
+                                    ],
                                 ],
                               ),
                       ),
@@ -284,49 +330,34 @@ class _ResultDetailScreenState extends ConsumerState<ResultDetailScreen> {
     final marks = (_data?['marks'] as List<dynamic>?) ?? [];
 
     return Scaffold(
-      appBar: AppBar(title: Text(result['exam_name'] as String? ?? l10n.resultsTab)),
+      appBar:
+          AppBar(title: Text(result['exam_name'] as String? ?? l10n.resultsTab)),
       body: Column(
         children: [
           const ActiveChildBanner(),
           if (!_loading && _error == null)
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-              child: Card(
-                color: PoruaColors.royalBlue.withAlpha(18),
-                child: Padding(
-                  padding: const EdgeInsets.all(14),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceAround,
-                    children: [
-                      Column(
-                        children: [
-                          const Text('GPA'),
-                          Text(
-                            '${result['gpa'] ?? '-'}',
-                            style: Theme.of(context).textTheme.titleLarge,
-                          ),
-                        ],
-                      ),
-                      Column(
-                        children: [
-                          const Text('Grade'),
-                          Text(
-                            '${result['grade'] ?? '-'}',
-                            style: Theme.of(context).textTheme.titleLarge,
-                          ),
-                        ],
-                      ),
-                      Column(
-                        children: [
-                          const Text('Marks'),
-                          Text(
-                            '${result['obtained_marks'] ?? 0}/${result['total_marks'] ?? 0}',
-                            style: Theme.of(context).textTheme.titleMedium,
-                          ),
-                        ],
-                      ),
-                    ],
+              child: Container(
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(
+                    colors: [PoruaColors.deepNavy, PoruaColors.royalBlue],
                   ),
+                  borderRadius: BorderRadius.circular(18),
+                ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceAround,
+                  children: [
+                    _HeroMetric(label: 'GPA', value: '${result['gpa'] ?? '-'}'),
+                    _HeroMetric(
+                        label: 'GRADE', value: '${result['grade'] ?? '-'}'),
+                    _HeroMetric(
+                      label: 'TOTAL',
+                      value:
+                          '${result['obtained_marks'] ?? 0}/${result['total_marks'] ?? 0}',
+                    ),
+                  ],
                 ),
               ),
             ),
@@ -335,31 +366,82 @@ class _ResultDetailScreenState extends ConsumerState<ResultDetailScreen> {
                 ? const SkeletonList(count: 5)
                 : _error != null
                     ? Center(child: Text(_error!))
-                    : ListView.builder(
+                    : ListView.separated(
                         padding: const EdgeInsets.all(16),
                         itemCount: marks.length,
+                        separatorBuilder: (_, _) => const SizedBox(height: 10),
                         itemBuilder: (ctx, i) {
                           final m = marks[i] as Map<String, dynamic>;
+                          final total =
+                              double.tryParse('${m['total_marks'] ?? 100}') ??
+                                  100.0;
+                          final obt =
+                              double.tryParse('${m['obtained_marks'] ?? 0}') ??
+                                  0.0;
+                          final ratio =
+                              total > 0 ? (obt / total).clamp(0.0, 1.0) : 0.0;
+                          final absent = m['is_absent'] == true;
+
                           return Card(
-                            child: ListTile(
-                              title: Text(
-                                m['subject_name'] as String? ?? 'Subject',
-                                style: const TextStyle(fontWeight: FontWeight.w600),
-                              ),
-                              subtitle: Text(
-                                'Grade ${m['grade']} · GP ${m['grade_point']}'
-                                '${m['theory_marks'] != null ? ' · Theory ${m['theory_marks']}' : ''}'
-                                '${m['practical_marks'] != null ? ' · Practical ${m['practical_marks']}' : ''}',
-                              ),
-                              trailing: Text(
-                                m['is_absent'] == true
-                                    ? 'ABSENT'
-                                    : '${m['obtained_marks']} / ${m['total_marks']}',
-                                style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                                      color: m['is_absent'] == true
-                                          ? PoruaColors.danger
-                                          : null,
+                            child: Padding(
+                              padding: const EdgeInsets.all(14),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Row(
+                                    children: [
+                                      Expanded(
+                                        child: Text(
+                                          m['subject_name'] as String? ??
+                                              'Subject',
+                                          style: const TextStyle(
+                                              fontWeight: FontWeight.w700),
+                                        ),
+                                      ),
+                                      PoruaStatusPill(
+                                        label: absent
+                                            ? 'ABSENT'
+                                            : 'Grade ${m['grade']}',
+                                        color: absent
+                                            ? PoruaColors.danger
+                                            : PoruaColors.royalBlue,
+                                      ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 8),
+                                  ClipRRect(
+                                    borderRadius: BorderRadius.circular(6),
+                                    child: LinearProgressIndicator(
+                                      value: absent ? 0 : ratio,
+                                      minHeight: 6,
+                                      backgroundColor:
+                                          PoruaColors.royalBlue.withAlpha(22),
+                                      valueColor: AlwaysStoppedAnimation<Color>(
+                                        absent
+                                            ? PoruaColors.danger
+                                            : PoruaColors.royalBlue,
+                                      ),
                                     ),
+                                  ),
+                                  const SizedBox(height: 8),
+                                  Row(
+                                    mainAxisAlignment:
+                                        MainAxisAlignment.spaceBetween,
+                                    children: [
+                                      Text(
+                                        'GP ${m['grade_point']}'
+                                        '${m['theory_marks'] != null ? ' · Theory ${m['theory_marks']}' : ''}'
+                                        '${m['practical_marks'] != null ? ' · Practical ${m['practical_marks']}' : ''}',
+                                        style: Theme.of(ctx).textTheme.bodySmall,
+                                      ),
+                                      Text(
+                                        '${m['obtained_marks']} / ${m['total_marks']}',
+                                        style: const TextStyle(
+                                            fontWeight: FontWeight.w700),
+                                      ),
+                                    ],
+                                  ),
+                                ],
                               ),
                             ),
                           );
@@ -368,6 +450,38 @@ class _ResultDetailScreenState extends ConsumerState<ResultDetailScreen> {
           ),
         ],
       ),
+    );
+  }
+}
+
+class _HeroMetric extends StatelessWidget {
+  const _HeroMetric({required this.label, required this.value});
+
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        Text(
+          label,
+          style: TextStyle(
+            color: Colors.white.withAlpha(190),
+            fontSize: 11,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+        const SizedBox(height: 2),
+        Text(
+          value,
+          style: const TextStyle(
+            color: Colors.white,
+            fontSize: 18,
+            fontWeight: FontWeight.w800,
+          ),
+        ),
+      ],
     );
   }
 }

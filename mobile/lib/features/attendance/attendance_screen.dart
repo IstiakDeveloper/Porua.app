@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
@@ -67,9 +69,15 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen> {
       }
       final loaded = res['data'] as Map<String, dynamic>;
       final days = (loaded['days'] as List<dynamic>?) ?? [];
+      final todayStr = DateFormat('yyyy-MM-dd').format(DateTime.now());
+      final todayMatch = days.cast<Map<String, dynamic>>().where(
+            (d) => d['date'] == todayStr,
+          );
       setState(() {
         _data = loaded;
-        _selectedDay = days.isNotEmpty ? days.last as Map<String, dynamic> : null;
+        _selectedDay = todayMatch.isNotEmpty
+            ? todayMatch.first
+            : (days.isNotEmpty ? days.last as Map<String, dynamic> : null);
         _loading = false;
         _loadedStudentId = reqStudentId;
         _loadedMonthKey = reqMonth;
@@ -134,6 +142,14 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen> {
     }
 
     final summary = (_data?['summary'] as Map<String, dynamic>?) ?? {};
+    final presentCount = (summary['present'] as num?)?.toInt() ?? 0;
+    final absentCount = (summary['absent'] as num?)?.toInt() ?? 0;
+    final lateCount = (summary['late'] as num?)?.toInt() ?? 0;
+    final totalRecorded = (summary['total_recorded'] as num?)?.toInt() ?? 0;
+    final ratio = totalRecorded > 0
+        ? ((presentCount + lateCount) / totalRecorded).clamp(0.0, 1.0)
+        : 0.0;
+
     final days = (_data?['days'] as List<dynamic>?) ?? [];
     final firstWeekdayOffset =
         DateTime(_selectedMonth.year, _selectedMonth.month, 1).weekday % 7;
@@ -143,150 +159,257 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen> {
       body: Column(
         children: [
           const ActiveChildBanner(),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                IconButton(
-                  onPressed: () {
-                    setState(() {
-                      _selectedMonth = DateTime(
-                        _selectedMonth.year,
-                        _selectedMonth.month - 1,
-                      );
-                    });
-                    _load(force: true);
-                  },
-                  icon: const Icon(Icons.chevron_left),
-                ),
-                Text(
-                  DateFormat('MMMM yyyy').format(_selectedMonth),
-                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w700,
-                      ),
-                ),
-                IconButton(
-                  onPressed: () {
-                    setState(() {
-                      _selectedMonth = DateTime(
-                        _selectedMonth.year,
-                        _selectedMonth.month + 1,
-                      );
-                    });
-                    _load(force: true);
-                  },
-                  icon: const Icon(Icons.chevron_right),
-                ),
-              ],
-            ),
-          ),
-          if (_data != null)
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-              child: Wrap(
-                spacing: 8,
-                runSpacing: 6,
-                children: [
-                  Chip(
-                    avatar: const Icon(Icons.check_circle,
-                        size: 16, color: PoruaColors.success),
-                    label: Text('${l10n.present}: ${summary['present'] ?? 0}'),
-                  ),
-                  Chip(
-                    avatar: const Icon(Icons.cancel,
-                        size: 16, color: PoruaColors.danger),
-                    label: Text('${l10n.absent}: ${summary['absent'] ?? 0}'),
-                  ),
-                  Chip(
-                    avatar: const Icon(Icons.schedule,
-                        size: 16, color: PoruaColors.warning),
-                    label: Text('${l10n.late}: ${summary['late'] ?? 0}'),
-                  ),
-                ],
-              ),
-            ),
           Expanded(
             child: _loading && _data == null
                 ? const SkeletonList(count: 4)
                 : _error != null && _data == null
-                    ? Center(child: Text(_error!))
+                    ? PoruaEmptyState(
+                        icon: Icons.cloud_off,
+                        title: 'Could not load attendance',
+                        subtitle: _error,
+                        actionLabel: l10n.retryBtn,
+                        onAction: () => _load(force: true),
+                      )
                     : RefreshIndicator(
                         onRefresh: () => _load(force: true),
                         child: ListView(
                           padding: const EdgeInsets.all(16),
                           children: [
-                            // Weekday headers (Sun..Sat)
-                            const Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceAround,
-                              children: [
-                                Text('Sun', style: TextStyle(fontSize: 12)),
-                                Text('Mon', style: TextStyle(fontSize: 12)),
-                                Text('Tue', style: TextStyle(fontSize: 12)),
-                                Text('Wed', style: TextStyle(fontSize: 12)),
-                                Text('Thu', style: TextStyle(fontSize: 12)),
-                                Text('Fri', style: TextStyle(fontSize: 12)),
-                                Text('Sat', style: TextStyle(fontSize: 12)),
-                              ],
-                            ),
-                            const SizedBox(height: 8),
-                            GridView.builder(
-                              shrinkWrap: true,
-                              physics: const NeverScrollableScrollPhysics(),
-                              gridDelegate:
-                                  const SliverGridDelegateWithFixedCrossAxisCount(
-                                crossAxisCount: 7,
-                                mainAxisSpacing: 6,
-                                crossAxisSpacing: 6,
-                              ),
-                              itemCount: firstWeekdayOffset + days.length,
-                              itemBuilder: (ctx, idx) {
-                                if (idx < firstWeekdayOffset) {
-                                  return const SizedBox.shrink();
-                                }
-                                final day = days[idx - firstWeekdayOffset]
-                                    as Map<String, dynamic>;
-                                final status =
-                                    (day['status'] as String?) ?? 'missing';
-                                final (_, _, color) = _statusBadge(status, l10n);
-                                final dayNum =
-                                    (day['date'] as String).split('-').last;
-                                final isSelected =
-                                    _selectedDay?['date'] == day['date'];
-
-                                return InkWell(
-                                  onTap: () => setState(() => _selectedDay = day),
-                                  borderRadius: BorderRadius.circular(10),
-                                  child: Container(
-                                    decoration: BoxDecoration(
-                                      color: color.withAlpha(
-                                        status == 'missing' ? 20 : 38,
-                                      ),
-                                      borderRadius: BorderRadius.circular(10),
-                                      border: isSelected
-                                          ? Border.all(
-                                              color: PoruaColors.royalBlue,
-                                              width: 2,
-                                            )
-                                          : null,
-                                    ),
-                                    child: Center(
-                                      child: Text(
-                                        dayNum,
-                                        style: TextStyle(
-                                          fontWeight: FontWeight.w700,
-                                          color: status == 'missing'
-                                              ? Colors.grey
-                                              : color,
+                            // Month Navigation + Overview Ring
+                            Card(
+                              child: Padding(
+                                padding: const EdgeInsets.all(16),
+                                child: Column(
+                                  children: [
+                                    Row(
+                                      mainAxisAlignment:
+                                          MainAxisAlignment.spaceBetween,
+                                      children: [
+                                        IconButton.filledTonal(
+                                          onPressed: () {
+                                            setState(() {
+                                              _selectedMonth = DateTime(
+                                                _selectedMonth.year,
+                                                _selectedMonth.month - 1,
+                                              );
+                                            });
+                                            _load(force: true);
+                                          },
+                                          icon: const Icon(Icons.chevron_left),
                                         ),
-                                      ),
+                                        Text(
+                                          DateFormat('MMMM yyyy')
+                                              .format(_selectedMonth),
+                                          style: Theme.of(context)
+                                              .textTheme
+                                              .titleMedium
+                                              ?.copyWith(
+                                                  fontWeight: FontWeight.w800),
+                                        ),
+                                        IconButton.filledTonal(
+                                          onPressed: () {
+                                            setState(() {
+                                              _selectedMonth = DateTime(
+                                                _selectedMonth.year,
+                                                _selectedMonth.month + 1,
+                                              );
+                                            });
+                                            _load(force: true);
+                                          },
+                                          icon: const Icon(Icons.chevron_right),
+                                        ),
+                                      ],
                                     ),
-                                  ),
-                                );
-                              },
+                                    const SizedBox(height: 16),
+                                    Row(
+                                      children: [
+                                        SizedBox(
+                                          height: 82,
+                                          width: 82,
+                                          child: CustomPaint(
+                                            painter: _RingPainter(
+                                              progress: ratio,
+                                              color: PoruaColors.royalBlue,
+                                              trackColor: PoruaColors.royalBlue
+                                                  .withAlpha(30),
+                                            ),
+                                            child: Center(
+                                              child: Text(
+                                                '${(ratio * 100).round()}%',
+                                                style: Theme.of(context)
+                                                    .textTheme
+                                                    .titleMedium
+                                                    ?.copyWith(
+                                                      fontWeight:
+                                                          FontWeight.w800,
+                                                    ),
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                        const SizedBox(width: 20),
+                                        Expanded(
+                                          child: Row(
+                                            mainAxisAlignment:
+                                                MainAxisAlignment.spaceAround,
+                                            children: [
+                                              _StatCol(
+                                                label: l10n.present,
+                                                value: '$presentCount',
+                                                color: PoruaColors.success,
+                                              ),
+                                              _StatCol(
+                                                label: l10n.absent,
+                                                value: '$absentCount',
+                                                color: PoruaColors.danger,
+                                              ),
+                                              _StatCol(
+                                                label: l10n.late,
+                                                value: '$lateCount',
+                                                color: PoruaColors.warning,
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ],
+                                ),
+                              ),
                             ),
+                            const SizedBox(height: 14),
+
+                            // Calendar Grid Card
+                            Card(
+                              child: Padding(
+                                padding: const EdgeInsets.all(14),
+                                child: Column(
+                                  children: [
+                                    const Row(
+                                      mainAxisAlignment:
+                                          MainAxisAlignment.spaceAround,
+                                      children: [
+                                        Text('S',
+                                            style: TextStyle(
+                                                fontWeight: FontWeight.w700,
+                                                fontSize: 12)),
+                                        Text('M',
+                                            style: TextStyle(
+                                                fontWeight: FontWeight.w700,
+                                                fontSize: 12)),
+                                        Text('T',
+                                            style: TextStyle(
+                                                fontWeight: FontWeight.w700,
+                                                fontSize: 12)),
+                                        Text('W',
+                                            style: TextStyle(
+                                                fontWeight: FontWeight.w700,
+                                                fontSize: 12)),
+                                        Text('T',
+                                            style: TextStyle(
+                                                fontWeight: FontWeight.w700,
+                                                fontSize: 12)),
+                                        Text('F',
+                                            style: TextStyle(
+                                                fontWeight: FontWeight.w700,
+                                                fontSize: 12)),
+                                        Text('S',
+                                            style: TextStyle(
+                                                fontWeight: FontWeight.w700,
+                                                fontSize: 12)),
+                                      ],
+                                    ),
+                                    const SizedBox(height: 10),
+                                    GridView.builder(
+                                      shrinkWrap: true,
+                                      physics:
+                                          const NeverScrollableScrollPhysics(),
+                                      gridDelegate:
+                                          const SliverGridDelegateWithFixedCrossAxisCount(
+                                        crossAxisCount: 7,
+                                        mainAxisSpacing: 6,
+                                        crossAxisSpacing: 6,
+                                      ),
+                                      itemCount:
+                                          firstWeekdayOffset + days.length,
+                                      itemBuilder: (ctx, idx) {
+                                        if (idx < firstWeekdayOffset) {
+                                          return const SizedBox.shrink();
+                                        }
+                                        final day =
+                                            days[idx - firstWeekdayOffset]
+                                                as Map<String, dynamic>;
+                                        final status =
+                                            (day['status'] as String?) ??
+                                                'missing';
+                                        final (_, _, color) =
+                                            _statusBadge(status, l10n);
+                                        final dayNum = (day['date'] as String)
+                                            .split('-')
+                                            .last;
+                                        final isSelected =
+                                            _selectedDay?['date'] ==
+                                                day['date'];
+
+                                        return InkWell(
+                                          onTap: () => setState(
+                                              () => _selectedDay = day),
+                                          borderRadius:
+                                              BorderRadius.circular(10),
+                                          child: Container(
+                                            decoration: BoxDecoration(
+                                              color: status == 'missing'
+                                                  ? Colors.transparent
+                                                  : color.withAlpha(30),
+                                              borderRadius:
+                                                  BorderRadius.circular(10),
+                                              border: isSelected
+                                                  ? Border.all(
+                                                      color:
+                                                          PoruaColors.royalBlue,
+                                                      width: 2,
+                                                    )
+                                                  : null,
+                                            ),
+                                            child: Column(
+                                              mainAxisAlignment:
+                                                  MainAxisAlignment.center,
+                                              children: [
+                                                Text(
+                                                  dayNum,
+                                                  style: TextStyle(
+                                                    fontWeight: FontWeight.w700,
+                                                    fontSize: 13,
+                                                    color: status == 'missing'
+                                                        ? Colors.grey
+                                                        : color,
+                                                  ),
+                                                ),
+                                                if (status != 'missing')
+                                                  Container(
+                                                    margin:
+                                                        const EdgeInsets.only(
+                                                            top: 2),
+                                                    width: 5,
+                                                    height: 5,
+                                                    decoration: BoxDecoration(
+                                                      color: color,
+                                                      shape: BoxShape.circle,
+                                                    ),
+                                                  ),
+                                              ],
+                                            ),
+                                          ),
+                                        );
+                                      },
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+
                             if (_selectedDay != null) ...[
-                              const SizedBox(height: 16),
+                              const SizedBox(height: 14),
                               Builder(builder: (ctx) {
                                 final status =
                                     (_selectedDay!['status'] as String?) ??
@@ -302,40 +425,53 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen> {
                                       children: [
                                         Row(
                                           children: [
-                                            Icon(icon, color: color),
-                                            const SizedBox(width: 8),
                                             Expanded(
                                               child: Text(
-                                                '${_selectedDay!['date']} (${_selectedDay!['day_of_week']})',
+                                                '${_selectedDay!['date']} · ${_selectedDay!['day_of_week']}',
                                                 style: Theme.of(ctx)
                                                     .textTheme
                                                     .titleSmall
                                                     ?.copyWith(
-                                                      fontWeight:
-                                                          FontWeight.w700,
-                                                    ),
+                                                        fontWeight:
+                                                            FontWeight.w700),
                                               ),
                                             ),
-                                            Text(
-                                              label,
-                                              style: TextStyle(
-                                                color: color,
-                                                fontWeight: FontWeight.w700,
-                                              ),
+                                            PoruaStatusPill(
+                                              label: label,
+                                              color: color,
+                                              icon: icon,
                                             ),
                                           ],
                                         ),
-                                        const SizedBox(height: 10),
-                                        Text(
-                                          'In: ${_formatPunch(_selectedDay!['in_time'] as String?)}  ·  '
-                                          'Out: ${_formatPunch(_selectedDay!['out_time'] as String?)}',
+                                        const Divider(height: 20),
+                                        Row(
+                                          children: [
+                                            const Icon(Icons.login, size: 16),
+                                            const SizedBox(width: 6),
+                                            Text(
+                                              'In: ${_formatPunch(_selectedDay!['in_time'] as String?)}',
+                                              style: const TextStyle(
+                                                  fontWeight: FontWeight.w600),
+                                            ),
+                                            const SizedBox(width: 20),
+                                            const Icon(Icons.logout, size: 16),
+                                            const SizedBox(width: 6),
+                                            Text(
+                                              'Out: ${_formatPunch(_selectedDay!['out_time'] as String?)}',
+                                              style: const TextStyle(
+                                                  fontWeight: FontWeight.w600),
+                                            ),
+                                          ],
                                         ),
                                         if (_selectedDay!['reason'] != null)
                                           Padding(
                                             padding:
-                                                const EdgeInsets.only(top: 6),
+                                                const EdgeInsets.only(top: 8),
                                             child: Text(
                                               'Note: ${_selectedDay!['reason']}',
+                                              style: Theme.of(ctx)
+                                                  .textTheme
+                                                  .bodySmall,
                                             ),
                                           ),
                                       ],
@@ -352,4 +488,75 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen> {
       ),
     );
   }
+}
+
+class _StatCol extends StatelessWidget {
+  const _StatCol({
+    required this.label,
+    required this.value,
+    required this.color,
+  });
+
+  final String label;
+  final String value;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        Text(
+          value,
+          style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                fontWeight: FontWeight.w800,
+                color: color,
+              ),
+        ),
+        Text(label, style: Theme.of(context).textTheme.bodySmall),
+      ],
+    );
+  }
+}
+
+class _RingPainter extends CustomPainter {
+  const _RingPainter({
+    required this.progress,
+    required this.color,
+    required this.trackColor,
+  });
+
+  final double progress;
+  final Color color;
+  final Color trackColor;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final center = Offset(size.width / 2, size.height / 2);
+    final radius = (math.min(size.width, size.height) / 2) - 5;
+    const stroke = 8.0;
+
+    final trackPaint = Paint()
+      ..color = trackColor
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = stroke;
+
+    final progPaint = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeCap = StrokeCap.round
+      ..strokeWidth = stroke;
+
+    canvas.drawCircle(center, radius, trackPaint);
+    canvas.drawArc(
+      Rect.fromCircle(center: center, radius: radius),
+      -math.pi / 2,
+      2 * math.pi * progress,
+      false,
+      progPaint,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant _RingPainter oldDelegate) =>
+      oldDelegate.progress != progress || oldDelegate.color != color;
 }

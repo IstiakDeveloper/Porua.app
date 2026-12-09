@@ -9,7 +9,9 @@ return [
 
     'api_version' => 'v1',
 
-    'token_expiration_minutes' => (int) env('MOBILE_TOKEN_EXPIRATION_MINUTES', 60 * 24 * 30), // 30 days
+    'token_expiration_minutes' => env('MOBILE_TOKEN_EXPIRATION_MINUTES') !== null
+        ? (int) env('MOBILE_TOKEN_EXPIRATION_MINUTES')
+        : null, // null = stay logged in until sign-out, password reset, or deactivation
 
     'activation_token_ttl_minutes' => (int) env('MOBILE_ACTIVATION_TTL_MINUTES', 60 * 24), // 24 hours
 

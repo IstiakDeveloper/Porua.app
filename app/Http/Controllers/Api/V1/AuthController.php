@@ -97,8 +97,8 @@ class AuthController extends Controller
 
         RateLimiter::clear($throttleKey);
 
-        $ttlMinutes = (int) config('mobile.token_expiration_minutes', 60 * 24 * 30);
-        $expiresAt = now()->addMinutes($ttlMinutes);
+        $ttlMinutes = config('mobile.token_expiration_minutes');
+        $expiresAt = $ttlMinutes ? now()->addMinutes((int) $ttlMinutes) : null;
         $deviceName = $validated['device_name'] ?? 'porua-mobile';
 
         $token = $user->createToken($deviceName, ["role:{$activeRole}"], $expiresAt);
@@ -112,7 +112,7 @@ class AuthController extends Controller
             'data' => [
                 'token' => $token->plainTextToken,
                 'token_type' => 'Bearer',
-                'expires_at' => $expiresAt->setTimezone(config('mobile.timezone', 'Asia/Dhaka'))->toIso8601String(),
+                'expires_at' => $expiresAt?->setTimezone(config('mobile.timezone', 'Asia/Dhaka'))->toIso8601String(),
                 'active_role' => $activeRole,
                 'permitted_roles' => $permittedRoles,
                 'user' => [
@@ -154,15 +154,15 @@ class AuthController extends Controller
         $deviceName = $validated['device_name'] ?? ($currentToken?->name ?: 'porua-mobile');
         $currentToken?->delete();
 
-        $ttlMinutes = (int) config('mobile.token_expiration_minutes', 60 * 24 * 30);
-        $expiresAt = now()->addMinutes($ttlMinutes);
+        $ttlMinutes = config('mobile.token_expiration_minutes');
+        $expiresAt = $ttlMinutes ? now()->addMinutes((int) $ttlMinutes) : null;
         $newToken = $user->createToken($deviceName, ["role:{$validated['role']}"], $expiresAt);
 
         return response()->json([
             'data' => [
                 'token' => $newToken->plainTextToken,
                 'token_type' => 'Bearer',
-                'expires_at' => $expiresAt->setTimezone(config('mobile.timezone', 'Asia/Dhaka'))->toIso8601String(),
+                'expires_at' => $expiresAt?->setTimezone(config('mobile.timezone', 'Asia/Dhaka'))->toIso8601String(),
                 'active_role' => $validated['role'],
                 'permitted_roles' => $permittedRoles,
             ],

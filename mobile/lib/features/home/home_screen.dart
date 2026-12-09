@@ -133,6 +133,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     final todayAtt =
         (_dashboard?['today_attendance'] as Map<String, dynamic>?) ?? {};
     final todayStatus = (todayAtt['status'] as String?) ?? 'missing';
+    final monthAtt =
+        (_dashboard?['monthly_attendance_summary'] as Map<String, dynamic>?) ??
+            {};
+    final totalRec = (monthAtt['total_recorded'] as num?)?.toInt() ?? 0;
+    final presentRec = (monthAtt['present'] as num?)?.toInt() ?? 0;
+    final attRatio = totalRec > 0 ? (presentRec / totalRec).clamp(0.0, 1.0) : 0.0;
+
     final feeSummary =
         (_dashboard?['fee_summary'] as Map<String, dynamic>?) ?? {};
     final latestResult = _dashboard?['latest_result'] as Map<String, dynamic>?;
@@ -144,13 +151,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       appBar: AppBar(
         title: Row(
           children: [
-            Image.asset('assets/images/icon.png', height: 28),
+            const PoruaBrandIcon(size: 26),
             const SizedBox(width: 10),
             Expanded(
               child: Text(
                 session.institute?.name ?? l10n.homeTab,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontWeight: FontWeight.w700),
+                style: const TextStyle(fontWeight: FontWeight.w800),
               ),
             ),
           ],
@@ -173,33 +180,37 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               child: _loading && _dashboard == null
                   ? const SkeletonList(count: 5)
                   : _error != null && _dashboard == null
-                      ? ListView(
-                          children: [
-                            const SizedBox(height: 80),
-                            Center(child: Text(_error!)),
-                            const SizedBox(height: 12),
-                            Center(
-                              child: FilledButton(
-                                onPressed: () => _load(force: true),
-                                child: Text(l10n.retryBtn),
-                              ),
-                            ),
-                          ],
+                      ? PoruaEmptyState(
+                          icon: Icons.cloud_off,
+                          title: 'Could not load dashboard',
+                          subtitle: _error,
+                          actionLabel: l10n.retryBtn,
+                          onAction: () => _load(force: true),
                         )
                       : ListView(
                           padding: const EdgeInsets.all(16),
                           children: [
-                            // Today's Attendance Hero Card
+                            // Hero Attendance & Punch Card
                             Container(
-                              padding: const EdgeInsets.all(16),
+                              padding: const EdgeInsets.all(18),
                               decoration: BoxDecoration(
                                 gradient: const LinearGradient(
+                                  begin: Alignment.topLeft,
+                                  end: Alignment.bottomRight,
                                   colors: [
+                                    PoruaColors.deepNavy,
                                     PoruaColors.royalBlue,
-                                    Color(0xFF2B59F5),
+                                    PoruaColors.royalIndigo,
                                   ],
                                 ),
-                                borderRadius: BorderRadius.circular(18),
+                                borderRadius: BorderRadius.circular(20),
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: PoruaColors.royalBlue.withAlpha(55),
+                                    blurRadius: 18,
+                                    offset: const Offset(0, 8),
+                                  ),
+                                ],
                               ),
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -209,10 +220,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                                         MainAxisAlignment.spaceBetween,
                                     children: [
                                       Text(
-                                        l10n.attendanceTab,
-                                        style: const TextStyle(
-                                          color: Colors.white70,
-                                          fontWeight: FontWeight.w500,
+                                        "Today's Attendance",
+                                        style: TextStyle(
+                                          color: Colors.white.withAlpha(200),
+                                          fontWeight: FontWeight.w600,
+                                          fontSize: 13,
                                         ),
                                       ),
                                       Container(
@@ -229,81 +241,82 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                                           todayStatus.toUpperCase(),
                                           style: const TextStyle(
                                             color: Colors.white,
-                                            fontSize: 12,
-                                            fontWeight: FontWeight.w700,
+                                            fontSize: 11,
+                                            fontWeight: FontWeight.w800,
                                           ),
                                         ),
                                       ),
                                     ],
                                   ),
-                                  const SizedBox(height: 12),
+                                  const SizedBox(height: 16),
                                   Row(
                                     children: [
-                                      Expanded(
-                                        child: Column(
-                                          crossAxisAlignment:
-                                              CrossAxisAlignment.start,
-                                          children: [
-                                            const Text(
-                                              'IN TIME',
-                                              style: TextStyle(
-                                                color: Colors.white70,
-                                                fontSize: 11,
-                                              ),
-                                            ),
-                                            Text(
-                                              _formatTime(
-                                                todayAtt['in_time'] as String?,
-                                              ),
-                                              style: const TextStyle(
-                                                color: Colors.white,
-                                                fontSize: 18,
-                                                fontWeight: FontWeight.bold,
-                                              ),
-                                            ),
-                                          ],
-                                        ),
+                                      _PunchBlock(
+                                        label: 'CHECK IN',
+                                        value: _formatTime(
+                                            todayAtt['in_time'] as String?),
                                       ),
-                                      Expanded(
-                                        child: Column(
-                                          crossAxisAlignment:
-                                              CrossAxisAlignment.start,
-                                          children: [
-                                            const Text(
-                                              'OUT TIME',
-                                              style: TextStyle(
-                                                color: Colors.white70,
-                                                fontSize: 11,
-                                              ),
-                                            ),
-                                            Text(
-                                              _formatTime(
-                                                todayAtt['out_time'] as String?,
-                                              ),
-                                              style: const TextStyle(
-                                                color: Colors.white,
-                                                fontSize: 18,
-                                                fontWeight: FontWeight.bold,
-                                              ),
-                                            ),
-                                          ],
-                                        ),
+                                      const SizedBox(width: 24),
+                                      _PunchBlock(
+                                        label: 'CHECK OUT',
+                                        value: _formatTime(
+                                            todayAtt['out_time'] as String?),
                                       ),
-                                      IconButton(
+                                      const Spacer(),
+                                      IconButton.filled(
+                                        style: IconButton.styleFrom(
+                                          backgroundColor:
+                                              Colors.white.withAlpha(30),
+                                        ),
                                         onPressed: () =>
                                             context.go('/attendance'),
                                         icon: const Icon(
-                                          Icons.arrow_forward_ios,
+                                          Icons.arrow_forward,
                                           color: Colors.white,
-                                          size: 18,
                                         ),
                                       ),
                                     ],
                                   ),
+                                  const SizedBox(height: 16),
+                                  Row(
+                                    mainAxisAlignment:
+                                        MainAxisAlignment.spaceBetween,
+                                    children: [
+                                      Text(
+                                        'Monthly Attendance ($presentRec/$totalRec days)',
+                                        style: TextStyle(
+                                          color: Colors.white.withAlpha(200),
+                                          fontSize: 12,
+                                        ),
+                                      ),
+                                      Text(
+                                        '${(attRatio * 100).round()}%',
+                                        style: const TextStyle(
+                                          color: Colors.white,
+                                          fontWeight: FontWeight.bold,
+                                          fontSize: 12,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 6),
+                                  ClipRRect(
+                                    borderRadius: BorderRadius.circular(6),
+                                    child: LinearProgressIndicator(
+                                      value: attRatio,
+                                      minHeight: 6,
+                                      backgroundColor:
+                                          Colors.white.withAlpha(45),
+                                      valueColor:
+                                          const AlwaysStoppedAnimation<Color>(
+                                        PoruaColors.skyBlue,
+                                      ),
+                                    ),
+                                  ),
                                 ],
                               ),
                             ),
-                            const SizedBox(height: 16),
+                            const SizedBox(height: 18),
 
                             // Quick Action Grid
                             GridView.count(
@@ -312,97 +325,157 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                               physics: const NeverScrollableScrollPhysics(),
                               mainAxisSpacing: 10,
                               crossAxisSpacing: 10,
-                              childAspectRatio: 1.08,
+                              childAspectRatio: 1.05,
                               children: [
                                 _QuickTile(
-                                  icon: Icons.event_available,
+                                  icon: Icons.event_available_rounded,
                                   label: l10n.attendanceTab,
                                   color: PoruaColors.success,
                                   onTap: () => context.go('/attendance'),
                                 ),
                                 _QuickTile(
-                                  icon: Icons.receipt_long,
+                                  icon: Icons.receipt_long_rounded,
                                   label: l10n.feesTitle,
                                   color: PoruaColors.royalBlue,
                                   onTap: () => context.push('/fees'),
                                 ),
                                 _QuickTile(
-                                  icon: Icons.assessment,
+                                  icon: Icons.assessment_rounded,
                                   label: l10n.resultsTab,
                                   color: Colors.indigo,
                                   onTap: () => context.go('/results'),
                                 ),
                                 _QuickTile(
-                                  icon: Icons.campaign,
+                                  icon: Icons.campaign_rounded,
                                   label: l10n.noticesTitle,
                                   color: PoruaColors.warning,
                                   onTap: () => context.push('/notices'),
                                 ),
                                 _QuickTile(
-                                  icon: Icons.calendar_month,
+                                  icon: Icons.calendar_month_rounded,
                                   label: 'Calendar',
                                   color: PoruaColors.skyBlue,
                                   onTap: () => context.push('/calendar'),
                                 ),
                                 _QuickTile(
-                                  icon: Icons.menu_book,
+                                  icon: Icons.menu_book_rounded,
                                   label: 'Library',
                                   color: Colors.deepPurple,
                                   onTap: () => context.push('/library'),
                                 ),
                               ],
                             ),
-                            const SizedBox(height: 16),
+                            const SizedBox(height: 18),
 
-                            // Fee Due Alert
-                            if (totalDue > 0) ...[
-                              Card(
-                                color: PoruaColors.danger.withAlpha(18),
-                                child: ListTile(
-                                  leading: const Icon(
-                                    Icons.warning_amber_rounded,
-                                    color: PoruaColors.danger,
+                            // Financial Snapshot Card
+                            Card(
+                              child: InkWell(
+                                onTap: () => context.push('/fees'),
+                                borderRadius: BorderRadius.circular(16),
+                                child: Padding(
+                                  padding: const EdgeInsets.all(16),
+                                  child: Row(
+                                    children: [
+                                      Expanded(
+                                        child: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            Text(
+                                              l10n.totalPaid,
+                                              style: Theme.of(context)
+                                                  .textTheme
+                                                  .bodySmall,
+                                            ),
+                                            const SizedBox(height: 2),
+                                            Text(
+                                              '$symbol${feeSummary['total_paid'] ?? '0.00'}',
+                                              style: Theme.of(context)
+                                                  .textTheme
+                                                  .titleMedium
+                                                  ?.copyWith(
+                                                    color: PoruaColors.success,
+                                                    fontWeight: FontWeight.w800,
+                                                  ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                      Container(
+                                        width: 1,
+                                        height: 36,
+                                        color: PoruaColors.borderLight,
+                                      ),
+                                      const SizedBox(width: 16),
+                                      Expanded(
+                                        child: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            Text(
+                                              l10n.totalDue,
+                                              style: Theme.of(context)
+                                                  .textTheme
+                                                  .bodySmall,
+                                            ),
+                                            const SizedBox(height: 2),
+                                            Text(
+                                              '$symbol${feeSummary['total_due'] ?? '0.00'}',
+                                              style: Theme.of(context)
+                                                  .textTheme
+                                                  .titleMedium
+                                                  ?.copyWith(
+                                                    color: totalDue > 0
+                                                        ? PoruaColors.danger
+                                                        : PoruaColors.success,
+                                                    fontWeight: FontWeight.w800,
+                                                  ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                      const Icon(Icons.chevron_right),
+                                    ],
                                   ),
-                                  title: Text(
-                                    '${l10n.totalDue}: $symbol${feeSummary['total_due']}',
-                                    style: const TextStyle(
-                                      fontWeight: FontWeight.w700,
-                                      color: PoruaColors.danger,
-                                    ),
-                                  ),
-                                  subtitle: Text(
-                                    '${l10n.totalPaid}: $symbol${feeSummary['total_paid'] ?? '0.00'}',
-                                  ),
-                                  trailing: const Icon(Icons.chevron_right),
-                                  onTap: () => context.push('/fees'),
                                 ),
                               ),
-                              const SizedBox(height: 12),
-                            ],
+                            ),
+                            const SizedBox(height: 14),
 
-                            // Latest Result
+                            // Latest Published Result
                             if (latestResult != null) ...[
                               Card(
                                 child: ListTile(
-                                  leading: const Icon(
-                                    Icons.emoji_events_outlined,
-                                    color: PoruaColors.royalBlue,
+                                  contentPadding: const EdgeInsets.symmetric(
+                                    horizontal: 16,
+                                    vertical: 6,
+                                  ),
+                                  leading: CircleAvatar(
+                                    backgroundColor:
+                                        PoruaColors.royalBlue.withAlpha(24),
+                                    child: Text(
+                                      '${latestResult['grade'] ?? '-'}',
+                                      style: const TextStyle(
+                                        color: PoruaColors.royalBlue,
+                                        fontWeight: FontWeight.w800,
+                                      ),
+                                    ),
                                   ),
                                   title: Text(
                                     latestResult['exam_name'] as String? ??
                                         l10n.resultsTab,
                                     style: const TextStyle(
-                                      fontWeight: FontWeight.w600,
+                                      fontWeight: FontWeight.w700,
                                     ),
                                   ),
                                   subtitle: Text(
-                                    'Grade ${latestResult['grade']} · GPA ${latestResult['gpa']} · ${latestResult['percentage']}%',
+                                    'GPA ${latestResult['gpa']} · ${latestResult['percentage']}%',
                                   ),
                                   trailing: const Icon(Icons.chevron_right),
                                   onTap: () => context.go('/results'),
                                 ),
                               ),
-                              const SizedBox(height: 12),
+                              const SizedBox(height: 14),
                             ],
 
                             // Recent Notices
@@ -411,8 +484,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                               children: [
                                 Text(
                                   l10n.noticesTitle,
-                                  style:
-                                      Theme.of(context).textTheme.titleMedium,
+                                  style: Theme.of(context)
+                                      .textTheme
+                                      .titleMedium
+                                      ?.copyWith(fontWeight: FontWeight.w700),
                                 ),
                                 TextButton(
                                   onPressed: () => context.push('/notices'),
@@ -428,17 +503,24 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                                 ),
                               )
                             else
-                              for (final n in notices)
+                              for (final n in notices) ...[
                                 Card(
                                   child: ListTile(
-                                    leading: const Icon(
-                                      Icons.campaign_outlined,
-                                      color: PoruaColors.royalBlue,
+                                    leading: CircleAvatar(
+                                      backgroundColor:
+                                          PoruaColors.warning.withAlpha(26),
+                                      child: const Icon(
+                                        Icons.campaign_outlined,
+                                        color: PoruaColors.warning,
+                                      ),
                                     ),
                                     title: Text(
                                       n['title'] as String? ?? 'Notice',
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
+                                        fontWeight: FontWeight.w600,
+                                      ),
                                     ),
                                     subtitle: Text(
                                       n['content'] as String? ?? '',
@@ -450,12 +532,48 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                                         context.push('/notices/${n['id']}'),
                                   ),
                                 ),
+                                const SizedBox(height: 8),
+                              ],
                           ],
                         ),
             ),
           ),
         ],
       ),
+    );
+  }
+}
+
+class _PunchBlock extends StatelessWidget {
+  const _PunchBlock({required this.label, required this.value});
+
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          label,
+          style: TextStyle(
+            color: Colors.white.withAlpha(180),
+            fontSize: 10,
+            fontWeight: FontWeight.w600,
+            letterSpacing: 0.5,
+          ),
+        ),
+        const SizedBox(height: 2),
+        Text(
+          value,
+          style: const TextStyle(
+            color: Colors.white,
+            fontSize: 18,
+            fontWeight: FontWeight.w800,
+          ),
+        ),
+      ],
     );
   }
 }
@@ -484,9 +602,12 @@ class _QuickTile extends StatelessWidget {
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              CircleAvatar(
-                radius: 20,
-                backgroundColor: color.withAlpha(26),
+              Container(
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: color.withAlpha(24),
+                  borderRadius: BorderRadius.circular(12),
+                ),
                 child: Icon(icon, color: color, size: 22),
               ),
               const SizedBox(height: 8),
@@ -496,7 +617,7 @@ class _QuickTile extends StatelessWidget {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      fontWeight: FontWeight.w600,
+                      fontWeight: FontWeight.w700,
                     ),
               ),
             ],

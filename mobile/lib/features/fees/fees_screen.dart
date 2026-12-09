@@ -92,19 +92,21 @@ class _FeesScreenState extends ConsumerState<FeesScreen> {
                   Expanded(
                     child: Card(
                       child: Padding(
-                        padding: const EdgeInsets.all(12),
+                        padding: const EdgeInsets.all(14),
                         child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(l10n.totalPaid),
+                            Text(l10n.totalPaid,
+                                style: Theme.of(context).textTheme.bodySmall),
                             const SizedBox(height: 4),
                             Text(
                               '$symbol${summary['total_paid'] ?? '0.00'}',
                               style: Theme.of(context)
                                   .textTheme
-                                  .titleMedium
+                                  .titleLarge
                                   ?.copyWith(
                                     color: PoruaColors.success,
-                                    fontWeight: FontWeight.bold,
+                                    fontWeight: FontWeight.w800,
                                   ),
                             ),
                           ],
@@ -112,22 +114,25 @@ class _FeesScreenState extends ConsumerState<FeesScreen> {
                       ),
                     ),
                   ),
+                  const SizedBox(width: 10),
                   Expanded(
                     child: Card(
                       child: Padding(
-                        padding: const EdgeInsets.all(12),
+                        padding: const EdgeInsets.all(14),
                         child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(l10n.totalDue),
+                            Text(l10n.totalDue,
+                                style: Theme.of(context).textTheme.bodySmall),
                             const SizedBox(height: 4),
                             Text(
                               '$symbol${summary['total_due'] ?? '0.00'}',
                               style: Theme.of(context)
                                   .textTheme
-                                  .titleMedium
+                                  .titleLarge
                                   ?.copyWith(
                                     color: PoruaColors.danger,
-                                    fontWeight: FontWeight.bold,
+                                    fontWeight: FontWeight.w800,
                                   ),
                             ),
                           ],
@@ -140,7 +145,7 @@ class _FeesScreenState extends ConsumerState<FeesScreen> {
             ),
             SingleChildScrollView(
               scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
               child: Row(
                 children: [
                   for (final entry in const [
@@ -165,44 +170,77 @@ class _FeesScreenState extends ConsumerState<FeesScreen> {
             child: _loading
                 ? const SkeletonList(count: 4)
                 : _error != null
-                    ? Center(child: Text(_error!))
-                    : ListView.builder(
-                        padding: const EdgeInsets.symmetric(horizontal: 16),
-                        itemCount: items.length,
-                        itemBuilder: (ctx, i) {
-                          final fee = items[i] as Map<String, dynamic>;
-                          final status = fee['status'].toString();
-                          final color = status == 'paid'
-                              ? PoruaColors.success
-                              : status == 'overdue'
-                                  ? PoruaColors.danger
-                                  : PoruaColors.warning;
-                          return Card(
-                            child: ListTile(
-                              title: Text(
-                                fee['fee_type'] as String? ?? 'Fee',
-                                style: const TextStyle(fontWeight: FontWeight.w600),
-                              ),
-                              subtitle: Text(
-                                '${status.toUpperCase()} · '
-                                '${l10n.receiptNumber}: ${fee['receipt_number'] ?? '-'}',
-                              ),
-                              trailing: Text(
-                                '$symbol${fee['total_amount']}',
-                                style: Theme.of(context)
-                                    .textTheme
-                                    .titleSmall
-                                    ?.copyWith(
-                                      color: color,
-                                      fontWeight: FontWeight.bold,
+                    ? PoruaEmptyState(
+                        icon: Icons.cloud_off,
+                        title: 'Could not load fees',
+                        subtitle: _error,
+                        actionLabel: l10n.retryBtn,
+                        onAction: _load,
+                      )
+                    : items.isEmpty
+                        ? const PoruaEmptyState(
+                            icon: Icons.receipt_long_outlined,
+                            title: 'No fee records',
+                            subtitle: 'Nothing matches the selected filter.',
+                          )
+                        : ListView.separated(
+                            padding: const EdgeInsets.all(16),
+                            itemCount: items.length,
+                            separatorBuilder: (_, _) =>
+                                const SizedBox(height: 10),
+                            itemBuilder: (ctx, i) {
+                              final fee = items[i] as Map<String, dynamic>;
+                              final status = fee['status'].toString();
+                              final color = status == 'paid'
+                                  ? PoruaColors.success
+                                  : status == 'overdue'
+                                      ? PoruaColors.danger
+                                      : PoruaColors.warning;
+                              return Card(
+                                child: ListTile(
+                                  contentPadding: const EdgeInsets.symmetric(
+                                    horizontal: 16,
+                                    vertical: 8,
+                                  ),
+                                  title: Text(
+                                    fee['fee_type'] as String? ?? 'Fee',
+                                    style: const TextStyle(
+                                        fontWeight: FontWeight.w700),
+                                  ),
+                                  subtitle: Padding(
+                                    padding: const EdgeInsets.only(top: 6),
+                                    child: Row(
+                                      children: [
+                                        PoruaStatusPill(
+                                          label: status.toUpperCase(),
+                                          color: color,
+                                        ),
+                                        const SizedBox(width: 8),
+                                        Expanded(
+                                          child: Text(
+                                            '${fee['receipt_number'] ?? '-'}',
+                                            overflow: TextOverflow.ellipsis,
+                                            style: Theme.of(ctx)
+                                                .textTheme
+                                                .bodySmall,
+                                          ),
+                                        ),
+                                      ],
                                     ),
-                              ),
-                              onTap: () =>
-                                  context.push('/fees/${fee['id']}/receipt'),
-                            ),
-                          );
-                        },
-                      ),
+                                  ),
+                                  trailing: Text(
+                                    '$symbol${fee['total_amount']}',
+                                    style: Theme.of(ctx)
+                                        .textTheme
+                                        .titleMedium
+                                        ?.copyWith(fontWeight: FontWeight.w800),
+                                  ),
+                                  onTap: () => context
+                                      .push('/fees/${fee['id']}/receipt'),
+                                ),
+                              );
+                            },
+                          ),
           ),
         ],
       ),
@@ -266,10 +304,12 @@ class _ReceiptDetailScreenState extends ConsumerState<ReceiptDetailScreen> {
     final symbol = inst?.currencySymbol ?? '৳';
     final receipt = (_data?['receipt'] as Map<String, dynamic>?) ?? {};
     final lines = (receipt['lines'] as List<dynamic>?) ?? [];
+    final status = receipt['status']?.toString() ?? '';
 
     return Scaffold(
       appBar: AppBar(
-          title: Text('${l10n.receiptNumber} ${receipt['receipt_number'] ?? ''}')),
+          title:
+              Text('${l10n.receiptNumber} ${receipt['receipt_number'] ?? ''}')),
       body: Column(
         children: [
           const ActiveChildBanner(),
@@ -283,73 +323,136 @@ class _ReceiptDetailScreenState extends ConsumerState<ReceiptDetailScreen> {
                         children: [
                           Card(
                             child: Padding(
-                              padding: const EdgeInsets.all(16),
+                              padding: const EdgeInsets.all(20),
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Row(
                                     children: [
-                                      Image.asset(
-                                        'assets/images/logo.png',
-                                        height: 30,
-                                      ),
+                                      const PoruaBrandLogo(height: 28),
                                       const Spacer(),
-                                      Text(
-                                        receipt['status']
-                                                ?.toString()
-                                                .toUpperCase() ??
-                                            '',
-                                        style: const TextStyle(
-                                          fontWeight: FontWeight.bold,
-                                          color: PoruaColors.royalBlue,
-                                        ),
+                                      PoruaStatusPill(
+                                        label: status.toUpperCase(),
+                                        color: status == 'paid'
+                                            ? PoruaColors.success
+                                            : PoruaColors.warning,
                                       ),
                                     ],
                                   ),
-                                  const Divider(height: 20),
+                                  const SizedBox(height: 14),
                                   Text(
                                     inst?.name ?? '',
-                                    style:
-                                        Theme.of(context).textTheme.titleMedium,
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .titleMedium
+                                        ?.copyWith(fontWeight: FontWeight.w800),
                                   ),
-                                  const SizedBox(height: 6),
-                                  Text(
-                                    '${l10n.receiptNumber}: ${receipt['receipt_number'] ?? '-'}',
-                                    style: const TextStyle(
-                                        fontWeight: FontWeight.w600),
+                                  const SizedBox(height: 12),
+                                  const _DashedLine(),
+                                  const SizedBox(height: 12),
+                                  _ReceiptRow(
+                                    label: l10n.receiptNumber,
+                                    value: '${receipt['receipt_number'] ?? '-'}',
                                   ),
-                                  Text('Date: ${receipt['payment_date'] ?? '-'}'),
-                                  Text(
-                                      'Method: ${receipt['payment_method'] ?? '-'}'),
-                                  Text(
-                                      'Collected by: ${receipt['collected_by'] ?? '-'}'),
+                                  _ReceiptRow(
+                                    label: 'Payment Date',
+                                    value: '${receipt['payment_date'] ?? '-'}',
+                                  ),
+                                  _ReceiptRow(
+                                    label: 'Method',
+                                    value: '${receipt['payment_method'] ?? '-'}',
+                                  ),
+                                  _ReceiptRow(
+                                    label: 'Collected By',
+                                    value: '${receipt['collected_by'] ?? '-'}',
+                                  ),
+                                  const SizedBox(height: 12),
+                                  const _DashedLine(),
+                                  const SizedBox(height: 12),
+                                  for (final line in lines) ...[
+                                    Row(
+                                      mainAxisAlignment:
+                                          MainAxisAlignment.spaceBetween,
+                                      children: [
+                                        Expanded(
+                                          child: Text(
+                                            line['description'] as String? ??
+                                                'Fee',
+                                            style: const TextStyle(
+                                                fontWeight: FontWeight.w700),
+                                          ),
+                                        ),
+                                        Text(
+                                          '$symbol${line['total_amount']}',
+                                          style: const TextStyle(
+                                              fontWeight: FontWeight.w800),
+                                        ),
+                                      ],
+                                    ),
+                                    const SizedBox(height: 4),
+                                    Text(
+                                      'Paid: $symbol${line['paid_amount']} · Due: $symbol${line['remaining_amount']}',
+                                      style:
+                                          Theme.of(context).textTheme.bodySmall,
+                                    ),
+                                  ],
                                 ],
                               ),
                             ),
                           ),
-                          const SizedBox(height: 12),
-                          for (final line in lines)
-                            Card(
-                              child: ListTile(
-                                title:
-                                    Text(line['description'] as String? ?? 'Fee'),
-                                subtitle: Text(
-                                  'Paid: $symbol${line['paid_amount']} · '
-                                  'Due: $symbol${line['remaining_amount']}',
-                                ),
-                                trailing: Text(
-                                  '$symbol${line['total_amount']}',
-                                  style: const TextStyle(
-                                    fontWeight: FontWeight.bold,
-                                  ),
-                                ),
-                              ),
-                            ),
                         ],
                       ),
           ),
         ],
       ),
+    );
+  }
+}
+
+class _ReceiptRow extends StatelessWidget {
+  const _ReceiptRow({required this.label, required this.value});
+
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Text(label, style: Theme.of(context).textTheme.bodySmall),
+          Text(value, style: const TextStyle(fontWeight: FontWeight.w600)),
+        ],
+      ),
+    );
+  }
+}
+
+class _DashedLine extends StatelessWidget {
+  const _DashedLine();
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (ctx, constraints) {
+        const dashWidth = 6.0;
+        final count = (constraints.constrainWidth() / (2 * dashWidth)).floor();
+        return Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: List.generate(
+            count,
+            (_) => const SizedBox(
+              width: dashWidth,
+              height: 1,
+              child: DecoratedBox(
+                decoration: BoxDecoration(color: PoruaColors.borderLight),
+              ),
+            ),
+          ),
+        );
+      },
     );
   }
 }

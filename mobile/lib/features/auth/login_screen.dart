@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../app/theme.dart';
 import '../../core/api_client.dart';
 import '../../core/session_state.dart';
 import '../../l10n/app_localizations.dart';
+import '../common/portal_widgets.dart';
 
 class LoginScreen extends ConsumerStatefulWidget {
   const LoginScreen({super.key});
@@ -95,7 +97,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
             children: [
               TextField(
                 controller: loginCtrl,
-                decoration: const InputDecoration(labelText: 'Student ID / Phone'),
+                decoration:
+                    const InputDecoration(labelText: 'Student ID / Phone'),
               ),
               const SizedBox(height: 10),
               TextField(
@@ -106,13 +109,15 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
               TextField(
                 controller: passCtrl,
                 obscureText: true,
-                decoration: const InputDecoration(labelText: 'New Password (min 8)'),
+                decoration:
+                    const InputDecoration(labelText: 'New Password (min 8)'),
               ),
               const SizedBox(height: 10),
               TextField(
                 controller: confirmCtrl,
                 obscureText: true,
-                decoration: const InputDecoration(labelText: 'Confirm Password'),
+                decoration:
+                    const InputDecoration(labelText: 'Confirm Password'),
               ),
             ],
           ),
@@ -184,72 +189,97 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Center(
-                  child: Image.asset(
-                    'assets/images/icon.png',
-                    height: 72,
-                    fit: BoxFit.contain,
-                  ),
+                const Center(
+                  child: PoruaBrandIcon(size: 64),
                 ),
                 const SizedBox(height: 14),
                 if (inst != null) ...[
                   Text(
                     inst.name,
                     style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                          fontWeight: FontWeight.w700,
+                          fontWeight: FontWeight.w800,
                         ),
                     textAlign: TextAlign.center,
                   ),
                   const SizedBox(height: 4),
-                  Text(
-                    'Student & Family Portal · ${inst.code}',
-                    style: Theme.of(context).textTheme.bodySmall,
-                    textAlign: TextAlign.center,
-                  ),
-                  const SizedBox(height: 24),
-                ],
-                TextField(
-                  controller: _loginController,
-                  decoration: InputDecoration(
-                    labelText: 'Student ID / Phone / Email',
-                    prefixIcon: const Icon(Icons.badge_outlined),
-                  ),
-                ),
-                const SizedBox(height: 16),
-                TextField(
-                  controller: _passwordController,
-                  obscureText: _obscure,
-                  decoration: InputDecoration(
-                    labelText: l10n.passwordLabel,
-                    prefixIcon: const Icon(Icons.lock_outline),
-                    suffixIcon: IconButton(
-                      onPressed: () => setState(() => _obscure = !_obscure),
-                      icon: Icon(
-                        _obscure ? Icons.visibility : Icons.visibility_off,
+                  Center(
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        color: PoruaColors.royalBlue.withAlpha(20),
+                        borderRadius: BorderRadius.circular(20),
+                      ),
+                      child: const Text(
+                        'Unified Student Portal',
+                        style: TextStyle(
+                          color: PoruaColors.royalBlue,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
                     ),
                   ),
-                ),
-                if (session.errorMessage != null) ...[
-                  const SizedBox(height: 12),
-                  Text(
-                    session.errorMessage!,
-                    style: TextStyle(color: Theme.of(context).colorScheme.error),
-                  ),
+                  const SizedBox(height: 22),
                 ],
-                const SizedBox(height: 20),
-                FilledButton(
-                  onPressed: session.isLoading ? null : _submit,
-                  child: session.isLoading
-                      ? const SizedBox(
-                          height: 20,
-                          width: 20,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            color: Colors.white,
+                Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(20),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        TextField(
+                          controller: _loginController,
+                          decoration: const InputDecoration(
+                            labelText: 'Student ID / Phone / Email',
+                            prefixIcon: Icon(Icons.badge_outlined),
                           ),
-                        )
-                      : Text(l10n.signIn),
+                        ),
+                        const SizedBox(height: 14),
+                        TextField(
+                          controller: _passwordController,
+                          obscureText: _obscure,
+                          decoration: InputDecoration(
+                            labelText: l10n.passwordLabel,
+                            prefixIcon: const Icon(Icons.lock_outline),
+                            suffixIcon: IconButton(
+                              onPressed: () =>
+                                  setState(() => _obscure = !_obscure),
+                              icon: Icon(
+                                _obscure
+                                    ? Icons.visibility
+                                    : Icons.visibility_off,
+                              ),
+                            ),
+                          ),
+                        ),
+                        if (session.errorMessage != null) ...[
+                          const SizedBox(height: 12),
+                          Text(
+                            session.errorMessage!,
+                            style: TextStyle(
+                                color: Theme.of(context).colorScheme.error),
+                          ),
+                        ],
+                        const SizedBox(height: 18),
+                        FilledButton(
+                          onPressed: session.isLoading ? null : _submit,
+                          child: session.isLoading
+                              ? const SizedBox(
+                                  height: 20,
+                                  width: 20,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    color: Colors.white,
+                                  ),
+                                )
+                              : Text(l10n.signIn),
+                        ),
+                      ],
+                    ),
+                  ),
                 ),
                 const SizedBox(height: 12),
                 Row(

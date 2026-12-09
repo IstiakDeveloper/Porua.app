@@ -52,6 +52,7 @@ final class MobileApiV1Test extends TestCase
             '036_create_settings_table',
             '037_create_activity_logs_table',
             '2025_12_15_073508_create_student_parent_pivot_table',
+            '2025_12_20_055228_create_holidays_table',
             '2026_11_10_235500_add_username_to_users_table',
             '2026_12_09_000001_create_personal_access_tokens_table',
             '2026_12_09_000002_create_mobile_activation_tokens_table',
@@ -169,6 +170,13 @@ final class MobileApiV1Test extends TestCase
         // Link child 2 via pivot table
         $parentRecord->students()->attach($child2->id);
 
+        DB::table('holidays')->insert([
+            'name' => 'Victory Day',
+            'date' => '2026-12-16',
+            'type' => 'public',
+            'is_active' => true,
+        ]);
+
         StudentAttendance::create([
             'student_id' => $child1->id,
             'class_id' => 1,
@@ -176,6 +184,13 @@ final class MobileApiV1Test extends TestCase
             'academic_year_id' => 1,
             'date' => '2026-12-09',
             'status' => 'present',
+        ]);
+
+        DB::table('holidays')->insert([
+            'name' => 'Victory Day',
+            'date' => '2026-12-16',
+            'type' => 'public',
+            'is_active' => true,
         ]);
 
         StudentAttendance::create([
