@@ -4,7 +4,7 @@ name: Deploy Laravel to Hostinger
 on:
   push:
     branches:
-      - mobile
+      - main
   workflow_dispatch:
 
 permissions:
