@@ -19,3 +19,6 @@ Schedule::command('exams:sync-statuses')->dailyAt('00:01');
 
 // Daily: open results on the date the school set
 Schedule::command('exams:publish-due')->dailyAt('00:20');
+
+// Daily: prune expired Sanctum personal access tokens
+Schedule::command('sanctum:prune-expired --hours=24')->dailyAt('02:00');

@@ -1,0 +1,317 @@
+openapi: 3.1.0
+info:
+  title: Porua Student & Parent Mobile API
+  version: 1.0.0
+  description: |
+    Versioned HTTP contract for the Porua Student and Parent Flutter application.
+    All monetary amounts are formatted as decimal strings with a currency code.
+    School days use YYYY-MM-DD and timestamps use offset-bearing ISO 8601 (Asia/Dhaka default).
+servers:
+  - url: /api/v1
+    description: Institution origin API v1 base
+security:
+  - bearerAuth: []
+paths:
+  /institute:
+    get:
+      summary: Public institution metadata, branding, modules, and app version policy
+      security: []
+      responses:
+        '200':
+          description: Public institution settings
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InstituteResponse'
+  /auth/login:
+    post:
+      summary: Authenticate student or parent and issue a device-scoped bearer token
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [login, password]
+              properties:
+                login:
+                  type: string
+                password:
+                  type: string
+                device_name:
+                  type: string
+                role:
+                  type: string
+                  enum: [student, parent]
+      responses:
+        '200':
+          description: Authenticated session
+        '422':
+          description: Invalid credentials or validation error
+        '429':
+          description: Too many login attempts
+  /auth/role:
+    post:
+      summary: Switch active portal role for multi-role users and reissue scoped token
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [role]
+              properties:
+                role:
+                  type: string
+                  enum: [student, parent]
+                device_name:
+                  type: string
+      responses:
+        '200':
+          description: New role-scoped token issued
+        '403':
+          description: Role not permitted for user
+  /me:
+    get:
+      summary: Restore authenticated identity and active role
+      responses:
+        '200':
+          description: Current user identity
+        '401':
+          description: Unauthenticated or expired token
+  /auth/session:
+    delete:
+      summary: Revoke current bearer token
+      responses:
+        '200':
+          description: Session revoked
+  /auth/sessions:
+    delete:
+      summary: Revoke all bearer tokens for the authenticated user
+      responses:
+        '200':
+          description: All sessions revoked
+  /auth/activate:
+    post:
+      summary: Activate account using one-time expiring activation proof
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [login, activation_code, password, password_confirmation]
+              properties:
+                login:
+                  type: string
+                activation_code:
+                  type: string
+                password:
+                  type: string
+                password_confirmation:
+                  type: string
+      responses:
+        '200':
+          description: Account activated
+        '422':
+          description: Invalid or expired activation proof
+  /auth/recovery:
+    post:
+      summary: Request account password recovery (uniform acknowledgment)
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [login]
+              properties:
+                login:
+                  type: string
+      responses:
+        '200':
+          description: Uniform recovery acknowledgment
+  /auth/reset:
+    post:
+      summary: Reset password with verified proof and revoke existing tokens
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, token, password, password_confirmation]
+              properties:
+                email:
+                  type: string
+                token:
+                  type: string
+                password:
+                  type: string
+                password_confirmation:
+                  type: string
+      responses:
+        '200':
+          description: Password reset completed
+        '422':
+          description: Invalid or expired reset token
+  /me/students:
+    get:
+      summary: List authorized students for the active user and role
+      responses:
+        '200':
+          description: Authorized student list (may be empty)
+  /students/{studentId}/dashboard:
+    get:
+      summary: Student dashboard summary
+      parameters:
+        - $ref: '#/components/parameters/StudentId'
+      responses:
+        '200':
+          description: Dashboard summary
+        '403':
+          description: Not authorized for this student
+  /students/{studentId}/attendance:
+    get:
+      summary: Monthly and daily attendance for a student
+      parameters:
+        - $ref: '#/components/parameters/StudentId'
+        - name: month
+          in: query
+          schema:
+            type: string
+            pattern: '^\d{4}-\d{2}$'
+      responses:
+        '200':
+          description: Attendance calendar and summary
+  /students/{studentId}/exams:
+    get:
+      summary: Upcoming exam schedules and exam list
+      parameters:
+        - $ref: '#/components/parameters/StudentId'
+      responses:
+        '200':
+          description: Exams and schedules
+  /students/{studentId}/results:
+    get:
+      summary: Published exam results for student
+      parameters:
+        - $ref: '#/components/parameters/StudentId'
+      responses:
+        '200':
+          description: Published results list
+  /students/{studentId}/results/{resultId}:
+    get:
+      summary: Detailed subject marks for a published result
+      parameters:
+        - $ref: '#/components/parameters/StudentId'
+        - name: resultId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Subject marks detail
+        '403':
+          description: Unpublished result or unauthorized
+  /students/{studentId}/fees:
+    get:
+      summary: Student fee ledger and summary
+      parameters:
+        - $ref: '#/components/parameters/StudentId'
+      responses:
+        '200':
+          description: Fee collections and summary
+  /students/{studentId}/fees/{feeId}/receipt:
+    get:
+      summary: Structured receipt data for a fee collection
+      parameters:
+        - $ref: '#/components/parameters/StudentId'
+        - name: feeId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Receipt details
+  /students/{studentId}/notices:
+    get:
+      summary: Scoped notices for student/guardian
+      parameters:
+        - $ref: '#/components/parameters/StudentId'
+      responses:
+        '200':
+          description: Notice list
+  /students/{studentId}/notices/{noticeId}:
+    get:
+      summary: Notice detail
+      parameters:
+        - $ref: '#/components/parameters/StudentId'
+        - name: noticeId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Notice detail
+  /students/{studentId}/notices/{noticeId}/attachments/{fileId}:
+    get:
+      summary: Stream authorized notice attachment privately
+      parameters:
+        - $ref: '#/components/parameters/StudentId'
+        - name: noticeId
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: fileId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Attachment binary stream
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+  parameters:
+    StudentId:
+      name: studentId
+      in: path
+      required: true
+      schema:
+        type: integer
+  schemas:
+    InstituteResponse:
+      type: object
+      properties:
+        data:
+          type: object
+        meta:
+          type: object
+    ErrorResponse:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message, request_id]
+          properties:
+            code:
+              type: string
+            message:
+              type: string
+            request_id:
+              type: string
+            details:
+              type: object

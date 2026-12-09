@@ -48,3 +48,35 @@ Route::prefix('pwa')->group(function () {
     Route::post('/subscribe', [\App\Http\Controllers\Pwa\PwaSubscriptionController::class, 'subscribe']);
     Route::post('/unsubscribe', [\App\Http\Controllers\Pwa\PwaSubscriptionController::class, 'unsubscribe']);
 });
+
+// Mobile App API v1 Routes
+Route::prefix('v1')->group(function () {
+    Route::get('/institute', [\App\Http\Controllers\Api\V1\InstituteController::class, 'show']);
+
+    Route::post('/auth/login', [\App\Http\Controllers\Api\V1\AuthController::class, 'login']);
+    Route::post('/auth/activate', [\App\Http\Controllers\Api\V1\AuthController::class, 'activate']);
+    Route::post('/auth/recovery', [\App\Http\Controllers\Api\V1\AuthController::class, 'recovery']);
+    Route::post('/auth/reset', [\App\Http\Controllers\Api\V1\AuthController::class, 'reset']);
+
+    Route::middleware(['auth:sanctum', \App\Http\Middleware\EnsureMobileApiSession::class])->group(function () {
+        Route::get('/me', [\App\Http\Controllers\Api\V1\AuthController::class, 'me']);
+        Route::post('/auth/role', [\App\Http\Controllers\Api\V1\AuthController::class, 'switchRole']);
+        Route::delete('/auth/session', [\App\Http\Controllers\Api\V1\AuthController::class, 'logout']);
+        Route::delete('/auth/sessions', [\App\Http\Controllers\Api\V1\AuthController::class, 'logoutAll']);
+
+        Route::get('/me/students', [\App\Http\Controllers\Api\V1\StudentPortalController::class, 'students']);
+
+        Route::prefix('/students/{studentId}')->whereNumber('studentId')->group(function () {
+            Route::get('/dashboard', [\App\Http\Controllers\Api\V1\StudentPortalController::class, 'dashboard']);
+            Route::get('/attendance', [\App\Http\Controllers\Api\V1\StudentPortalController::class, 'attendance']);
+            Route::get('/exams', [\App\Http\Controllers\Api\V1\StudentPortalController::class, 'exams']);
+            Route::get('/results', [\App\Http\Controllers\Api\V1\StudentPortalController::class, 'results']);
+            Route::get('/results/{resultId}', [\App\Http\Controllers\Api\V1\StudentPortalController::class, 'resultDetail'])->whereNumber('resultId');
+            Route::get('/fees', [\App\Http\Controllers\Api\V1\StudentPortalController::class, 'fees']);
+            Route::get('/fees/{feeId}/receipt', [\App\Http\Controllers\Api\V1\StudentPortalController::class, 'receipt'])->whereNumber('feeId');
+            Route::get('/notices', [\App\Http\Controllers\Api\V1\StudentPortalController::class, 'notices']);
+            Route::get('/notices/{noticeId}', [\App\Http\Controllers\Api\V1\StudentPortalController::class, 'noticeDetail'])->whereNumber('noticeId');
+            Route::get('/notices/{noticeId}/attachments/{fileId}', [\App\Http\Controllers\Api\V1\StudentPortalController::class, 'noticeAttachment'])->whereNumber('noticeId');
+        });
+    });
+});

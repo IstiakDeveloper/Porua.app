@@ -4,7 +4,7 @@ name: Deploy Laravel to Hostinger
 on:
   push:
     branches:
-      - main
+      - mobile
   workflow_dispatch:
 
 permissions:
@@ -78,6 +78,8 @@ jobs:
           rsync -a ./ deployment-package/ \
             --exclude='.git/' \
             --exclude='.github/' \
+            --exclude='mobile/' \
+            --exclude='docs/' \
             --exclude='node_modules/' \
             --exclude='deployment-package/' \
             --exclude='.env' \

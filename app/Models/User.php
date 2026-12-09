@@ -11,10 +11,11 @@ use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
+use Laravel\Sanctum\HasApiTokens;
 
 class User extends Authenticatable
 {
-    use HasFactory, HasPermissions, HasRoles, Notifiable, SoftDeletes;
+    use HasApiTokens, HasFactory, HasPermissions, HasRoles, Notifiable, SoftDeletes;
 
     protected $fillable = [
         'name',
@@ -69,6 +70,20 @@ class User extends Authenticatable
                 } catch (\Throwable $e) {
                     Log::warning("Failed to clear sessions for user {$user->id}: ".$e->getMessage());
                 }
+
+                try {
+                    $user->tokens()->delete();
+                } catch (\Throwable $e) {
+                    Log::warning("Failed to revoke API tokens for user {$user->id}: ".$e->getMessage());
+                }
+            }
+
+            if ($user->wasChanged('status') && $user->status !== 'active') {
+                try {
+                    $user->tokens()->delete();
+                } catch (\Throwable $e) {
+                    Log::warning("Failed to revoke API tokens for inactive user {$user->id}: ".$e->getMessage());
+                }
             }
         });
     }
@@ -82,6 +97,12 @@ class User extends Authenticatable
             DB::table('sessions')->where('user_id', $this->id)->delete();
         } catch (\Throwable $e) {
             Log::warning("Failed to clear sessions for user {$this->id}: ".$e->getMessage());
+        }
+
+        try {
+            $this->tokens()->delete();
+        } catch (\Throwable $e) {
+            Log::warning("Failed to revoke API tokens for user {$this->id}: ".$e->getMessage());
         }
 
         $this->forceFill([
