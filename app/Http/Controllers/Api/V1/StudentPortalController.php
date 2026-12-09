@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\V1;
 use App\Http\Controllers\Controller;
 use App\Models\Exam;
 use App\Models\ExamSchedule;
+use App\Models\ExamSeatPlan;
 use App\Models\FeeCollection;
 use App\Models\Mark;
 use App\Models\Notice;
@@ -113,6 +114,111 @@ class StudentPortalController extends Controller
                     'result_status' => $latestResult->result_status ?? 'pass',
                 ] : null,
                 'recent_notices' => $recentNotices,
+            ],
+            'meta' => $this->meta($request),
+        ]);
+    }
+
+    public function profile(Request $request, int $studentId): JsonResponse
+    {
+        $student = $this->authorizeStudent($request, $studentId);
+        if ($student instanceof JsonResponse) {
+            return $student;
+        }
+
+        return response()->json([
+            'data' => [
+                'id' => $student->id,
+                'full_name' => $student->full_name,
+                'name_bn' => $student->name_bn,
+                'admission_number' => $student->admission_number,
+                'student_code' => $student->student_id,
+                'roll_number' => $student->roll_number,
+                'class_name' => $student->schoolClass->name ?? 'N/A',
+                'section_name' => $student->section->name ?? 'N/A',
+                'date_of_birth' => $student->date_of_birth?->format('Y-m-d'),
+                'gender' => $student->gender,
+                'blood_group' => $student->blood_group,
+                'father_name' => $student->father_name,
+                'mother_name' => $student->mother_name,
+                'guardian_name' => $student->guardian_name ?: $student->father_name,
+                'guardian_phone' => $student->guardian_phone ?: ($student->father_phone ?: $student->phone),
+                'present_address' => $student->present_address,
+                'photo_url' => $student->photo_url,
+            ],
+            'meta' => $this->meta($request),
+        ]);
+    }
+
+    public function calendar(Request $request, int $studentId): JsonResponse
+    {
+        $student = $this->authorizeStudent($request, $studentId);
+        if ($student instanceof JsonResponse) {
+            return $student;
+        }
+
+        $tz = config('mobile.timezone', 'Asia/Dhaka');
+        $monthParam = $request->query('month', now($tz)->format('Y-m'));
+
+        if (! preg_match('/^\d{4}-(0[1-9]|1[0-2])$/', (string) $monthParam)) {
+            return MobilePortalResolver::errorResponse(
+                'INVALID_MONTH',
+                'The month parameter must use YYYY-MM format.',
+                422,
+                $request
+            );
+        }
+
+        $monthStart = Carbon::createFromFormat('Y-m', (string) $monthParam, $tz)->startOfMonth();
+        $monthEnd = $monthStart->copy()->endOfMonth();
+
+        $holidays = [];
+        if (Schema::hasTable('holidays')) {
+            $holidays = \Illuminate\Support\Facades\DB::table('holidays')
+                ->whereBetween('date', [$monthStart->toDateString(), $monthEnd->toDateString()])
+                ->orderBy('date')
+                ->get(['id', 'date', 'title'])
+                ->map(fn ($h) => [
+                    'id' => $h->id,
+                    'date' => $h->date,
+                    'title' => $h->title,
+                ])
+                ->values()
+                ->all();
+        }
+
+        $events = [];
+        if (Schema::hasTable('events')) {
+            $events = \App\Support\ParentPortal::eventsForMonth($monthStart->year, $monthStart->month);
+        }
+
+        return response()->json([
+            'data' => [
+                'student' => $this->studentSummary($student),
+                'month' => $monthStart->format('Y-m'),
+                'holidays' => $holidays,
+                'events' => $events,
+            ],
+            'meta' => $this->meta($request),
+        ]);
+    }
+
+    public function library(Request $request, int $studentId): JsonResponse
+    {
+        $student = $this->authorizeStudent($request, $studentId);
+        if ($student instanceof JsonResponse) {
+            return $student;
+        }
+
+        $books = [];
+        if (Schema::hasTable('book_issues') && Schema::hasTable('books')) {
+            $books = \App\Support\ParentPortal::issuedBooks($student);
+        }
+
+        return response()->json([
+            'data' => [
+                'student' => $this->studentSummary($student),
+                'issued_books' => $books,
             ],
             'meta' => $this->meta($request),
         ]);
@@ -272,11 +378,30 @@ class StudentPortalController extends Controller
             ])
             ->values();
 
+        $seatPlan = null;
+        if (Schema::hasTable('exam_seat_plans') && Schema::hasTable('exam_halls')) {
+            $scheduleIds = $upcomingSchedules->pluck('id')->all();
+            if (! empty($scheduleIds)) {
+                $seat = ExamSeatPlan::query()
+                    ->whereIn('exam_schedule_id', $scheduleIds)
+                    ->where('student_id', $student->id)
+                    ->with('examHall')
+                    ->first();
+                if ($seat) {
+                    $seatPlan = [
+                        'hall_name' => $seat->examHall->name ?? 'Exam Hall',
+                        'seat_number' => $seat->seat_number,
+                    ];
+                }
+            }
+        }
+
         return response()->json([
             'data' => [
                 'student' => $this->studentSummary($student),
                 'exams' => $exams,
                 'upcoming_schedules' => $upcomingSchedules,
+                'seat_plan' => $seatPlan,
             ],
             'meta' => $this->meta($request),
         ]);

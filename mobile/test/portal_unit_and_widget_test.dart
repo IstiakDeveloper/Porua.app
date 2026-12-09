@@ -57,7 +57,8 @@ class _InMemoryStorage extends SecureSessionStorage {
 
 void main() {
   test('AppConfig resolves approved school code and rejects unknown', () {
-    expect(AppConfig.findByCode('porua')?.code, 'PORUA');
+    expect(AppConfig.findByCode('mbnbd')?.code, 'MBNBD');
+    expect(AppConfig.findByCode('mbnbd')?.origin, 'https://mbnbd.com');
     expect(AppConfig.findByCode('UNKNOWN'), isNull);
   });
 
@@ -155,7 +156,7 @@ void main() {
       storage: storage,
     );
 
-    expect(await controller.selectInstitutionByCode('PORUA'), isTrue);
+    expect(await controller.selectInstitutionByCode('MBNBD'), isTrue);
     expect(await controller.login('guardian1', 'secret123'), isTrue);
     expect(controller.state.selectedStudent?.id, 1);
 

@@ -46,6 +46,10 @@ class AuthController extends Controller
             ->where('username', $login)
             ->orWhere('email', $login)
             ->orWhere('phone', $login)
+            ->orWhereHas('student', function ($q) use ($login) {
+                $q->where('admission_number', $login)
+                    ->orWhere('student_id', $login);
+            })
             ->get();
 
         // Resolve ambiguity safely if multiple users share a phone number

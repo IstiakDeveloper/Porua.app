@@ -28,11 +28,14 @@ class _PoruaAppState extends ConsumerState<PoruaApp> {
   Widget build(BuildContext context) {
     final router = ref.watch(routerProvider);
     final locale = ref.watch(sessionProvider.select((s) => s.locale));
+    final themeMode = ref.watch(sessionProvider.select((s) => s.themeMode));
 
     return MaterialApp.router(
       title: 'Porua',
       debugShowCheckedModeBanner: false,
       theme: buildPoruaTheme(),
+      darkTheme: buildPoruaDarkTheme(),
+      themeMode: themeMode,
       locale: locale,
       supportedLocales: AppLocalizations.supportedLocales,
       localizationsDelegates: AppLocalizations.localizationsDelegates,

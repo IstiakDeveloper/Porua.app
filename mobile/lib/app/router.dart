@@ -8,6 +8,7 @@ import '../features/auth/login_screen.dart';
 import '../features/fees/fees_screen.dart';
 import '../features/home/home_screen.dart';
 import '../features/institution/institution_select_screen.dart';
+import '../features/more/calendar_and_library_screens.dart';
 import '../features/notices/notices_screen.dart';
 import '../features/results/results_screen.dart';
 import '../features/settings/settings_screen.dart';
@@ -95,6 +96,18 @@ final routerProvider = Provider<GoRouter>((ref) {
           final id = int.tryParse(state.pathParameters['noticeId'] ?? '') ?? 0;
           return NoticeDetailScreen(noticeId: id);
         },
+      ),
+      GoRoute(
+        path: '/calendar',
+        builder: (context, state) => const CalendarScreen(),
+      ),
+      GoRoute(
+        path: '/library',
+        builder: (context, state) => const LibraryScreen(),
+      ),
+      GoRoute(
+        path: '/profile',
+        builder: (context, state) => const StudentProfileScreen(),
       ),
     ],
   );

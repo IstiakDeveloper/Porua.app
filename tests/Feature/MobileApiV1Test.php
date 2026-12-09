@@ -370,10 +370,28 @@ final class MobileApiV1Test extends TestCase
             'created_by' => $studentUser->id,
         ]);
 
-        $token = $this->postJson('/api/v1/auth/login', [
-            'login' => 'student1',
+        // Login using admission_number (Student ID)
+        $loginByAdmission = $this->postJson('/api/v1/auth/login', [
+            'login' => 'ADM-201',
             'password' => 'secret123',
-        ])->json('data.token');
+        ])->assertOk();
+
+        $token = $loginByAdmission->json('data.token');
+
+        $this->withToken($token)
+            ->getJson("/api/v1/students/{$student->id}/profile")
+            ->assertOk()
+            ->assertJsonPath('data.admission_number', 'ADM-201');
+
+        $this->withToken($token)
+            ->getJson("/api/v1/students/{$student->id}/calendar?month=2026-12")
+            ->assertOk()
+            ->assertJsonPath('data.month', '2026-12');
+
+        $this->withToken($token)
+            ->getJson("/api/v1/students/{$student->id}/library")
+            ->assertOk()
+            ->assertJsonPath('data.issued_books', []);
 
         // Published result visible; draft result blocked
         $this->withToken($token)

@@ -44,12 +44,14 @@ class _InstitutionSelectScreenState
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Icon(
-                  Icons.school_outlined,
-                  size: 56,
-                  color: Theme.of(context).colorScheme.primary,
+                Center(
+                  child: Image.asset(
+                    'assets/images/logo.png',
+                    height: 64,
+                    fit: BoxFit.contain,
+                  ),
                 ),
-                const SizedBox(height: 16),
+                const SizedBox(height: 20),
                 Text(
                   l10n.selectInstitution,
                   style: Theme.of(context).textTheme.headlineSmall,

@@ -68,7 +68,10 @@ Route::prefix('v1')->group(function () {
 
         Route::prefix('/students/{studentId}')->whereNumber('studentId')->group(function () {
             Route::get('/dashboard', [\App\Http\Controllers\Api\V1\StudentPortalController::class, 'dashboard']);
+            Route::get('/profile', [\App\Http\Controllers\Api\V1\StudentPortalController::class, 'profile']);
             Route::get('/attendance', [\App\Http\Controllers\Api\V1\StudentPortalController::class, 'attendance']);
+            Route::get('/calendar', [\App\Http\Controllers\Api\V1\StudentPortalController::class, 'calendar']);
+            Route::get('/library', [\App\Http\Controllers\Api\V1\StudentPortalController::class, 'library']);
             Route::get('/exams', [\App\Http\Controllers\Api\V1\StudentPortalController::class, 'exams']);
             Route::get('/results', [\App\Http\Controllers\Api\V1\StudentPortalController::class, 'results']);
             Route::get('/results/{resultId}', [\App\Http\Controllers\Api\V1\StudentPortalController::class, 'resultDetail'])->whereNumber('resultId');

@@ -20,6 +20,7 @@ class SessionState {
     this.selectedStudent,
     this.studentGeneration = 0,
     this.locale = const Locale('en'),
+    this.themeMode = ThemeMode.system,
     this.errorMessage,
   });
 
@@ -33,6 +34,7 @@ class SessionState {
   final StudentSummary? selectedStudent;
   final int studentGeneration;
   final Locale locale;
+  final ThemeMode themeMode;
   final String? errorMessage;
 
   bool get hasInstitution => institute != null;
@@ -53,6 +55,7 @@ class SessionState {
     bool clearSelectedStudent = false,
     int? studentGeneration,
     Locale? locale,
+    ThemeMode? themeMode,
     String? errorMessage,
     bool clearError = false,
   }) {
@@ -68,6 +71,7 @@ class SessionState {
           clearSelectedStudent ? null : (selectedStudent ?? this.selectedStudent),
       studentGeneration: studentGeneration ?? this.studentGeneration,
       locale: locale ?? this.locale,
+      themeMode: themeMode ?? this.themeMode,
       errorMessage: clearError ? null : (errorMessage ?? this.errorMessage),
     );
   }
@@ -207,10 +211,10 @@ class SessionController extends StateNotifier<SessionState> {
     } on ApiException catch (e) {
       state = state.copyWith(isLoading: false, errorMessage: e.message);
       return false;
-    } catch (_) {
+    } catch (e) {
       state = state.copyWith(
         isLoading: false,
-        errorMessage: 'Unable to reach school server. Check your connection.',
+        errorMessage: 'Unable to reach school server (${preset.origin}): $e',
       );
       return false;
     }
@@ -318,6 +322,10 @@ class SessionController extends StateNotifier<SessionState> {
   Future<void> setLocale(Locale locale) async {
     await _storage.saveLocale(locale.languageCode);
     state = state.copyWith(locale: locale);
+  }
+
+  void setThemeMode(ThemeMode mode) {
+    state = state.copyWith(themeMode: mode);
   }
 
   Future<void> signOut({bool allDevices = false}) async {

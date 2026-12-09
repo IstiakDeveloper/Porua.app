@@ -41,9 +41,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         title: Text(AppLocalizations.of(context)!.forgotPassword),
         content: TextField(
           controller: controller,
-          decoration: InputDecoration(
-            labelText: AppLocalizations.of(context)!.loginIdentifierLabel,
-            border: const OutlineInputBorder(),
+          decoration: const InputDecoration(
+            labelText: 'Student ID, Phone, or Email',
           ),
         ),
         actions: [
@@ -78,6 +77,88 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     controller.dispose();
   }
 
+  Future<void> _showActivateDialog() async {
+    final loginCtrl = TextEditingController();
+    final codeCtrl = TextEditingController();
+    final passCtrl = TextEditingController();
+    final confirmCtrl = TextEditingController();
+    final inst = ref.read(sessionProvider).institute;
+    if (inst == null) return;
+
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(AppLocalizations.of(context)!.activateAccount),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: loginCtrl,
+                decoration: const InputDecoration(labelText: 'Student ID / Phone'),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: codeCtrl,
+                decoration: const InputDecoration(labelText: 'Activation Code'),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: passCtrl,
+                obscureText: true,
+                decoration: const InputDecoration(labelText: 'New Password (min 8)'),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: confirmCtrl,
+                obscureText: true,
+                decoration: const InputDecoration(labelText: 'Confirm Password'),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () async {
+              final messenger = ScaffoldMessenger.of(context);
+              try {
+                await ref.read(apiClientProvider).post(
+                  inst.origin,
+                  '/auth/activate',
+                  body: {
+                    'login': loginCtrl.text.trim(),
+                    'activation_code': codeCtrl.text.trim(),
+                    'password': passCtrl.text,
+                    'password_confirmation': confirmCtrl.text,
+                  },
+                );
+                if (!ctx.mounted) return;
+                Navigator.of(ctx).pop();
+                messenger.showSnackBar(
+                  const SnackBar(
+                    content: Text('Account activated! Please sign in.'),
+                  ),
+                );
+              } on ApiException catch (e) {
+                if (!ctx.mounted) return;
+                messenger.showSnackBar(SnackBar(content: Text(e.message)));
+              }
+            },
+            child: const Text('Activate'),
+          ),
+        ],
+      ),
+    );
+    loginCtrl.dispose();
+    codeCtrl.dispose();
+    passCtrl.dispose();
+    confirmCtrl.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
@@ -103,15 +184,25 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                Center(
+                  child: Image.asset(
+                    'assets/images/icon.png',
+                    height: 72,
+                    fit: BoxFit.contain,
+                  ),
+                ),
+                const SizedBox(height: 14),
                 if (inst != null) ...[
                   Text(
                     inst.name,
-                    style: Theme.of(context).textTheme.headlineSmall,
+                    style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
                     textAlign: TextAlign.center,
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    'Code: ${inst.code}',
+                    'Student & Family Portal · ${inst.code}',
                     style: Theme.of(context).textTheme.bodySmall,
                     textAlign: TextAlign.center,
                   ),
@@ -120,8 +211,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 TextField(
                   controller: _loginController,
                   decoration: InputDecoration(
-                    labelText: l10n.loginIdentifierLabel,
-                    border: const OutlineInputBorder(),
+                    labelText: 'Student ID / Phone / Email',
+                    prefixIcon: const Icon(Icons.badge_outlined),
                   ),
                 ),
                 const SizedBox(height: 16),
@@ -130,7 +221,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   obscureText: _obscure,
                   decoration: InputDecoration(
                     labelText: l10n.passwordLabel,
-                    border: const OutlineInputBorder(),
+                    prefixIcon: const Icon(Icons.lock_outline),
                     suffixIcon: IconButton(
                       onPressed: () => setState(() => _obscure = !_obscure),
                       icon: Icon(
@@ -153,14 +244,26 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       ? const SizedBox(
                           height: 20,
                           width: 20,
-                          child: CircularProgressIndicator(strokeWidth: 2),
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: Colors.white,
+                          ),
                         )
                       : Text(l10n.signIn),
                 ),
                 const SizedBox(height: 12),
-                TextButton(
-                  onPressed: _showRecoveryDialog,
-                  child: Text(l10n.forgotPassword),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    TextButton(
+                      onPressed: _showRecoveryDialog,
+                      child: Text(l10n.forgotPassword),
+                    ),
+                    TextButton(
+                      onPressed: _showActivateDialog,
+                      child: Text(l10n.activateAccount),
+                    ),
+                  ],
                 ),
               ],
             ),

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../app/theme.dart';
 import '../../core/session_state.dart';
 import '../../l10n/app_localizations.dart';
 import '../common/portal_widgets.dart';
@@ -15,6 +16,7 @@ class FeesScreen extends ConsumerStatefulWidget {
 
 class _FeesScreenState extends ConsumerState<FeesScreen> {
   Map<String, dynamic>? _data;
+  String _filter = 'all';
   bool _loading = true;
   String? _error;
 
@@ -65,16 +67,26 @@ class _FeesScreenState extends ConsumerState<FeesScreen> {
     final session = ref.watch(sessionProvider);
     final symbol = session.institute?.currencySymbol ?? '৳';
     final summary = (_data?['summary'] as Map<String, dynamic>?) ?? {};
-    final items = (_data?['items'] as List<dynamic>?) ?? [];
+    final allItems = (_data?['items'] as List<dynamic>?) ?? [];
+    final items = allItems.where((raw) {
+      final fee = raw as Map<String, dynamic>;
+      final status = fee['status'] as String? ?? '';
+      if (_filter == 'due') {
+        return status == 'pending' || status == 'partial' || status == 'overdue';
+      }
+      if (_filter == 'overdue') return status == 'overdue';
+      if (_filter == 'paid') return status == 'paid';
+      return true;
+    }).toList();
 
     return Scaffold(
       appBar: AppBar(title: Text(l10n.feesTitle)),
       body: Column(
         children: [
           const ActiveChildBanner(),
-          if (_data != null)
+          if (_data != null) ...[
             Padding(
-              padding: const EdgeInsets.all(16),
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 6),
               child: Row(
                 children: [
                   Expanded(
@@ -87,7 +99,13 @@ class _FeesScreenState extends ConsumerState<FeesScreen> {
                             const SizedBox(height: 4),
                             Text(
                               '$symbol${summary['total_paid'] ?? '0.00'}',
-                              style: Theme.of(context).textTheme.titleMedium,
+                              style: Theme.of(context)
+                                  .textTheme
+                                  .titleMedium
+                                  ?.copyWith(
+                                    color: PoruaColors.success,
+                                    fontWeight: FontWeight.bold,
+                                  ),
                             ),
                           ],
                         ),
@@ -104,7 +122,13 @@ class _FeesScreenState extends ConsumerState<FeesScreen> {
                             const SizedBox(height: 4),
                             Text(
                               '$symbol${summary['total_due'] ?? '0.00'}',
-                              style: Theme.of(context).textTheme.titleMedium,
+                              style: Theme.of(context)
+                                  .textTheme
+                                  .titleMedium
+                                  ?.copyWith(
+                                    color: PoruaColors.danger,
+                                    fontWeight: FontWeight.bold,
+                                  ),
                             ),
                           ],
                         ),
@@ -114,9 +138,32 @@ class _FeesScreenState extends ConsumerState<FeesScreen> {
                 ],
               ),
             ),
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+              child: Row(
+                children: [
+                  for (final entry in const [
+                    ('all', 'All'),
+                    ('due', 'Due'),
+                    ('overdue', 'Overdue'),
+                    ('paid', 'Paid'),
+                  ])
+                    Padding(
+                      padding: const EdgeInsets.only(right: 8),
+                      child: FilterChip(
+                        label: Text(entry.$2),
+                        selected: _filter == entry.$1,
+                        onSelected: (_) => setState(() => _filter = entry.$1),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ],
           Expanded(
             child: _loading
-                ? const Center(child: CircularProgressIndicator())
+                ? const SkeletonList(count: 4)
                 : _error != null
                     ? Center(child: Text(_error!))
                     : ListView.builder(
@@ -124,18 +171,34 @@ class _FeesScreenState extends ConsumerState<FeesScreen> {
                         itemCount: items.length,
                         itemBuilder: (ctx, i) {
                           final fee = items[i] as Map<String, dynamic>;
+                          final status = fee['status'].toString();
+                          final color = status == 'paid'
+                              ? PoruaColors.success
+                              : status == 'overdue'
+                                  ? PoruaColors.danger
+                                  : PoruaColors.warning;
                           return Card(
                             child: ListTile(
-                              title: Text(fee['fee_type'] as String? ?? 'Fee'),
+                              title: Text(
+                                fee['fee_type'] as String? ?? 'Fee',
+                                style: const TextStyle(fontWeight: FontWeight.w600),
+                              ),
                               subtitle: Text(
-                                '${fee['status'].toString().toUpperCase()} · '
+                                '${status.toUpperCase()} · '
                                 '${l10n.receiptNumber}: ${fee['receipt_number'] ?? '-'}',
                               ),
                               trailing: Text(
                                 '$symbol${fee['total_amount']}',
-                                style: Theme.of(context).textTheme.titleSmall,
+                                style: Theme.of(context)
+                                    .textTheme
+                                    .titleSmall
+                                    ?.copyWith(
+                                      color: color,
+                                      fontWeight: FontWeight.bold,
+                                    ),
                               ),
-                              onTap: () => context.push('/fees/${fee['id']}/receipt'),
+                              onTap: () =>
+                                  context.push('/fees/${fee['id']}/receipt'),
                             ),
                           );
                         },
@@ -199,18 +262,20 @@ class _ReceiptDetailScreenState extends ConsumerState<ReceiptDetailScreen> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final session = ref.watch(sessionProvider);
-    final symbol = session.institute?.currencySymbol ?? '৳';
+    final inst = session.institute;
+    final symbol = inst?.currencySymbol ?? '৳';
     final receipt = (_data?['receipt'] as Map<String, dynamic>?) ?? {};
     final lines = (receipt['lines'] as List<dynamic>?) ?? [];
 
     return Scaffold(
-      appBar: AppBar(title: Text('${l10n.receiptNumber} ${receipt['receipt_number'] ?? ''}')),
+      appBar: AppBar(
+          title: Text('${l10n.receiptNumber} ${receipt['receipt_number'] ?? ''}')),
       body: Column(
         children: [
           const ActiveChildBanner(),
           Expanded(
             child: _loading
-                ? const Center(child: CircularProgressIndicator())
+                ? const SkeletonList(count: 3)
                 : _error != null
                     ? Center(child: Text(_error!))
                     : ListView(
@@ -222,15 +287,42 @@ class _ReceiptDetailScreenState extends ConsumerState<ReceiptDetailScreen> {
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
+                                  Row(
+                                    children: [
+                                      Image.asset(
+                                        'assets/images/logo.png',
+                                        height: 30,
+                                      ),
+                                      const Spacer(),
+                                      Text(
+                                        receipt['status']
+                                                ?.toString()
+                                                .toUpperCase() ??
+                                            '',
+                                        style: const TextStyle(
+                                          fontWeight: FontWeight.bold,
+                                          color: PoruaColors.royalBlue,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                  const Divider(height: 20),
+                                  Text(
+                                    inst?.name ?? '',
+                                    style:
+                                        Theme.of(context).textTheme.titleMedium,
+                                  ),
+                                  const SizedBox(height: 6),
                                   Text(
                                     '${l10n.receiptNumber}: ${receipt['receipt_number'] ?? '-'}',
-                                    style: Theme.of(context).textTheme.titleMedium,
+                                    style: const TextStyle(
+                                        fontWeight: FontWeight.w600),
                                   ),
-                                  const SizedBox(height: 8),
-                                  Text('Status: ${receipt['status']}'),
                                   Text('Date: ${receipt['payment_date'] ?? '-'}'),
-                                  Text('Method: ${receipt['payment_method'] ?? '-'}'),
-                                  Text('Collected by: ${receipt['collected_by'] ?? '-'}'),
+                                  Text(
+                                      'Method: ${receipt['payment_method'] ?? '-'}'),
+                                  Text(
+                                      'Collected by: ${receipt['collected_by'] ?? '-'}'),
                                 ],
                               ),
                             ),
@@ -239,12 +331,18 @@ class _ReceiptDetailScreenState extends ConsumerState<ReceiptDetailScreen> {
                           for (final line in lines)
                             Card(
                               child: ListTile(
-                                title: Text(line['description'] as String? ?? 'Fee'),
+                                title:
+                                    Text(line['description'] as String? ?? 'Fee'),
                                 subtitle: Text(
                                   'Paid: $symbol${line['paid_amount']} · '
                                   'Due: $symbol${line['remaining_amount']}',
                                 ),
-                                trailing: Text('$symbol${line['total_amount']}'),
+                                trailing: Text(
+                                  '$symbol${line['total_amount']}',
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
                               ),
                             ),
                         ],
