@@ -66,6 +66,12 @@ Route::prefix('v1')->group(function () {
 
         Route::get('/me/students', [\App\Http\Controllers\Api\V1\StudentPortalController::class, 'students']);
 
+        Route::get('/notifications', [\App\Http\Controllers\Api\V1\NotificationController::class, 'index']);
+        Route::post('/notifications/{id}/read', [\App\Http\Controllers\Api\V1\NotificationController::class, 'markRead'])->whereNumber('id');
+        Route::post('/notifications/read-all', [\App\Http\Controllers\Api\V1\NotificationController::class, 'markAllRead']);
+        Route::post('/devices/push-token', [\App\Http\Controllers\Api\V1\NotificationController::class, 'registerPushToken']);
+        Route::delete('/devices/push-token', [\App\Http\Controllers\Api\V1\NotificationController::class, 'unregisterPushToken']);
+
         Route::prefix('/students/{studentId}')->whereNumber('studentId')->group(function () {
             Route::get('/dashboard', [\App\Http\Controllers\Api\V1\StudentPortalController::class, 'dashboard']);
             Route::get('/profile', [\App\Http\Controllers\Api\V1\StudentPortalController::class, 'profile']);

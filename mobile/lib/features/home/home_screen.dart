@@ -6,6 +6,7 @@ import '../../app/theme.dart';
 import '../../core/session_state.dart';
 import '../../l10n/app_localizations.dart';
 import '../common/portal_widgets.dart';
+import '../notifications/notifications_screen.dart';
 
 class HomeScreen extends ConsumerStatefulWidget {
   const HomeScreen({super.key});
@@ -66,6 +67,17 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         _loadedStudentId = reqStudentId;
         _loadedGen = reqGen;
       });
+      try {
+        final notifRes = await ref.read(apiClientProvider).get(
+              inst.origin,
+              '/notifications',
+              token: token,
+            );
+        if (mounted) {
+          ref.read(unreadNotificationCountProvider.notifier).state =
+              (notifRes['unread_count'] as num?)?.toInt() ?? 0;
+        }
+      } catch (_) {}
     } catch (e) {
       if (!mounted) return;
       setState(() {
@@ -163,10 +175,19 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           ],
         ),
         actions: [
-          IconButton(
-            tooltip: l10n.noticesTitle,
-            onPressed: () => context.push('/notices'),
-            icon: const Icon(Icons.notifications_outlined),
+          Consumer(
+            builder: (ctx, ref, _) {
+              final unread = ref.watch(unreadNotificationCountProvider);
+              return IconButton(
+                tooltip: 'Notifications',
+                onPressed: () => context.push('/notifications'),
+                icon: Badge.count(
+                  count: unread,
+                  isLabelVisible: unread > 0,
+                  child: const Icon(Icons.notifications_outlined),
+                ),
+              );
+            },
           ),
         ],
       ),

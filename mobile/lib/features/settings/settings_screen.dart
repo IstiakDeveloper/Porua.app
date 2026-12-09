@@ -112,6 +112,13 @@ class SettingsScreen extends ConsumerWidget {
             child: Column(
               children: [
                 _MenuRow(
+                  icon: Icons.notifications_rounded,
+                  color: PoruaColors.skyBlue,
+                  title: 'Notifications',
+                  onTap: () => context.push('/notifications'),
+                ),
+                const _Hairline(),
+                _MenuRow(
                   icon: Icons.receipt_long_rounded,
                   color: PoruaColors.royalBlue,
                   title: l10n.feesTitle,

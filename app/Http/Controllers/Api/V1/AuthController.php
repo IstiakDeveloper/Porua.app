@@ -198,7 +198,17 @@ class AuthController extends Controller
 
     public function logout(Request $request): JsonResponse
     {
-        $request->user()?->currentAccessToken()?->delete();
+        $user = $request->user();
+        $token = $user?->currentAccessToken();
+
+        if ($user && $token && \Illuminate\Support\Facades\Schema::hasTable('mobile_device_tokens')) {
+            \App\Models\MobileDeviceToken::query()
+                ->where('user_id', $user->id)
+                ->where('personal_access_token_id', $token->id)
+                ->delete();
+        }
+
+        $token?->delete();
 
         return response()->json([
             'data' => ['revoked' => true],
@@ -212,6 +222,9 @@ class AuthController extends Controller
     public function logoutAll(Request $request): JsonResponse
     {
         $user = $request->user();
+        if (\Illuminate\Support\Facades\Schema::hasTable('mobile_device_tokens')) {
+            \App\Models\MobileDeviceToken::query()->where('user_id', $user->id)->delete();
+        }
         $user->tokens()->delete();
         $user->logoutAllDevices();
 

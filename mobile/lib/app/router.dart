@@ -9,6 +9,7 @@ import '../features/fees/fees_screen.dart';
 import '../features/home/home_screen.dart';
 import '../features/institution/institution_select_screen.dart';
 import '../features/more/calendar_and_library_screens.dart';
+import '../features/notifications/notifications_screen.dart';
 import '../features/notices/notices_screen.dart';
 import '../features/results/results_screen.dart';
 import '../features/settings/settings_screen.dart';
@@ -108,6 +109,10 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/profile',
         builder: (context, state) => const StudentProfileScreen(),
+      ),
+      GoRoute(
+        path: '/notifications',
+        builder: (context, state) => const NotificationsScreen(),
       ),
     ],
   );

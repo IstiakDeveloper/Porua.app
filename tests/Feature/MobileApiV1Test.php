@@ -49,6 +49,7 @@ final class MobileApiV1Test extends TestCase
             '027d_create_transactions_table',
             '028_create_fee_collections_table',
             '032_create_notices_table',
+            '034_create_notifications_table',
             '036_create_settings_table',
             '037_create_activity_logs_table',
             '2025_12_15_073508_create_student_parent_pivot_table',
@@ -56,6 +57,7 @@ final class MobileApiV1Test extends TestCase
             '2026_11_10_235500_add_username_to_users_table',
             '2026_12_09_000001_create_personal_access_tokens_table',
             '2026_12_09_000002_create_mobile_activation_tokens_table',
+            '2026_12_09_000003_create_mobile_device_tokens_table',
         ] as $migration) {
             (require database_path("migrations/{$migration}.php"))->up();
         }
@@ -507,5 +509,108 @@ final class MobileApiV1Test extends TestCase
             ->assertOk();
 
         $this->assertDatabaseCount('personal_access_tokens', 0);
+    }
+
+    public function test_notifications_inbox_triggers_and_device_token_cleanup(): void
+    {
+        \Illuminate\Support\Facades\Queue::fake();
+
+        $studentUser = User::factory()->create([
+            'username' => 'notif_student',
+            'password' => Hash::make('secret123'),
+            'status' => 'active',
+        ]);
+        $studentUser->roles()->attach($this->studentRole->id);
+
+        $student = Student::create([
+            'user_id' => $studentUser->id,
+            'academic_year_id' => 1,
+            'class_id' => 1,
+            'section_id' => 1,
+            'admission_number' => 'ADM-301',
+            'first_name' => 'Tariq',
+            'last_name' => 'Hasan',
+            'gender' => 'male',
+            'date_of_birth' => '2014-01-01',
+            'admission_date' => '2026-01-01',
+            'present_address' => 'Dhaka',
+            'status' => 'active',
+        ]);
+
+        // Triggers: attendance + fee + notice
+        StudentAttendance::create([
+            'student_id' => $student->id,
+            'class_id' => 1,
+            'section_id' => 1,
+            'academic_year_id' => 1,
+            'date' => '2026-12-09',
+            'status' => 'present',
+        ]);
+
+        FeeCollection::create([
+            'receipt_number' => 'RCP-20261209-0099',
+            'student_id' => $student->id,
+            'fee_type_id' => 1,
+            'academic_year_id' => 1,
+            'month' => 12,
+            'year' => 2026,
+            'amount' => 1200,
+            'total_amount' => 1200,
+            'paid_amount' => 1200,
+            'payment_date' => '2026-12-09',
+            'payment_method' => 'cash',
+            'status' => 'paid',
+            'collected_by' => $studentUser->id,
+        ]);
+
+        $token = $this->postJson('/api/v1/auth/login', [
+            'login' => 'ADM-301',
+            'password' => 'secret123',
+        ])->json('data.token');
+
+        // Register push token
+        $this->withToken($token)
+            ->postJson('/api/v1/devices/push-token', [
+                'fcm_token' => 'fcm-test-token-123',
+                'platform' => 'android',
+                'locale' => 'bn',
+            ])
+            ->assertOk()
+            ->assertJsonPath('data.registered', true);
+
+        $this->assertDatabaseHas('mobile_device_tokens', [
+            'user_id' => $studentUser->id,
+            'fcm_token' => 'fcm-test-token-123',
+        ]);
+
+        // Fetch inbox
+        $inbox = $this->withToken($token)
+            ->getJson('/api/v1/notifications')
+            ->assertOk()
+            ->assertJsonPath('unread_count', 2)
+            ->assertJsonCount(2, 'data');
+
+        $firstId = $inbox->json('data.0.id');
+
+        $this->withToken($token)
+            ->postJson("/api/v1/notifications/{$firstId}/read")
+            ->assertOk()
+            ->assertJsonPath('data.is_read', true);
+
+        $this->withToken($token)
+            ->postJson('/api/v1/notifications/read-all')
+            ->assertOk();
+
+        $this->withToken($token)
+            ->getJson('/api/v1/notifications')
+            ->assertOk()
+            ->assertJsonPath('unread_count', 0);
+
+        // Logout cleans up push token
+        $this->withToken($token)
+            ->deleteJson('/api/v1/auth/session')
+            ->assertOk();
+
+        $this->assertDatabaseCount('mobile_device_tokens', 0);
     }
 }
