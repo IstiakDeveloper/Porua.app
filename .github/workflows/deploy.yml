@@ -223,6 +223,7 @@ jobs:
           echo "Refreshing Laravel cache..."
 
           "$PHP" artisan config:clear
+          "$PHP" artisan route:clear
           "$PHP" artisan view:clear
           "$PHP" artisan cache:clear
 

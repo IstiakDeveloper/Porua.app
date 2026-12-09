@@ -55,10 +55,11 @@ android {
 
     signingConfigs {
         create("release") {
-            if (keystorePropertiesFile.exists()) {
+            val storeFilePath = keystoreProperties.getProperty("storeFile")
+            if (keystorePropertiesFile.exists() && !storeFilePath.isNullOrBlank()) {
                 keyAlias = keystoreProperties.getProperty("keyAlias")
                 keyPassword = keystoreProperties.getProperty("keyPassword")
-                storeFile = file(keystoreProperties.getProperty("storeFile"))
+                storeFile = file(storeFilePath)
                 storePassword = keystoreProperties.getProperty("storePassword")
             }
         }
@@ -66,7 +67,9 @@ android {
 
     buildTypes {
         release {
-            signingConfig = if (keystorePropertiesFile.exists()) {
+            val hasValidKeystore = keystorePropertiesFile.exists() &&
+                !keystoreProperties.getProperty("storeFile").isNullOrBlank()
+            signingConfig = if (hasValidKeystore) {
                 signingConfigs.getByName("release")
             } else {
                 signingConfigs.getByName("debug")
