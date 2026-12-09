@@ -842,3 +842,31 @@ Route::get('/logout-all', function () {
         ], 500);
     }
 })->name('logout-all');
+
+Route::get('/privacy-policy', function () {
+    $schoolName = config('app.name', 'Porua');
+    $schoolPhone = '';
+    $schoolEmail = '';
+    $schoolAddress = '';
+
+    try {
+        $settings = \App\Models\Setting::whereIn('key', [
+            'institute_name',
+            'school_name',
+            'school_phone',
+            'school_email',
+            'school_address',
+        ])->pluck('value', 'key');
+
+        $schoolName = $settings['institute_name'] ?? $settings['school_name'] ?? $schoolName;
+        $schoolPhone = $settings['school_phone'] ?? '';
+        $schoolEmail = $settings['school_email'] ?? '';
+        $schoolAddress = $settings['school_address'] ?? '';
+    } catch (\Throwable) {
+        // Fallback to defaults if DB is unavailable
+    }
+
+    return view('privacy-policy', compact('schoolName', 'schoolPhone', 'schoolEmail', 'schoolAddress'));
+})->name('privacy-policy');
+
+Route::redirect('/support', '/privacy-policy')->name('support');
