@@ -23,6 +23,12 @@ class SalaryPaymentController extends Controller
 {
     use CreatesAccountingTransactions;
 
+    public function __construct()
+    {
+        $this->middleware('permission:view_salary,manage_salary')->only(['index', 'show']);
+        $this->middleware('permission:manage_salary')->except(['index', 'show']);
+    }
+
     /**
      * Display a listing of salary payments.
      */

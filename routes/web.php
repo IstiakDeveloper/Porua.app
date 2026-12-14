@@ -204,7 +204,7 @@ Route::middleware('guest')->group(function () {
 // ============================================
 // AUTHENTICATED ROUTES
 // ============================================
-Route::middleware(['auth', 'restrict.admin.mutations'])->group(function () {
+Route::middleware(['auth'])->group(function () {
 
     // Logout
     Route::post('/logout', [LoginController::class, 'logout'])->name('logout');
@@ -215,21 +215,18 @@ Route::middleware(['auth', 'restrict.admin.mutations'])->group(function () {
         ->name('dashboard');
 
     // ============================================
-    // ADMIN ROUTES (User, Role, Permission Management)
+    // ADMIN ROUTES (User, Role, Permission Management - Permission Controlled)
     // ============================================
-    Route::middleware(['role:Super Admin,Admin'])->group(function () {
-        Route::patch('users/{user}/toggle-status', [UserController::class, 'toggleStatus'])->name('users.toggle-status');
-        Route::resource('users', UserController::class);
-        Route::resource('roles', RoleController::class);
-        Route::resource('permissions', PermissionController::class)->only(['index', 'store', 'update', 'destroy']);
-        Route::post('permissions/sync', [PermissionController::class, 'sync'])->name('permissions.sync');
-    });
+    Route::patch('users/{user}/toggle-status', [UserController::class, 'toggleStatus'])->name('users.toggle-status');
+    Route::resource('users', UserController::class);
+    Route::resource('roles', RoleController::class);
+    Route::resource('permissions', PermissionController::class)->only(['index', 'store', 'update', 'destroy']);
+    Route::post('permissions/sync', [PermissionController::class, 'sync'])->name('permissions.sync');
 
     // ============================================
-    // ACADEMIC SETUP (Super Admin & Principal Access)
+    // ACADEMIC SETUP (Permission Controlled)
     // ============================================
-    Route::middleware(['role:Super Admin,Admin,Principal'])->group(function () {
-        Route::resource('academic-years', AcademicYearController::class);
+    Route::resource('academic-years', AcademicYearController::class);
         Route::post('academic-years/{academic_year}/set-current', [AcademicYearController::class, 'setCurrent'])->name('academic-years.set-current');
 
         Route::resource('classes', ClassController::class);
@@ -254,13 +251,11 @@ Route::middleware(['auth', 'restrict.admin.mutations'])->group(function () {
         Route::resource('model-tests', ModelTestController::class);
         Route::get('model-tests/{model_test}/marks', [ModelTestController::class, 'markEntry'])->name('model-tests.marks');
         Route::post('model-tests/{model_test}/marks', [ModelTestController::class, 'saveMarks'])->name('model-tests.save-marks');
-    });
 
     // ============================================
-    // STUDENT MANAGEMENT (Super Admin, Principal, Teacher Access)
+    // STUDENT MANAGEMENT (Permission Controlled)
     // ============================================
-    Route::middleware(['role:Super Admin,Admin,Principal,Teacher'])->group(function () {
-        Route::patch('students/{student}/toggle-status', [StudentController::class, 'toggleStatus'])->name('students.toggle-status');
+    Route::patch('students/{student}/toggle-status', [StudentController::class, 'toggleStatus'])->name('students.toggle-status');
         Route::get('students/{student}/id-card', [StudentController::class, 'printIdCard'])->name('students.id-card');
         Route::resource('students', StudentController::class);
         Route::get('students/sections/{classId}', [StudentController::class, 'getSections'])->name('students.sections');
@@ -275,23 +270,19 @@ Route::middleware(['auth', 'restrict.admin.mutations'])->group(function () {
         Route::post('students/{student}/documents', [StudentDocumentController::class, 'store'])->name('student-documents.store');
         Route::delete('student-documents/{student_document}', [StudentDocumentController::class, 'destroy'])->name('student-documents.destroy');
         Route::get('student-documents/{student_document}/download', [StudentDocumentController::class, 'download'])->name('student-documents.download');
-    });
 
     // ============================================
-    // STUDENT PROMOTION (Super Admin & Principal Only)
+    // STUDENT PROMOTION (Permission Controlled)
     // ============================================
-    Route::middleware(['role:Super Admin,Admin,Principal'])->group(function () {
-        // Custom route must come BEFORE resource route to avoid conflicts
+    // Custom route must come BEFORE resource route to avoid conflicts
         Route::get('student-promotions/students', [StudentPromotionController::class, 'getStudentsForPromotion'])->name('student-promotions.students');
         Route::post('student-promotions/repeat-admission-fees', [StudentPromotionController::class, 'generateRepeatAdmissionFees'])->name('student-promotions.repeat-admission-fees');
         Route::resource('student-promotions', StudentPromotionController::class)->except(['edit', 'update']);
-    });
 
     // ============================================
-    // TEACHER MANAGEMENT (Super Admin & Principal Access)
+    // TEACHER MANAGEMENT (Permission Controlled)
     // ============================================
-    Route::middleware(['role:Super Admin,Admin,Principal'])->group(function () {
-        // Print routes (must be before resource route)
+    // Print routes (must be before resource route)
         Route::get('teachers/{teacher}/print-profile', [TeacherController::class, 'printProfile'])->name('teachers.print-profile');
         Route::get('teachers/{teacher}/print-id-card', [TeacherController::class, 'printIdCard'])->name('teachers.print-id-card');
         Route::patch('teachers/{teacher}/toggle-status', [TeacherController::class, 'toggleStatus'])->name('teachers.toggle-status');
@@ -300,13 +291,11 @@ Route::middleware(['auth', 'restrict.admin.mutations'])->group(function () {
 
         Route::resource('teacher-subjects', TeacherSubjectController::class)->only(['index', 'create', 'store', 'destroy']);
         Route::get('teachers/{teacher}/schedule', [TeacherSubjectController::class, 'teacherSchedule'])->name('teachers.schedule');
-    });
 
     // ============================================
-    // STAFF & SALARY MANAGEMENT (Super Admin & Principal Access)
+    // STAFF & SALARY MANAGEMENT (Permission Controlled)
     // ============================================
-    Route::middleware(['role:Super Admin,Admin,Principal'])->group(function () {
-        Route::resource('staff', StaffController::class);
+    Route::resource('staff', StaffController::class);
         Route::resource('salaries', SalaryController::class);
 
         // Salary Payment routes
@@ -314,7 +303,7 @@ Route::middleware(['auth', 'restrict.admin.mutations'])->group(function () {
         Route::post('salary-payments', [App\Http\Controllers\Salary\SalaryPaymentController::class, 'store'])->name('salary-payments.store');
         Route::post('salary-payments/bulk', [App\Http\Controllers\Salary\SalaryPaymentController::class, 'bulkStore'])->name('salary-payments.bulk');
         Route::post('salary-payments/bulk-change-month', [App\Http\Controllers\Salary\SalaryPaymentController::class, 'bulkChangeMonth'])
-            ->middleware('role:Super Admin')->name('salary-payments.bulk-change-month');
+            ->name('salary-payments.bulk-change-month');
         Route::get('salary-payments/{payment}/edit', [App\Http\Controllers\Salary\SalaryPaymentController::class, 'edit'])->name('salary-payments.edit');
         Route::put('salary-payments/{payment}', [App\Http\Controllers\Salary\SalaryPaymentController::class, 'update'])->name('salary-payments.update');
         Route::get('salary-payments/{payment}', [App\Http\Controllers\Salary\SalaryPaymentController::class, 'show'])->name('salary-payments.show');
@@ -325,13 +314,11 @@ Route::middleware(['auth', 'restrict.admin.mutations'])->group(function () {
         Route::get('provident-fund/{teacher}', [App\Http\Controllers\Salary\ProvidentFundController::class, 'show'])->name('provident-fund.show');
         Route::post('provident-fund/{teacher}/opening-entry', [App\Http\Controllers\Salary\ProvidentFundController::class, 'storeOpeningEntry'])->name('provident-fund.opening-entry');
         Route::post('provident-fund/{teacher}/withdraw', [App\Http\Controllers\Salary\ProvidentFundController::class, 'withdraw'])->name('provident-fund.withdraw');
-    });
 
     // ============================================
-    // ATTENDANCE MANAGEMENT (Super Admin, Principal, Teacher Access)
+    // ATTENDANCE MANAGEMENT (Permission Controlled)
     // ============================================
-    Route::middleware(['role:Super Admin,Admin,Principal,Teacher'])->group(function () {
-        // Custom routes BEFORE resource routes
+    // Custom routes BEFORE resource routes
         Route::get('student-attendance/students', [StudentAttendanceController::class, 'getStudents'])->name('student-attendance.students');
         Route::get('student-attendance/report', [StudentAttendanceController::class, 'report'])->name('student-attendance.report');
         Route::get('student-attendance/calendar', [StudentAttendanceController::class, 'calendar'])->name('student-attendance.calendar');
@@ -357,13 +344,11 @@ Route::middleware(['auth', 'restrict.admin.mutations'])->group(function () {
         Route::post('coaching/attendance/{batch}', [\App\Http\Controllers\Coaching\BatchAttendanceController::class, 'save'])->name('coaching.attendance.save');
         Route::get('coaching/attendance/{batch}/report', [\App\Http\Controllers\Coaching\BatchAttendanceController::class, 'report'])->name('coaching.attendance.report');
         Route::get('coaching/routine', [\App\Http\Controllers\Coaching\BatchRoutineController::class, 'index'])->name('coaching.routine.index');
-    });
 
     // ============================================
-    // LEAVE MANAGEMENT (Super Admin, Admin, Principal Access)
+    // LEAVE MANAGEMENT (Permission Controlled)
     // ============================================
-    Route::middleware(['role:Super Admin,Admin,Principal'])->group(function () {
-        Route::resource('leave-types', LeaveTypeController::class)->except(['create', 'show', 'edit']);
+    Route::resource('leave-types', LeaveTypeController::class)->except(['create', 'show', 'edit']);
         Route::get('leave-applications', [LeaveApplicationController::class, 'index'])->name('leave-applications.index');
         Route::post('leave-applications', [LeaveApplicationController::class, 'store'])->name('leave-applications.store');
         Route::post('leave-applications/{leave_application}/approve', [LeaveApplicationController::class, 'approve'])->name('leave-applications.approve');
@@ -371,24 +356,20 @@ Route::middleware(['auth', 'restrict.admin.mutations'])->group(function () {
         Route::post('leave-applications/{leave_application}/cancel', [LeaveApplicationController::class, 'cancel'])->name('leave-applications.cancel');
         Route::get('leave-reports', [LeaveReportController::class, 'index'])->name('leave-reports.index');
         Route::get('leave-reports/print', [LeaveReportController::class, 'print'])->name('leave-reports.print');
-    });
 
     // ============================================
-    // OTHER STAFF & ATTENDANCE (Super Admin Only)
+    // OTHER STAFF & ATTENDANCE (Permission Controlled)
     // ============================================
-    Route::middleware(['role:Super Admin'])->group(function () {
-        Route::resource('other-staff', OtherStaffController::class);
-        Route::patch('other-staff/{other_staff}/toggle-status', [OtherStaffController::class, 'toggleStatus'])->name('other-staff.toggle-status');
+    Route::resource('other-staff', OtherStaffController::class);
+    Route::patch('other-staff/{other_staff}/toggle-status', [OtherStaffController::class, 'toggleStatus'])->name('other-staff.toggle-status');
 
-        Route::get('other-staff-attendance', [OtherStaffAttendanceController::class, 'index'])->name('other-staff-attendance.index');
-        Route::post('other-staff-attendance', [OtherStaffAttendanceController::class, 'store'])->name('other-staff-attendance.store');
-    });
+    Route::get('other-staff-attendance', [OtherStaffAttendanceController::class, 'index'])->name('other-staff-attendance.index');
+    Route::post('other-staff-attendance', [OtherStaffAttendanceController::class, 'store'])->name('other-staff-attendance.store');
 
     // ============================================
-    // EXAM MANAGEMENT (Super Admin, Principal, Teacher Access)
+    // EXAM MANAGEMENT (Permission Controlled)
     // ============================================
-    Route::middleware(['role:Super Admin,Admin,Principal,Teacher'])->group(function () {
-        Route::resource('exams', ExamController::class);
+    Route::resource('exams', ExamController::class);
         Route::post('exams/{exam}/schedules/bulk', [ExamController::class, 'bulkSchedules'])->name('exams.schedules.bulk');
 
         Route::resource('exam-schedules', ExamScheduleController::class);
@@ -421,16 +402,14 @@ Route::middleware(['auth', 'restrict.admin.mutations'])->group(function () {
 
         Route::post('grade-settings/install', [GradeSettingController::class, 'installNational'])->name('grade-settings.install');
         Route::resource('grade-settings', GradeSettingController::class)->only(['index', 'store', 'update', 'destroy']);
-    });
 
     // Marksheet Print Route (Accessible to authorized Student, Parent, Staff)
     Route::get('results/{result}/print', [ResultController::class, 'printMarksheet'])->name('results.print');
 
     // ============================================
-    // FEE MANAGEMENT (Super Admin, Principal, Accountant Access)
+    // FEE MANAGEMENT (Permission Controlled)
     // ============================================
-    Route::middleware(['role:Super Admin,Admin,Principal,Accountant'])->group(function () {
-        Route::resource('fee-types', FeeTypeController::class)->except(['show']);
+    Route::resource('fee-types', FeeTypeController::class)->except(['show']);
         Route::resource('fee-structures', FeeStructureController::class)->except(['show']);
 
         // Fee collections with auto-generation middleware
@@ -459,23 +438,20 @@ Route::middleware(['auth', 'restrict.admin.mutations'])->group(function () {
         Route::post('overdue-fees/reminder', [\App\Http\Controllers\Fee\OverdueController::class, 'sendReminder'])->name('overdue-fees.reminder');
         Route::post('overdue-fees/bulk-reminder', [\App\Http\Controllers\Fee\OverdueController::class, 'bulkReminder'])->name('overdue-fees.bulk-reminder');
         Route::post('overdue-fees/mark-paid', [\App\Http\Controllers\Fee\OverdueController::class, 'markPaid'])->name('overdue-fees.mark-paid');
-    });
 
     // ============================================
-    // LIBRARY MANAGEMENT (Super Admin, Principal, Librarian Access)
+    // LIBRARY MANAGEMENT (Permission Controlled)
     // ============================================
-    Route::middleware(['role:Super Admin,Admin,Principal,Librarian'])->group(function () {
-        Route::resource('books', BookController::class);
+    Route::resource('books', BookController::class);
 
         Route::resource('book-issues', BookIssueController::class)->except(['edit', 'update']);
         Route::post('book-issues/{book_issue}/return', [BookIssueController::class, 'return'])->name('book-issues.return');
         Route::get('book-issues/overdue', [BookIssueController::class, 'overdueBooks'])->name('book-issues.overdue');
-    });
 
     // ============================================
-    // ACCOUNTING SYSTEM (Super Admin, Principal, Accountant Access)
+    // ACCOUNTING SYSTEM (Permission Controlled)
     // ============================================
-    Route::prefix('accounting')->middleware(['role:Super Admin,Admin,Principal,Accountant'])->group(function () {
+    Route::prefix('accounting')->group(function () {
         Route::get('dashboard', [AccountingDashboardController::class, 'index'])->name('accounting.dashboard');
 
         Route::resource('accounts', AccountController::class)->names([
@@ -553,7 +529,7 @@ Route::middleware(['auth', 'restrict.admin.mutations'])->group(function () {
         Route::delete('welfare-loans/donations/{donation}', [App\Http\Controllers\Accounting\StaffWelfareLoanController::class, 'deleteDonation'])->name('accounting.welfare-loans.donations.destroy');
         Route::post('welfare-loans/installments/{installment}/pay', [App\Http\Controllers\Accounting\StaffWelfareLoanController::class, 'payInstallment'])->name('accounting.welfare-loans.installments.pay');
         Route::post('welfare-loans/{loan}/cancel', [App\Http\Controllers\Accounting\StaffWelfareLoanController::class, 'cancel'])
-            ->middleware('role:Super Admin')->name('accounting.welfare-loans.cancel');
+            ->name('accounting.welfare-loans.cancel');
 
         // Reports
         Route::get('reports/bank-report', [BankReportController::class, 'index'])->name('accounting.reports.bank-report');
@@ -565,10 +541,9 @@ Route::middleware(['auth', 'restrict.admin.mutations'])->group(function () {
     });
 
     // ============================================
-    // COMMUNICATION (All Authenticated Users)
+    // COMMUNICATION (Permission Controlled)
     // ============================================
-    Route::middleware(['role:Super Admin,Admin,Principal,Teacher,Accountant,Librarian,Student,Parent'])->group(function () {
-        Route::resource('notices', NoticeController::class);
+    Route::resource('notices', NoticeController::class);
 
         Route::resource('messages', MessageController::class)->except(['edit', 'update']);
         Route::post('messages/{message}/reply', [MessageController::class, 'reply'])->name('messages.reply');
@@ -586,13 +561,11 @@ Route::middleware(['auth', 'restrict.admin.mutations'])->group(function () {
 
         Route::resource('events', EventController::class);
         Route::get('events/calendar', [EventController::class, 'calendar'])->name('events.calendar');
-    });
 
     // ============================================
-    // REPORTS (Super Admin, Principal, Teacher, Accountant Access)
+    // REPORTS (Permission Controlled)
     // ============================================
-    Route::middleware(['role:Super Admin,Admin,Principal,Teacher,Accountant'])->group(function () {
-        Route::get('reports', [ReportController::class, 'index'])->name('reports.index');
+    Route::get('reports', [ReportController::class, 'index'])->name('reports.index');
         Route::get('reports/attendance', [ReportController::class, 'attendanceReport'])->name('reports.attendance');
         Route::get('reports/fees', [ReportController::class, 'feeReport'])->name('reports.fees');
         Route::get('reports/academic', [ReportController::class, 'academicReport'])->name('reports.academic');
@@ -600,24 +573,17 @@ Route::middleware(['auth', 'restrict.admin.mutations'])->group(function () {
         Route::get('reports/teacher/{teacher}', [ReportController::class, 'teacherReport'])->name('reports.teacher');
         Route::get('reports/class/{class}', [ReportController::class, 'classReport'])->name('reports.class');
         Route::post('reports/export', [ReportController::class, 'exportReport'])->name('reports.export');
-    });
 
     // ============================================
-    // ACTIVITY LOGS (Super Admin Access Only)
+    // ACTIVITY LOGS (Permission Controlled)
     // ============================================
-    Route::middleware(['role:Super Admin'])->group(function () {
-        Route::resource('activity-logs', ActivityLogController::class)->only(['index', 'show', 'destroy']);
-        Route::post('activity-logs/clear', [ActivityLogController::class, 'clear'])->name('activity-logs.clear');
-    });
+    Route::resource('activity-logs', ActivityLogController::class)->only(['index', 'show', 'destroy']);
+    Route::post('activity-logs/clear', [ActivityLogController::class, 'clear'])->name('activity-logs.clear');
 
     // ============================================
-    // SETTINGS (Super Admin & Principal Access)
-    Route::middleware(['role:Super Admin,Admin,Principal'])->group(function () {
-        // Note: Setup wizard routes (/setup GET & POST) are intentionally public
-        // and registered above outside auth middleware to support fresh installation.
-        // OnboardingController handles its own authorization logic.
-
-        Route::get('settings', [SettingController::class, 'index'])->name('settings.index');
+    // SETTINGS (Permission Controlled)
+    // ============================================
+    Route::get('settings', [SettingController::class, 'index'])->name('settings.index');
         Route::post('settings', [SettingController::class, 'update'])->name('settings.update');
         Route::get('settings/general', [SettingController::class, 'general'])->name('settings.general');
         Route::get('settings/academic', [SettingController::class, 'academic'])->name('settings.academic');
@@ -641,7 +607,6 @@ Route::middleware(['auth', 'restrict.admin.mutations'])->group(function () {
         Route::post('holidays', [DeviceSettingController::class, 'storeHoliday'])->name('holidays.store');
         Route::put('holidays/{holiday}', [DeviceSettingController::class, 'updateHoliday'])->name('holidays.update');
         Route::delete('holidays/{holiday}', [DeviceSettingController::class, 'destroyHoliday'])->name('holidays.destroy');
-    });
 
     // ============================================
     // STUDENT PORTAL (Student Access Only)

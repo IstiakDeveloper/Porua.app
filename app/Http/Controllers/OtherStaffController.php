@@ -8,13 +8,17 @@ use Inertia\Inertia;
 
 class OtherStaffController extends Controller
 {
+    public function __construct()
+    {
+        $this->middleware('permission:view_other_staff')->only(['index']);
+        $this->middleware('permission:manage_other_staff')->except(['index']);
+    }
+
     /**
      * Display a listing of other staff.
      */
     public function index(Request $request)
     {
-        abort_unless(auth()->user()?->isSuperAdmin(), 403, 'Unauthorized access. Only Super Admin can access Other Staff module.');
-
         $query = OtherStaff::query();
 
         if ($request->filled('search')) {
@@ -51,8 +55,6 @@ class OtherStaffController extends Controller
      */
     public function store(Request $request)
     {
-        abort_unless(auth()->user()?->isSuperAdmin(), 403, 'Unauthorized access.');
-
         $validated = $request->validate([
             'employee_id' => 'required|string|max:50|unique:other_staff,employee_id',
             'name' => 'required|string|max:255',
@@ -84,8 +86,6 @@ class OtherStaffController extends Controller
      */
     public function update(Request $request, OtherStaff $otherStaff)
     {
-        abort_unless(auth()->user()?->isSuperAdmin(), 403, 'Unauthorized access.');
-
         $validated = $request->validate([
             'employee_id' => 'required|string|max:50|unique:other_staff,employee_id,' . $otherStaff->id,
             'name' => 'required|string|max:255',
@@ -117,8 +117,6 @@ class OtherStaffController extends Controller
      */
     public function destroy(OtherStaff $otherStaff)
     {
-        abort_unless(auth()->user()?->isSuperAdmin(), 403, 'Unauthorized access.');
-
         $otherStaff->delete();
 
         return redirect()->back()->with('success', 'Other Staff member deleted successfully.');
@@ -129,8 +127,6 @@ class OtherStaffController extends Controller
      */
     public function toggleStatus(OtherStaff $otherStaff)
     {
-        abort_unless(auth()->user()?->isSuperAdmin(), 403, 'Unauthorized access.');
-
         $otherStaff->update([
             'status' => $otherStaff->status === 'active' ? 'inactive' : 'active',
         ]);

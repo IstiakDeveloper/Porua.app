@@ -11,7 +11,7 @@ class SettingController extends Controller
 {
     public function index()
     {
-        $this->authorize('view_users');
+        $this->authorize('manage_settings');
 
         $settings = Setting::all()->pluck('value', 'key');
 
@@ -22,7 +22,7 @@ class SettingController extends Controller
 
     public function update(Request $request)
     {
-        $this->authorize('edit_users');
+        $this->authorize('manage_settings');
 
         if ($request->hasFile('school_logo')) {
             $request->validate([
@@ -84,7 +84,7 @@ class SettingController extends Controller
 
     public function general()
     {
-        $this->authorize('view_users');
+        $this->authorize('manage_settings');
 
         $keys = [
             'school_name',
@@ -121,7 +121,7 @@ class SettingController extends Controller
 
     public function academic()
     {
-        $this->authorize('view_users');
+        $this->authorize('manage_settings');
 
         $settings = Setting::whereIn('key', [
             'academic_year_start_month',
@@ -154,7 +154,7 @@ class SettingController extends Controller
 
     public function email()
     {
-        $this->authorize('view_users');
+        $this->authorize('manage_settings');
 
         $settings = Setting::whereIn('key', [
             'email_from_address',
@@ -173,7 +173,7 @@ class SettingController extends Controller
 
     public function notification()
     {
-        $this->authorize('view_users');
+        $this->authorize('manage_settings');
 
         $settings = Setting::whereIn('key', [
             'enable_email_notifications',
@@ -190,14 +190,14 @@ class SettingController extends Controller
 
     public function backup()
     {
-        $this->authorize('view_users');
+        $this->authorize('manage_settings');
 
         return Inertia::render('Settings/Backup');
     }
 
     public function createBackup()
     {
-        $this->authorize('edit_users');
+        $this->authorize('manage_settings');
 
         // Implementation for database backup
         // This would use Laravel's backup functionality or custom implementation

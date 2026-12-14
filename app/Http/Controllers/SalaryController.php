@@ -14,7 +14,7 @@ class SalaryController extends Controller
 {
     public function index(Request $request)
     {
-        $this->authorize('manage_fees');
+        $this->authorize('manage_salary');
 
         $salaries = Salary::with(['employee'])
             ->when($request->employee_type, fn($q) => $q->where('employee_type', $request->employee_type))
@@ -32,7 +32,7 @@ class SalaryController extends Controller
 
     public function create()
     {
-        $this->authorize('manage_fees');
+        $this->authorize('manage_salary');
 
         return Inertia::render('Salaries/Create', [
             'teachers' => Teacher::with('user')->where('status', 'active')->get(),
@@ -42,7 +42,7 @@ class SalaryController extends Controller
 
     public function store(Request $request)
     {
-        $this->authorize('manage_fees');
+        $this->authorize('manage_salary');
 
         $validated = $request->validate([
             'employee_type' => 'required|in:teacher,staff',
@@ -80,7 +80,7 @@ class SalaryController extends Controller
 
     public function show(Salary $salary)
     {
-        $this->authorize('manage_fees');
+        $this->authorize('manage_salary');
 
         $salary->load('employee');
 
@@ -91,7 +91,7 @@ class SalaryController extends Controller
 
     public function edit(Salary $salary)
     {
-        $this->authorize('manage_fees');
+        $this->authorize('manage_salary');
 
         $salary->load('employee');
 
@@ -102,7 +102,7 @@ class SalaryController extends Controller
 
     public function update(Request $request, Salary $salary)
     {
-        $this->authorize('manage_fees');
+        $this->authorize('manage_salary');
 
         $validated = $request->validate([
             'month' => 'required|integer|min:1|max:12',
@@ -127,7 +127,7 @@ class SalaryController extends Controller
 
     public function destroy(Salary $salary)
     {
-        $this->authorize('manage_fees');
+        $this->authorize('manage_salary');
 
         $salary->delete();
 

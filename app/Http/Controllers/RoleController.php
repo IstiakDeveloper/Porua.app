@@ -12,7 +12,7 @@ class RoleController extends Controller
 {
     public function index()
     {
-        $this->authorize('view_users');
+        $this->authorize('view_roles');
 
         $roles = Role::withCount(['users', 'permissions'])->with('permissions')->get();
 
@@ -24,7 +24,7 @@ class RoleController extends Controller
 
     public function create()
     {
-        $this->authorize('create_users');
+        $this->authorize('create_roles');
 
         $permissions = Permission::all();
 
@@ -35,7 +35,7 @@ class RoleController extends Controller
 
     public function store(Request $request)
     {
-        $this->authorize('create_users');
+        $this->authorize('create_roles');
 
         $validated = $request->validate([
             'name' => 'required|string|max:255|unique:roles',
@@ -62,7 +62,7 @@ class RoleController extends Controller
 
     public function show(Role $role)
     {
-        $this->authorize('view_users');
+        $this->authorize('view_roles');
 
         $role->load(['permissions', 'users' => fn ($q) => $q->latest()->take(50)]);
         $role->loadCount('users');
@@ -74,7 +74,7 @@ class RoleController extends Controller
 
     public function edit(Role $role)
     {
-        $this->authorize('edit_users');
+        $this->authorize('edit_roles');
 
         $role->load('permissions');
         $permissions = Permission::all();
@@ -87,7 +87,7 @@ class RoleController extends Controller
 
     public function update(Request $request, Role $role)
     {
-        $this->authorize('edit_users');
+        $this->authorize('edit_roles');
 
         $validated = $request->validate([
             'name' => 'required|string|max:255|unique:roles,name,'.$role->id,
@@ -112,7 +112,7 @@ class RoleController extends Controller
 
     public function destroy(Role $role)
     {
-        $this->authorize('delete_users');
+        $this->authorize('delete_roles');
 
         if ($role->users()->count() > 0) {
             return back()->with('error', 'Cannot delete role with assigned users');

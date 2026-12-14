@@ -1,6 +1,6 @@
 export interface Auth {
     user: User | null;
-    /** Super Admin only; Admin role is view/create without editing or deleting records */
+    permissions?: string[];
     can_edit_or_delete?: boolean;
 }
 

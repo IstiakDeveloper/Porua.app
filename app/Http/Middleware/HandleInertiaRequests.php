@@ -99,6 +99,11 @@ class HandleInertiaRequests extends Middleware
             // Keep default fallback
         }
 
+        $user = $request->user();
+        if ($user) {
+            $user->loadMissing('roles.permissions');
+        }
+
         return [
             ...parent::share($request),
             'postingToday' => Inertia::always(now(config('app.timezone'))->toDateString()),
@@ -106,15 +111,16 @@ class HandleInertiaRequests extends Middleware
             'institute' => $institute,
             'quote' => ['message' => trim($message), 'author' => trim($author)],
             'auth' => [
-                'user' => $request->user() ? [
-                    'id' => $request->user()->id,
-                    'name' => $request->user()->name,
-                    'email' => $request->user()->email,
-                    'user_type' => $request->user()->user_type,
-                    'roles' => $request->user()->roles,
-                    'is_super_admin' => $request->user()->isSuperAdmin(),
+                'user' => $user ? [
+                    'id' => $user->id,
+                    'name' => $user->name,
+                    'email' => $user->email,
+                    'user_type' => $user->user_type,
+                    'roles' => $user->roles,
+                    'is_super_admin' => $user->isSuperAdmin(),
                 ] : null,
-                'can_edit_or_delete' => $request->user()?->canEditOrDeleteRecords() ?? false,
+                'permissions' => $user ? $user->getPermissionSlugs() : [],
+                'can_edit_or_delete' => $user?->canEditOrDeleteRecords() ?? false,
             ],
             'flash' => [
                 'success' => $request->session()->get('success'),
@@ -149,7 +155,12 @@ class HandleInertiaRequests extends Middleware
                     ->whereNull('read_at')
                     ->count();
 
-                return [
+                $user = $request->user();
+        if ($user) {
+            $user->loadMissing('roles.permissions');
+        }
+
+        return [
                     'urgentNotices' => $urgentNotices,
                     'unreadMessages' => $unreadMessages,
                 ];

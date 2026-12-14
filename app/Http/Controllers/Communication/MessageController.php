@@ -10,6 +10,11 @@ use Inertia\Inertia;
 
 class MessageController extends Controller
 {
+    public function __construct()
+    {
+        $this->middleware('permission:send_messages');
+    }
+
     public function index(Request $request)
     {
         $userId = auth()->id();

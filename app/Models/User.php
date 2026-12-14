@@ -232,10 +232,21 @@ class User extends Authenticatable
     }
 
     /**
-     * Only Super Admin may change or remove existing records (Admin role is view/create only).
+     * Check if the user has permission to edit or delete records.
+     * Super Admin has full access; other roles are governed by their assigned permissions.
      */
     public function canEditOrDeleteRecords(): bool
     {
-        return $this->isSuperAdmin();
+        if ($this->isSuperAdmin()) {
+            return true;
+        }
+
+        return $this->permissions()->contains(function ($permission) {
+            $slug = str_replace('-', '_', (string) $permission->slug);
+
+            return str_starts_with($slug, 'edit_')
+                || str_starts_with($slug, 'delete_')
+                || str_starts_with($slug, 'manage_');
+        });
     }
 }

@@ -58,6 +58,7 @@ interface User {
     id: number;
     name: string;
     email: string;
+    is_super_admin?: boolean;
     roles?: Array<{ name: string }>;
 }
 
@@ -66,6 +67,7 @@ interface MenuItem {
     href?: string;
     icon: React.ReactNode;
     roles?: string[];
+    permissions?: string[];
     modes?: Array<'school' | 'coaching' | 'hybrid'>;
     children?: MenuItem[];
 }
@@ -73,6 +75,7 @@ interface MenuItem {
 export interface MenuCategory {
     title?: string;
     roles?: string[];
+    permissions?: string[];
     modes?: Array<'school' | 'coaching' | 'hybrid'>;
     items: MenuItem[];
 }
@@ -82,7 +85,7 @@ const iconClass = 'w-4 h-4 shrink-0';
 const getMenuCategories = (t: Terminology): MenuCategory[] => [
     {
         items: [
-            { name: 'Dashboard', href: '/dashboard', icon: <LayoutDashboard className={iconClass} />, roles: ['Super Admin', 'Admin', 'Principal'] },
+            { name: 'Dashboard', href: '/dashboard', icon: <LayoutDashboard className={iconClass} />, roles: ['!Teacher', '!Student', '!Parent'] },
             { name: 'Dashboard', href: '/teacher/dashboard', icon: <LayoutDashboard className={iconClass} />, roles: ['Teacher'] },
             { name: 'Dashboard', href: '/student/dashboard', icon: <LayoutDashboard className={iconClass} />, roles: ['Student'] },
             { name: 'Dashboard', href: '/parent/dashboard', icon: <LayoutDashboard className={iconClass} />, roles: ['Parent'] },
@@ -94,81 +97,74 @@ const getMenuCategories = (t: Terminology): MenuCategory[] => [
             {
                 name: t.isCoaching ? 'Courses & Batches' : (t.isHybrid ? 'Academic & Coaching' : 'Academic'),
                 icon: <BookOpen className={iconClass} />,
-                roles: ['Super Admin', 'Admin', 'Principal'],
                 children: [
-                    { name: t.sessionsLabel, href: '/academic-years', icon: <Calendar className={iconClass} />, roles: ['Super Admin', 'Admin', 'Principal'] },
-                    { name: t.isHybrid ? 'Classes (School)' : t.classesLabel, href: '/classes', icon: <Layers className={iconClass} />, roles: ['Super Admin', 'Admin', 'Principal'], modes: ['school', 'hybrid'] },
-                    { name: t.isHybrid ? 'Sections (School)' : t.sectionsLabel, href: '/sections', icon: <LayoutList className={iconClass} />, roles: ['Super Admin', 'Admin', 'Principal'], modes: ['school', 'hybrid'] },
-                    { name: t.isHybrid ? 'Courses (Coaching)' : 'Courses', href: '/courses', icon: <BookCopy className={iconClass} />, roles: ['Super Admin', 'Admin', 'Principal'], modes: ['coaching', 'hybrid'] },
-                    { name: t.isHybrid ? 'Batches (Coaching)' : 'Batches', href: '/batches', icon: <LayoutList className={iconClass} />, roles: ['Super Admin', 'Admin', 'Principal'], modes: ['coaching', 'hybrid'] },
-                    { name: 'Class Routine', href: '/coaching/routine', icon: <CalendarDays className={iconClass} />, roles: ['Super Admin', 'Admin', 'Principal', 'Teacher'], modes: ['coaching', 'hybrid'] },
-                    { name: t.subjectsLabel, href: '/subjects', icon: <BookMarked className={iconClass} />, roles: ['Super Admin', 'Admin', 'Principal'] },
+                    { name: t.sessionsLabel, href: '/academic-years', icon: <Calendar className={iconClass} />, permissions: ['view_classes', 'create_classes', 'edit_classes', 'delete_classes'] },
+                    { name: t.isHybrid ? 'Classes (School)' : t.classesLabel, href: '/classes', icon: <Layers className={iconClass} />, permissions: ['view_classes', 'create_classes', 'edit_classes', 'delete_classes'], modes: ['school', 'hybrid'] },
+                    { name: t.isHybrid ? 'Sections (School)' : t.sectionsLabel, href: '/sections', icon: <LayoutList className={iconClass} />, permissions: ['view_classes', 'create_classes', 'edit_classes', 'delete_classes'], modes: ['school', 'hybrid'] },
+                    { name: t.isHybrid ? 'Courses (Coaching)' : 'Courses', href: '/courses', icon: <BookCopy className={iconClass} />, permissions: ['view_courses', 'create_courses', 'edit_courses', 'delete_courses'], modes: ['coaching', 'hybrid'] },
+                    { name: t.isHybrid ? 'Batches (Coaching)' : 'Batches', href: '/batches', icon: <LayoutList className={iconClass} />, permissions: ['view_batches', 'create_batches', 'edit_batches', 'delete_batches'], modes: ['coaching', 'hybrid'] },
+                    { name: 'Class Routine', href: '/coaching/routine', icon: <CalendarDays className={iconClass} />, permissions: ['view_coaching_routine', 'view_batches'], modes: ['coaching', 'hybrid'] },
+                    { name: t.subjectsLabel, href: '/subjects', icon: <BookMarked className={iconClass} />, permissions: ['view_subjects', 'create_subjects', 'edit_subjects', 'delete_subjects'] },
                 ],
             },
             {
                 name: t.studentsLabel,
                 icon: <GraduationCap className={iconClass} />,
-                roles: ['Super Admin', 'Admin', 'Principal', 'Teacher'],
                 children: [
-                    { name: `All ${t.studentsLabel}`, href: '/students', icon: <GraduationCap className={iconClass} />, roles: ['Super Admin', 'Admin', 'Principal'] },
+                    { name: `All ${t.studentsLabel}`, href: '/students', icon: <GraduationCap className={iconClass} />, permissions: ['view_students', 'create_students', 'edit_students', 'delete_students'] },
                     { name: `My ${t.studentsLabel}`, href: '/teacher/students', icon: <Users className={iconClass} />, roles: ['Teacher'] },
-                    { name: t.promotionLabel, href: '/student-promotions', icon: <ArrowLeftRight className={iconClass} />, roles: ['Super Admin', 'Admin', 'Principal'], modes: ['school', 'hybrid'] },
-                    { name: 'Parents', href: '/student-parents', icon: <UserCircle2 className={iconClass} />, roles: ['Super Admin', 'Admin', 'Principal'] },
+                    { name: t.promotionLabel, href: '/student-promotions', icon: <ArrowLeftRight className={iconClass} />, permissions: ['promote_students', 'edit_students'], modes: ['school', 'hybrid'] },
+                    { name: 'Parents', href: '/student-parents', icon: <UserCircle2 className={iconClass} />, permissions: ['view_students', 'create_students', 'edit_students'] },
                 ],
             },
             {
                 name: 'Exams',
                 icon: <FileText className={iconClass} />,
-                roles: ['Super Admin', 'Admin', 'Principal', 'Teacher'],
                 children: [
-                    { name: 'All Exams', href: '/exams', icon: <FileText className={iconClass} />, roles: ['Super Admin', 'Admin', 'Principal'] },
-                    { name: 'Model Tests & Quizzes', href: '/model-tests', icon: <Award className={iconClass} />, roles: ['Super Admin', 'Admin', 'Principal', 'Teacher'], modes: ['coaching', 'hybrid'] },
+                    { name: 'All Exams', href: '/exams', icon: <FileText className={iconClass} />, permissions: ['manage_exams', 'view_exams', 'create_exams', 'edit_exams'] },
+                    { name: 'Model Tests & Quizzes', href: '/model-tests', icon: <Award className={iconClass} />, permissions: ['view_model_tests', 'manage_model_tests'], modes: ['coaching', 'hybrid'] },
                     { name: 'My Exams', href: '/teacher/exams', icon: <BookCopy className={iconClass} />, roles: ['Teacher'] },
-                    { name: 'Schedules', href: '/exam-schedules', icon: <Calendar className={iconClass} />, roles: ['Super Admin', 'Admin', 'Principal'] },
-                    { name: 'Marks', href: '/marks', icon: <PenLine className={iconClass} />, roles: ['Super Admin', 'Admin', 'Principal'] },
-                    { name: 'Grade Scale', href: '/grade-settings', icon: <Award className={iconClass} />, roles: ['Super Admin', 'Admin', 'Principal'] },
-                    { name: 'Results', href: '/results', icon: <Trophy className={iconClass} />, roles: ['Super Admin', 'Admin', 'Principal'] },
-                    { name: 'Rechecks', href: '/mark-rechecks', icon: <PenLine className={iconClass} />, roles: ['Super Admin', 'Admin', 'Principal'] },
+                    { name: 'Schedules', href: '/exam-schedules', icon: <Calendar className={iconClass} />, permissions: ['manage_exams', 'view_exams'] },
+                    { name: 'Marks', href: '/marks', icon: <PenLine className={iconClass} />, permissions: ['manage_exams', 'view_marks', 'enter_marks', 'edit_marks'] },
+                    { name: 'Grade Scale', href: '/grade-settings', icon: <Award className={iconClass} />, permissions: ['manage_exams'] },
+                    { name: 'Results', href: '/results', icon: <Trophy className={iconClass} />, permissions: ['manage_exams', 'view_results', 'publish_results'] },
+                    { name: 'Rechecks', href: '/mark-rechecks', icon: <PenLine className={iconClass} />, permissions: ['manage_exams', 'edit_marks'] },
                 ],
             },
         ],
     },
     {
         title: 'Employee Management',
-        roles: ['Super Admin', 'Admin', 'Principal', 'Teacher'],
         items: [
             {
                 name: 'Teachers',
                 icon: <GraduationCap className={iconClass} />,
-                roles: ['Super Admin', 'Admin', 'Principal'],
                 children: [
-                    { name: 'All Teachers', href: '/teachers', icon: <GraduationCap className={iconClass} />, roles: ['Super Admin', 'Admin', 'Principal'] },
-                    { name: 'Teacher Subjects', href: '/teacher-subjects', icon: <BookMarked className={iconClass} />, roles: ['Super Admin', 'Admin', 'Principal'] },
+                    { name: 'All Teachers', href: '/teachers', icon: <GraduationCap className={iconClass} />, permissions: ['view_teachers', 'create_teachers', 'edit_teachers', 'delete_teachers'] },
+                    { name: 'Teacher Subjects', href: '/teacher-subjects', icon: <BookMarked className={iconClass} />, permissions: ['view_teachers', 'create_teachers'] },
                 ],
             },
             {
                 name: 'Attendance',
                 icon: <ClipboardCheck className={iconClass} />,
-                roles: ['Super Admin', 'Admin', 'Principal', 'Teacher'],
                 children: [
-                    { name: 'Batch Attendance', href: '/coaching/attendance', icon: <UserCheck className={iconClass} />, roles: ['Super Admin', 'Admin', 'Principal', 'Teacher'], modes: ['coaching', 'hybrid'] },
+                    { name: 'Batch Attendance', href: '/coaching/attendance', icon: <UserCheck className={iconClass} />, permissions: ['view_batch_attendance', 'mark_batch_attendance'], modes: ['coaching', 'hybrid'] },
                     { name: 'View Attendance', href: '/teacher/attendance', icon: <ClipboardList className={iconClass} />, roles: ['Teacher'] },
                     { name: 'My Attendance', href: '/teacher/attendance/my', icon: <UserCheck className={iconClass} />, roles: ['Teacher'] },
-                    { name: 'Daily Attendance', href: '/teacher-attendance', icon: <ClipboardCheck className={iconClass} />, roles: ['Super Admin', 'Admin', 'Principal'] },
-                    { name: 'Monthly View', href: '/teacher-attendance/monthly', icon: <CalendarDays className={iconClass} />, roles: ['Super Admin', 'Admin', 'Principal'] },
-                    { name: 'Attendance Report', href: '/teacher-attendance/report', icon: <FileText className={iconClass} />, roles: ['Super Admin', 'Admin', 'Principal'] },
-                    { name: 'Attendance Sheet Report', href: '/teacher-attendance/sheet-report', icon: <ClipboardList className={iconClass} />, roles: ['Super Admin', 'Admin', 'Principal'] },
-                    { name: 'Device Settings', href: '/device-settings', icon: <Cpu className={iconClass} />, roles: ['Super Admin', 'Admin', 'Principal'] },
+                    { name: 'Daily Attendance', href: '/teacher-attendance', icon: <ClipboardCheck className={iconClass} />, permissions: ['view_attendance', 'mark_attendance'] },
+                    { name: 'Monthly View', href: '/teacher-attendance/monthly', icon: <CalendarDays className={iconClass} />, permissions: ['view_attendance'] },
+                    { name: 'Attendance Report', href: '/teacher-attendance/report', icon: <FileText className={iconClass} />, permissions: ['view_attendance'] },
+                    { name: 'Attendance Sheet Report', href: '/teacher-attendance/sheet-report', icon: <ClipboardList className={iconClass} />, permissions: ['view_attendance'] },
+                    { name: 'Device Settings', href: '/device-settings', icon: <Cpu className={iconClass} />, permissions: ['manage_device_settings'] },
                 ],
             },
             {
                 name: 'Leave Management',
                 icon: <CalendarClock className={iconClass} />,
-                roles: ['Super Admin', 'Admin', 'Principal'],
                 children: [
-                    { name: 'Leave Applications', href: '/leave-applications', icon: <ClipboardList className={iconClass} />, roles: ['Super Admin', 'Admin', 'Principal'] },
-                    { name: 'Leave Types & Quotas', href: '/leave-types', icon: <Tag className={iconClass} />, roles: ['Super Admin', 'Admin'] },
-                    { name: 'Leave Reports', href: '/leave-reports', icon: <FileText className={iconClass} />, roles: ['Super Admin', 'Admin', 'Principal'] },
+                    { name: 'Leave Applications', href: '/leave-applications', icon: <ClipboardList className={iconClass} />, permissions: ['view_leaves', 'apply_leaves', 'approve_leaves'] },
+                    { name: 'Leave Types & Quotas', href: '/leave-types', icon: <Tag className={iconClass} />, permissions: ['manage_leave_types'] },
+                    { name: 'Leave Reports', href: '/leave-reports', icon: <FileText className={iconClass} />, permissions: ['view_leave_reports'] },
                 ],
             },
             {
@@ -180,55 +176,50 @@ const getMenuCategories = (t: Terminology): MenuCategory[] => [
             {
                 name: 'Staff & Salary',
                 icon: <Briefcase className={iconClass} />,
-                roles: ['Super Admin', 'Admin', 'Principal'],
                 children: [
-                    { name: 'Salary Payments', href: '/salary-payments', icon: <DollarSign className={iconClass} />, roles: ['Super Admin', 'Admin', 'Principal'] },
-                    { name: 'Provident Fund', href: '/provident-fund', icon: <Wallet className={iconClass} />, roles: ['Super Admin', 'Admin', 'Principal'] },
+                    { name: 'Salary Payments', href: '/salary-payments', icon: <DollarSign className={iconClass} />, permissions: ['view_salary', 'manage_salary'] },
+                    { name: 'Provident Fund', href: '/provident-fund', icon: <Wallet className={iconClass} />, permissions: ['manage_provident_fund', 'manage_salary'] },
                 ],
             },
             {
                 name: 'Other Staff',
                 icon: <Users className={iconClass} />,
-                roles: ['Super Admin'],
                 children: [
-                    { name: 'All Staff', href: '/other-staff', icon: <Users className={iconClass} />, roles: ['Super Admin'] },
-                    { name: 'Attendance Logs', href: '/other-staff-attendance', icon: <ClipboardCheck className={iconClass} />, roles: ['Super Admin'] },
-                    { name: 'Attendance Calculator', href: '/other-staff-attendance?tab=calculator', icon: <Calculator className={iconClass} />, roles: ['Super Admin'] },
+                    { name: 'All Staff', href: '/other-staff', icon: <Users className={iconClass} />, permissions: ['view_other_staff', 'manage_other_staff'] },
+                    { name: 'Attendance Logs', href: '/other-staff-attendance', icon: <ClipboardCheck className={iconClass} />, permissions: ['view_other_staff', 'mark_staff_attendance'] },
+                    { name: 'Attendance Calculator', href: '/other-staff-attendance?tab=calculator', icon: <Calculator className={iconClass} />, permissions: ['view_other_staff', 'mark_staff_attendance'] },
                 ],
             },
         ],
     },
     {
         title: 'Finance & Accounts',
-        roles: ['Super Admin', 'Admin', 'Principal', 'Accountant'],
         items: [
             {
                 name: 'Fees',
                 icon: <DollarSign className={iconClass} />,
-                roles: ['Super Admin', 'Admin', 'Principal', 'Accountant'],
                 children: [
-                    { name: 'Collect Fee (POS)', href: '/fee-collections/create', icon: <Receipt className={iconClass} />, roles: ['Super Admin', 'Admin', 'Principal', 'Accountant'] },
-                    { name: 'Collections', href: '/fee-collections', icon: <Banknote className={iconClass} />, roles: ['Super Admin', 'Admin', 'Principal', 'Accountant'] },
-                    { name: 'Batch Fees (Coaching)', href: '/coaching/fees', icon: <Layers className={iconClass} />, roles: ['Super Admin', 'Admin', 'Principal', 'Accountant'], modes: ['coaching', 'hybrid'] },
-                    { name: 'Teacher Payouts', href: '/teacher-payouts', icon: <Calculator className={iconClass} />, roles: ['Super Admin', 'Admin', 'Principal', 'Accountant'], modes: ['coaching', 'hybrid'] },
-                    { name: 'Fee Types', href: '/fee-types', icon: <Tag className={iconClass} />, roles: ['Super Admin', 'Admin', 'Principal', 'Accountant'] },
-                    { name: 'Overdue Fees', href: '/overdue-fees', icon: <AlertCircle className={iconClass} />, roles: ['Super Admin', 'Admin', 'Principal', 'Accountant'] },
+                    { name: 'Collect Fee (POS)', href: '/fee-collections/create', icon: <Receipt className={iconClass} />, permissions: ['collect_fees', 'manage_fees'] },
+                    { name: 'Collections', href: '/fee-collections', icon: <Banknote className={iconClass} />, permissions: ['collect_fees', 'manage_fees', 'view_fees'] },
+                    { name: 'Batch Fees (Coaching)', href: '/coaching/fees', icon: <Layers className={iconClass} />, permissions: ['collect_fees', 'manage_fees'], modes: ['coaching', 'hybrid'] },
+                    { name: 'Teacher Payouts', href: '/teacher-payouts', icon: <Calculator className={iconClass} />, permissions: ['view_teacher_payouts', 'manage_teacher_payouts'], modes: ['coaching', 'hybrid'] },
+                    { name: 'Fee Types', href: '/fee-types', icon: <Tag className={iconClass} />, permissions: ['manage_fees', 'create_fee_types'] },
+                    { name: 'Overdue Fees', href: '/overdue-fees', icon: <AlertCircle className={iconClass} />, permissions: ['view_fee_overdues', 'view_fees', 'manage_fees'] },
                 ],
             },
             {
                 name: 'Accounting',
                 icon: <Wallet className={iconClass} />,
-                roles: ['Super Admin', 'Admin', 'Principal', 'Accountant'],
                 children: [
-                    { name: 'Dashboard', href: '/accounting/dashboard', icon: <LayoutDashboard className={iconClass} />, roles: ['Super Admin', 'Admin', 'Principal', 'Accountant'] },
-                    { name: 'Accounts', href: '/accounting/accounts', icon: <Landmark className={iconClass} />, roles: ['Super Admin', 'Admin', 'Principal', 'Accountant'] },
-                    { name: 'Transactions', href: '/accounting/transactions', icon: <ArrowLeftRight className={iconClass} />, roles: ['Super Admin', 'Admin', 'Principal', 'Accountant'] },
-                    { name: 'Fixed Assets', href: '/accounting/fixed-assets', icon: <Building2 className={iconClass} />, roles: ['Super Admin', 'Admin', 'Principal', 'Accountant'] },
-                    { name: 'Investors', href: '/accounting/investors', icon: <UserPlus className={iconClass} />, roles: ['Super Admin', 'Admin', 'Principal', 'Accountant'] },
-                    { name: 'Funds', href: '/accounting/funds', icon: <Briefcase className={iconClass} />, roles: ['Super Admin', 'Admin', 'Principal', 'Accountant'] },
-                    { name: 'Welfare Loans', href: '/accounting/welfare-loans', icon: <HandCoins className={iconClass} />, roles: ['Super Admin', 'Admin', 'Principal', 'Accountant'] },
-                    { name: 'Income Categories', href: '/accounting/income-categories', icon: <TrendingUp className={iconClass} />, roles: ['Super Admin', 'Admin', 'Principal', 'Accountant'] },
-                    { name: 'Expense Categories', href: '/accounting/expense-categories', icon: <TrendingDown className={iconClass} />, roles: ['Super Admin', 'Admin', 'Principal', 'Accountant'] },
+                    { name: 'Dashboard', href: '/accounting/dashboard', icon: <LayoutDashboard className={iconClass} />, permissions: ['manage_accounting'] },
+                    { name: 'Accounts', href: '/accounting/accounts', icon: <Landmark className={iconClass} />, permissions: ['manage_accounting'] },
+                    { name: 'Transactions', href: '/accounting/transactions', icon: <ArrowLeftRight className={iconClass} />, permissions: ['manage_accounting'] },
+                    { name: 'Fixed Assets', href: '/accounting/fixed-assets', icon: <Building2 className={iconClass} />, permissions: ['manage_accounting'] },
+                    { name: 'Investors', href: '/accounting/investors', icon: <UserPlus className={iconClass} />, permissions: ['manage_accounting'] },
+                    { name: 'Funds', href: '/accounting/funds', icon: <Briefcase className={iconClass} />, permissions: ['manage_accounting'] },
+                    { name: 'Welfare Loans', href: '/accounting/welfare-loans', icon: <HandCoins className={iconClass} />, permissions: ['manage_accounting'] },
+                    { name: 'Income Categories', href: '/accounting/income-categories', icon: <TrendingUp className={iconClass} />, permissions: ['manage_accounting'] },
+                    { name: 'Expense Categories', href: '/accounting/expense-categories', icon: <TrendingDown className={iconClass} />, permissions: ['manage_accounting'] },
                 ],
             },
         ],
@@ -272,56 +263,50 @@ const getMenuCategories = (t: Terminology): MenuCategory[] => [
     },
     {
         title: 'Communication & Library',
-        roles: ['Super Admin', 'Admin', 'Principal', 'Teacher', 'Librarian'],
         items: [
             {
                 name: 'Library',
                 icon: <Library className={iconClass} />,
-                roles: ['Super Admin', 'Admin', 'Principal', 'Librarian'],
                 children: [
-                    { name: 'Books', href: '/books', icon: <BookCopy className={iconClass} />, roles: ['Super Admin', 'Admin', 'Principal', 'Librarian'] },
-                    { name: 'Issue/Return', href: '/book-issues', icon: <ArrowLeftRight className={iconClass} />, roles: ['Super Admin', 'Admin', 'Principal', 'Librarian'] },
+                    { name: 'Books', href: '/books', icon: <BookCopy className={iconClass} />, permissions: ['manage_library', 'view_books'] },
+                    { name: 'Issue/Return', href: '/book-issues', icon: <ArrowLeftRight className={iconClass} />, permissions: ['manage_library', 'issue_books', 'return_books'] },
                 ],
             },
-            { name: 'Notices', href: '/notices', icon: <Megaphone className={iconClass} />, roles: ['Super Admin', 'Admin', 'Principal'] },
+            { name: 'Notices', href: '/notices', icon: <Megaphone className={iconClass} />, permissions: ['manage_notices', 'view_notices', 'create_notices'], roles: ['!Teacher', '!Student', '!Parent'] },
             { name: 'Notices', href: '/teacher/notices', icon: <Megaphone className={iconClass} />, roles: ['Teacher'] },
             { name: 'Messages', href: '/teacher/messages', icon: <Bell className={iconClass} />, roles: ['Teacher'] },
         ],
     },
     {
         title: 'Reports & Analytics',
-        roles: ['Super Admin', 'Admin', 'Principal', 'Accountant'],
         items: [
             {
                 name: 'Financial Reports',
                 icon: <BarChart3 className={iconClass} />,
-                roles: ['Super Admin', 'Admin', 'Principal', 'Accountant'],
                 children: [
-                    { name: 'Due Report', href: '/accounting/reports/due-report', icon: <CalendarClock className={iconClass} />, roles: ['Super Admin', 'Admin', 'Principal', 'Accountant'] },
-                    { name: 'Welfare Loan Ledger', href: '/accounting/reports/staff-welfare-loan-ledger', icon: <HandCoins className={iconClass} />, roles: ['Super Admin', 'Admin', 'Principal', 'Accountant'] },
-                    { name: 'Bank Report', href: '/accounting/reports/bank-report', icon: <Landmark className={iconClass} />, roles: ['Super Admin', 'Admin', 'Principal', 'Accountant'] },
-                    { name: 'Receipt Payment', href: '/accounting/reports/receipt-payment', icon: <Receipt className={iconClass} />, roles: ['Super Admin', 'Admin', 'Principal', 'Accountant'] },
-                    { name: 'Income Expenditure', href: '/accounting/reports/income-expenditure', icon: <PieChart className={iconClass} />, roles: ['Super Admin', 'Admin', 'Principal', 'Accountant'] },
-                    { name: 'Balance Sheet', href: '/accounting/reports/balance-sheet', icon: <Scale className={iconClass} />, roles: ['Super Admin', 'Admin', 'Principal', 'Accountant'] },
+                    { name: 'Due Report', href: '/accounting/reports/due-report', icon: <CalendarClock className={iconClass} />, permissions: ['manage_accounting'] },
+                    { name: 'Welfare Loan Ledger', href: '/accounting/reports/staff-welfare-loan-ledger', icon: <HandCoins className={iconClass} />, permissions: ['manage_accounting'] },
+                    { name: 'Bank Report', href: '/accounting/reports/bank-report', icon: <Landmark className={iconClass} />, permissions: ['manage_accounting'] },
+                    { name: 'Receipt Payment', href: '/accounting/reports/receipt-payment', icon: <Receipt className={iconClass} />, permissions: ['manage_accounting'] },
+                    { name: 'Income Expenditure', href: '/accounting/reports/income-expenditure', icon: <PieChart className={iconClass} />, permissions: ['manage_accounting'] },
+                    { name: 'Balance Sheet', href: '/accounting/reports/balance-sheet', icon: <Scale className={iconClass} />, permissions: ['manage_accounting'] },
                 ],
             },
         ],
     },
     {
         title: 'System & Settings',
-        roles: ['Super Admin', 'Admin', 'Principal'],
         items: [
             {
                 name: 'Users',
                 icon: <Users className={iconClass} />,
-                roles: ['Super Admin', 'Admin'],
                 children: [
-                    { name: 'All Users', href: '/users', icon: <Users className={iconClass} />, roles: ['Super Admin', 'Admin'] },
-                    { name: 'Roles', href: '/roles', icon: <ShieldCheck className={iconClass} />, roles: ['Super Admin', 'Admin'] },
-                    { name: 'Permissions', href: '/permissions', icon: <KeyRound className={iconClass} />, roles: ['Super Admin', 'Admin'] },
+                    { name: 'All Users', href: '/users', icon: <Users className={iconClass} />, permissions: ['view_users', 'create_users', 'edit_users', 'delete_users'] },
+                    { name: 'Roles', href: '/roles', icon: <ShieldCheck className={iconClass} />, permissions: ['view_roles', 'create_roles', 'edit_roles', 'delete_roles'] },
+                    { name: 'Permissions', href: '/permissions', icon: <KeyRound className={iconClass} />, permissions: ['manage_permissions'] },
                 ],
             },
-            { name: 'Settings', href: '/settings', icon: <Settings className={iconClass} />, roles: ['Super Admin', 'Admin', 'Principal'] },
+            { name: 'Settings', href: '/settings', icon: <Settings className={iconClass} />, permissions: ['manage_settings'] },
         ],
     },
 ];
@@ -334,33 +319,56 @@ interface SidebarProps {
 export default function Sidebar({ mobileOpen = false, onCloseMobile }: SidebarProps = {}) {
     const institute = useInstitute();
     const terminology = useTerminology();
-    const { url, props } = usePage<{ auth: { user: User } }>();
+    const { url, props } = usePage<{ auth: { user: User; permissions?: string[] } }>();
     const [openMenus, setOpenMenus] = React.useState<string[]>([]);
 
     const user = props.auth?.user;
+    const isSuperAdmin = user?.is_super_admin === true;
     const userRoles = user?.roles?.map(role => role.name) || [];
+    const userPermissions = props.auth?.permissions || [];
 
     const categories = React.useMemo(() => getMenuCategories(terminology), [terminology]);
 
-    const hasAccess = React.useCallback((itemRoles?: string[], itemModes?: Array<'school' | 'coaching' | 'hybrid'>) => {
+    const hasAccess = React.useCallback((
+        itemRoles?: string[],
+        itemModes?: Array<'school' | 'coaching' | 'hybrid'>,
+        itemPermissions?: string[]
+    ) => {
         if (itemModes && itemModes.length > 0 && !itemModes.includes(terminology.instituteType)) {
             return false;
         }
-        if (!itemRoles || itemRoles.length === 0) return true;
-        return itemRoles.some(role => userRoles.includes(role));
-    }, [terminology.instituteType, userRoles]);
+
+        if (itemRoles && itemRoles.length > 0) {
+            const exclusions = itemRoles.filter(r => r.startsWith('!')).map(r => r.slice(1));
+            const inclusions = itemRoles.filter(r => !r.startsWith('!'));
+
+            if (exclusions.some(r => userRoles.includes(r))) {
+                return false;
+            }
+            if (inclusions.length > 0 && !inclusions.some(r => userRoles.includes(r))) {
+                return false;
+            }
+        }
+
+        if (itemPermissions && itemPermissions.length > 0) {
+            if (isSuperAdmin) return true;
+            return itemPermissions.some(perm => userPermissions.includes(perm));
+        }
+
+        return true;
+    }, [terminology.instituteType, userRoles, userPermissions, isSuperAdmin]);
 
     const filteredCategories = React.useMemo(() => {
         return categories
-            .filter(category => hasAccess(category.roles, category.modes))
+            .filter(category => hasAccess(category.roles, category.modes, category.permissions))
             .map(category => {
                 const filteredItems = category.items
-                    .filter(item => hasAccess(item.roles, item.modes))
+                    .filter(item => hasAccess(item.roles, item.modes, item.permissions))
                     .map(item => {
                         if (item.children) {
                             return {
                                 ...item,
-                                children: item.children.filter(child => hasAccess(child.roles, child.modes)),
+                                children: item.children.filter(child => hasAccess(child.roles, child.modes, child.permissions)),
                             };
                         }
                         return item;

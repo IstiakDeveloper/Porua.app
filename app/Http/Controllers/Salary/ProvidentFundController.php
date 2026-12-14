@@ -19,6 +19,11 @@ use Inertia\Inertia;
 class ProvidentFundController extends Controller
 {
     use CreatesAccountingTransactions;
+
+    public function __construct()
+    {
+        $this->middleware('permission:manage_provident_fund,manage_salary');
+    }
     /**
      * Display Provident Fund ledger with all teacher contributions.
      */

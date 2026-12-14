@@ -18,6 +18,12 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class OverdueController extends Controller
 {
+    public function __construct()
+    {
+        $this->middleware('permission:view_fee_overdues,view_fees,manage_fees')->only(['index', 'export']);
+        $this->middleware('permission:manage_fees,collect_fees')->only(['sendReminder', 'bulkReminder', 'markPaid']);
+    }
+
     /**
      * Display all overdue fees with professional pagination, filtering, and stats.
      */

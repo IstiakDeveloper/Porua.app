@@ -11,7 +11,7 @@ class ActivityLogController extends Controller
 {
     public function index(Request $request)
     {
-        $this->authorize('view_users');
+        $this->authorize('view_activity_logs');
 
         $logs = ActivityLog::with('user')
             ->when($request->user_id, fn($q) => $q->where('user_id', $request->user_id))
@@ -30,7 +30,7 @@ class ActivityLogController extends Controller
 
     public function show(ActivityLog $activityLog)
     {
-        $this->authorize('view_users');
+        $this->authorize('view_activity_logs');
 
         $activityLog->load('user');
 
@@ -41,7 +41,7 @@ class ActivityLogController extends Controller
 
     public function destroy(ActivityLog $activityLog)
     {
-        $this->authorize('delete_users');
+        $this->authorize('delete_activity_logs');
 
         $activityLog->delete();
 
@@ -50,7 +50,7 @@ class ActivityLogController extends Controller
 
     public function clear(Request $request)
     {
-        $this->authorize('delete_users');
+        $this->authorize('delete_activity_logs');
 
         $validated = $request->validate([
             'days' => 'nullable|integer|min:1',

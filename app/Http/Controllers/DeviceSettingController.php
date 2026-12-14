@@ -9,6 +9,11 @@ use Inertia\Inertia;
 
 class DeviceSettingController extends Controller
 {
+    public function __construct()
+    {
+        $this->middleware('permission:manage_device_settings');
+    }
+
     /**
      * Display device settings page
      */

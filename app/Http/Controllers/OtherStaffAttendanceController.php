@@ -11,13 +11,17 @@ use Inertia\Inertia;
 
 class OtherStaffAttendanceController extends Controller
 {
+    public function __construct()
+    {
+        $this->middleware('permission:view_other_staff')->only(['index']);
+        $this->middleware('permission:mark_staff_attendance')->only(['store']);
+    }
+
     /**
      * Display daily attendance records and attendance calculator portal.
      */
     public function index(Request $request)
     {
-        abort_unless(auth()->user()?->isSuperAdmin(), 403, 'Unauthorized access. Only Super Admin can access Other Staff Attendance.');
-
         $activeTab = $request->input('tab', 'daily');
 
         $allStaff = OtherStaff::where('status', 'active')->orderBy('name')->get();
@@ -71,8 +75,6 @@ class OtherStaffAttendanceController extends Controller
      */
     public function store(Request $request)
     {
-        abort_unless(auth()->user()?->isSuperAdmin(), 403, 'Unauthorized access.');
-
         $validated = $request->validate([
             'other_staff_id' => 'required|exists:other_staff,id',
             'date' => 'required|date',
