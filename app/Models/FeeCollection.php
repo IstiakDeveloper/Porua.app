@@ -21,6 +21,9 @@ class FeeCollection extends Model
         'student_id',
         'fee_type_id',
         'academic_year_id',
+        'class_id',
+        'section_id',
+        'roll_number',
         'student_promotion_id',
         'account_id',
         'accounting_transaction_id',
@@ -125,9 +128,68 @@ class FeeCollection extends Model
         return max($maxSuffix, $distinct);
     }
 
+    protected static function booted(): void
+    {
+        static::creating(function (FeeCollection $feeCollection): void {
+            if ($feeCollection->class_id !== null || ! $feeCollection->student_id) {
+                return;
+            }
+
+            $snapshot = static::resolvePlacementSnapshot(
+                (int) $feeCollection->student_id,
+                $feeCollection->academic_year_id ? (int) $feeCollection->academic_year_id : null
+            );
+
+            $feeCollection->class_id = $snapshot['class_id'];
+            $feeCollection->section_id = $snapshot['section_id'];
+            $feeCollection->roll_number = $snapshot['roll_number'];
+        });
+    }
+
+    /**
+     * Resolve class/section/roll snapshot for a student and academic year.
+     */
+    public static function resolvePlacementSnapshot(int $studentId, ?int $academicYearId = null): array
+    {
+        if ($academicYearId) {
+            $session = StudentSession::query()
+                ->where('student_id', $studentId)
+                ->where('academic_year_id', $academicYearId)
+                ->first(['class_id', 'section_id', 'roll_number']);
+
+            if ($session && $session->class_id) {
+                return [
+                    'class_id' => $session->class_id,
+                    'section_id' => $session->section_id,
+                    'roll_number' => $session->roll_number,
+                ];
+            }
+        }
+
+        $student = Student::query()
+            ->whereKey($studentId)
+            ->first(['class_id', 'section_id', 'roll_number']);
+
+        return [
+            'class_id' => $student?->class_id,
+            'section_id' => $student?->section_id,
+            'roll_number' => $student?->roll_number,
+        ];
+    }
+
     public function student()
     {
         return $this->belongsTo(Student::class);
+    }
+
+    public function schoolClass()
+    {
+        return $this->belongsTo(SchoolClass::class, 'class_id');
+    }
+
+    public function section()
+    {
+        return $this->belongsTo(Section::class, 'section_id');
     }
 
     public function feeType()
@@ -215,6 +277,72 @@ class FeeCollection extends Model
     public function scopeExcludeCancelled(Builder $query): Builder
     {
         return $query->where('status', '!=', 'cancelled');
+    }
+
+    public function scopeForClass(Builder $query, int $classId): Builder
+    {
+        return $query->where(function (Builder $q) use ($classId) {
+            $q->where('class_id', $classId)
+                ->orWhere(function (Builder $fallback) use ($classId) {
+                    $fallback->whereNull('class_id')
+                        ->whereHas('student', fn (Builder $sq) => $sq->where('class_id', $classId));
+                });
+        });
+    }
+
+    public function scopeForSection(Builder $query, int $sectionId): Builder
+    {
+        return $query->where(function (Builder $q) use ($sectionId) {
+            $q->where('section_id', $sectionId)
+                ->orWhere(function (Builder $fallback) use ($sectionId) {
+                    $fallback->whereNull('class_id')
+                        ->whereHas('student', fn (Builder $sq) => $sq->where('section_id', $sectionId));
+                });
+        });
+    }
+
+    /**
+     * Resolve the historical placement (class, section, roll) for this fee record.
+     * Priority: FeeCollection snapshot -> StudentSession for academic_year_id -> current Student.
+     */
+    public function resolvedPlacement(): array
+    {
+        if ($this->class_id !== null) {
+            return [
+                'class_id' => $this->class_id,
+                'class_name' => $this->schoolClass?->name ?? 'N/A',
+                'section_id' => $this->section_id,
+                'section_name' => $this->section?->name ?? '',
+                'roll_number' => $this->roll_number ?? $this->student?->roll_number,
+            ];
+        }
+
+        if ($this->student_id && $this->academic_year_id) {
+            $session = $this->student?->relationLoaded('sessions')
+                ? $this->student->sessions->firstWhere('academic_year_id', $this->academic_year_id)
+                : StudentSession::with(['schoolClass', 'section'])
+                    ->where('student_id', $this->student_id)
+                    ->where('academic_year_id', $this->academic_year_id)
+                    ->first();
+
+            if ($session && $session->class_id) {
+                return [
+                    'class_id' => $session->class_id,
+                    'class_name' => $session->schoolClass?->name ?? 'N/A',
+                    'section_id' => $session->section_id,
+                    'section_name' => $session->section?->name ?? '',
+                    'roll_number' => $session->roll_number,
+                ];
+            }
+        }
+
+        return [
+            'class_id' => $this->student?->class_id,
+            'class_name' => $this->student?->schoolClass?->name ?? 'N/A',
+            'section_id' => $this->student?->section_id,
+            'section_name' => $this->student?->section?->name ?? '',
+            'roll_number' => $this->student?->roll_number,
+        ];
     }
 
     public function getRemainingAttribute(): float

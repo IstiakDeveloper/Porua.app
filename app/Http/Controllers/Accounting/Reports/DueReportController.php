@@ -192,7 +192,16 @@ class DueReportController extends Controller
      */
     private function buildYearFeeQuery(?AcademicYear $selectedAcademicYear, ?int $monthFrom = null, ?int $monthTo = null): Builder
     {
-        $query = FeeCollection::with(['student.schoolClass', 'student.section', 'student.user', 'feeType'])
+        $query = FeeCollection::with([
+            'student.schoolClass',
+            'student.section',
+            'student.sessions.schoolClass',
+            'student.sessions.section',
+            'student.user',
+            'schoolClass',
+            'section',
+            'feeType',
+        ])
             ->whereHas('student', function (Builder $q) {
                 $q->where('status', 'active');
             })
@@ -225,9 +234,7 @@ class DueReportController extends Controller
     private function applyStudentFilters(Builder $query, ?int $classId, ?int $studentId): Builder
     {
         if ($classId) {
-            $query->whereHas('student', function ($q) use ($classId) {
-                $q->where('class_id', $classId);
-            });
+            $query->forClass($classId);
         }
 
         if ($studentId) {
@@ -486,13 +493,14 @@ class DueReportController extends Controller
             }
 
             ['total' => $total, 'discount' => $discount, 'paid' => $paid, 'due' => $due] = $this->feeAmounts($record);
+            $placement = $record->resolvedPlacement();
 
-            $classKey = (int) ($record->student->class_id ?? 0);
+            $classKey = (int) ($placement['class_id'] ?? 0);
             $studentId = (int) $record->student_id;
 
             if (! isset($classData[$classKey])) {
                 $classData[$classKey] = [
-                    'class_name' => $record->student->schoolClass->name ?? 'Unknown',
+                    'class_name' => $placement['class_name'] !== 'N/A' ? $placement['class_name'] : 'Unknown',
                     'students' => [],
                     'total_gross' => 0.0,
                     'total_discount' => 0.0,
@@ -506,8 +514,8 @@ class DueReportController extends Controller
                     'student_id' => $studentId,
                     'student_id_number' => $record->student->student_id ?? '-',
                     'student_name' => $this->studentDisplayName($record->student),
-                    'roll_number' => $record->student->roll_number ?? '-',
-                    'section' => $record->student->section->name ?? '-',
+                    'roll_number' => $placement['roll_number'] ?? '-',
+                    'section' => $placement['section_name'] !== '' ? $placement['section_name'] : '-',
                     'total_amount' => 0.0,
                     'discount_amount' => 0.0,
                     'paid_amount' => 0.0,
@@ -571,6 +579,7 @@ class DueReportController extends Controller
             }
 
             ['total' => $total, 'discount' => $discount, 'paid' => $paid, 'due' => $due] = $this->feeAmounts($record);
+            $placement = $record->resolvedPlacement();
             $sid = (int) $record->student_id;
 
             if (! isset($studentData[$sid])) {
@@ -578,9 +587,9 @@ class DueReportController extends Controller
                     'student_id' => $sid,
                     'student_id_number' => $record->student->student_id ?? '-',
                     'student_name' => $this->studentDisplayName($record->student),
-                    'roll_number' => $record->student->roll_number ?? '-',
-                    'class_name' => $record->student->schoolClass->name ?? 'Unknown',
-                    'section' => $record->student->section->name ?? '-',
+                    'roll_number' => $placement['roll_number'] ?? '-',
+                    'class_name' => $placement['class_name'] !== 'N/A' ? $placement['class_name'] : 'Unknown',
+                    'section' => $placement['section_name'] !== '' ? $placement['section_name'] : '-',
                     'father_name' => $record->student->father_name ?? '-',
                     'phone' => $record->student->phone ?? $record->student->father_phone ?? '-',
                     'total_amount' => 0.0,

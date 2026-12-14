@@ -124,6 +124,7 @@ class StudentController extends Controller
                 ->orderByDesc('start_date')
                 ->get(),
             'classes' => $classes,
+            'nextAdmissionNumber' => Student::nextAdmissionNumber(),
         ]);
     }
 
@@ -137,7 +138,7 @@ class StudentController extends Controller
             'class_id' => 'required|exists:classes,id',
             'section_id' => 'required|exists:sections,id',
             'parent_id' => 'nullable|exists:users,id',
-            'admission_number' => 'required|string|unique:students',
+            'admission_number' => 'nullable|string|max:20',
             'student_id' => 'nullable|string|unique:students,student_id',
             'form_number' => 'nullable|string|unique:students,form_number',
             'monthly_fee' => 'nullable|numeric',
@@ -247,6 +248,12 @@ class StudentController extends Controller
             $fullName = $validated['first_name'].' '.$validated['last_name'];
 
             $rawAdmission = trim($validated['admission_number'] ?? '');
+            if ($rawAdmission === '' || Student::withTrashed()->where('admission_number', $rawAdmission)->exists()) {
+                $rawAdmission = Student::nextAdmissionNumber(
+                    $validated['admission_date'] ?? null,
+                    (int) ($validated['academic_year_id'] ?? 0)
+                );
+            }
             $cleanAdmission = preg_replace('/[^a-zA-Z0-9]/', '', strtolower($rawAdmission));
 
             // Auto-generate unique email if not provided
@@ -315,7 +322,7 @@ class StudentController extends Controller
                 'class_id' => $validated['class_id'],
                 'section_id' => $validated['section_id'],
                 'parent_id' => $validated['parent_id'] ?? null,
-                'admission_number' => $validated['admission_number'],
+                'admission_number' => $rawAdmission,
                 'student_id' => $validated['student_id'] ?? null,
                 'form_number' => $validated['form_number'] ?? null,
                 'monthly_fee' => $validated['monthly_fee'] ?? null,
@@ -760,7 +767,7 @@ class StudentController extends Controller
                 'class_id' => $validated['class_id'],
                 'section_id' => $validated['section_id'],
                 'parent_id' => $validated['parent_id'] ?? null,
-                'admission_number' => $validated['admission_number'],
+                'admission_number' => $rawAdmission,
                 'student_id' => $validated['student_id'] ?? null,
                 'form_number' => $validated['form_number'] ?? null,
                 'monthly_fee' => $validated['monthly_fee'] ?? null,

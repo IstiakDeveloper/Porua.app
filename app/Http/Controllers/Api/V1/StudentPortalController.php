@@ -601,7 +601,15 @@ class StudentPortalController extends Controller
             ->where('id', $feeId)
             ->where('student_id', $student->id)
             ->visible()
-            ->with(['feeType', 'academicYear', 'collector'])
+            ->with([
+                'feeType',
+                'academicYear',
+                'schoolClass',
+                'section',
+                'student.sessions.schoolClass',
+                'student.sessions.section',
+                'collector',
+            ])
             ->first();
 
         if (! $fee) {
@@ -614,10 +622,15 @@ class StudentPortalController extends Controller
         }
 
         $currency = config('mobile.currency_code', 'BDT');
+        $placement = $fee->resolvedPlacement();
+        $studentSummary = $this->studentSummary($student);
+        $studentSummary['class_name'] = $placement['class_name'];
+        $studentSummary['section_name'] = $placement['section_name'] ?: ($studentSummary['section_name'] ?? 'N/A');
+        $studentSummary['roll_number'] = $placement['roll_number'] ?? ($studentSummary['roll_number'] ?? null);
 
         return response()->json([
             'data' => [
-                'student' => $this->studentSummary($student),
+                'student' => $studentSummary,
                 'receipt' => [
                     'id' => $fee->id,
                     'receipt_number' => $fee->receipt_number,

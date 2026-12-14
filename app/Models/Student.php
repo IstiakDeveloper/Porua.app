@@ -10,6 +10,61 @@ class Student extends Model
 {
     use HasFactory, SoftDeletes;
 
+    /**
+     * Generate the next sequential 6-digit plain admission number (YY + 4-digit sequence, e.g. 260001).
+     */
+    public static function nextAdmissionNumber(?string $admissionDate = null, ?int $academicYearId = null): string
+    {
+        $yearFull = null;
+
+        if ($admissionDate) {
+            try {
+                $yearFull = (int) date('Y', strtotime($admissionDate));
+            } catch (\Throwable) {
+                $yearFull = null;
+            }
+        }
+
+        if (! $yearFull && $academicYearId) {
+            $academicYear = AcademicYear::query()->find($academicYearId, ['start_date', 'name']);
+            if ($academicYear?->start_date) {
+                $yearFull = (int) date('Y', strtotime((string) $academicYear->start_date));
+            } elseif ($academicYear && preg_match('/\b(20\d{2})\b/', (string) $academicYear->name, $m)) {
+                $yearFull = (int) $m[1];
+            }
+        }
+
+        if (! $yearFull || $yearFull < 2000) {
+            $yearFull = (int) now()->format('Y');
+        }
+
+        $yy = substr((string) $yearFull, -2);
+
+        $existingNumbers = static::withTrashed()
+            ->where('admission_number', 'like', $yy.'%')
+            ->pluck('admission_number');
+
+        $used = [];
+        $maxSeq = 0;
+
+        foreach ($existingNumbers as $num) {
+            if (preg_match('/^'.preg_quote($yy, '/').'(\d{4})$/', (string) $num, $matches)) {
+                $seq = (int) $matches[1];
+                $used[$seq] = true;
+                if ($seq > $maxSeq) {
+                    $maxSeq = $seq;
+                }
+            }
+        }
+
+        $next = $maxSeq + 1;
+        while (isset($used[$next])) {
+            $next++;
+        }
+
+        return $yy.str_pad((string) $next, 4, '0', STR_PAD_LEFT);
+    }
+
     protected $fillable = [
         'user_id',
         'academic_year_id',

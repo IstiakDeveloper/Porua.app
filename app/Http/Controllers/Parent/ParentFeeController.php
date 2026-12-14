@@ -111,6 +111,10 @@ class ParentFeeController extends Controller
             'feeType',
             'student.schoolClass',
             'student.section',
+            'student.sessions.schoolClass',
+            'student.sessions.section',
+            'schoolClass',
+            'section',
             'collector',
         ])->findOrFail($id);
 
@@ -118,15 +122,17 @@ class ParentFeeController extends Controller
             abort(403, 'Unauthorized access.');
         }
 
+        $placement = $feeCollection->resolvedPlacement();
+
         return Inertia::render('Parent/Fees/Show', [
             'feeCollection' => [
                 'id' => $feeCollection->id,
                 'fee_type' => $feeCollection->feeType->name ?? 'N/A',
                 'student_name' => $feeCollection->student->full_name ?? 'N/A',
                 'admission_number' => $feeCollection->student->admission_number ?? '',
-                'roll_number' => $feeCollection->student->roll_number ?? '',
-                'class_name' => $feeCollection->student->schoolClass->name ?? 'N/A',
-                'section_name' => $feeCollection->student->section->name ?? 'N/A',
+                'roll_number' => $placement['roll_number'] ?? '',
+                'class_name' => $placement['class_name'],
+                'section_name' => $placement['section_name'] ?: 'N/A',
                 'amount' => (float) $feeCollection->total_amount,
                 'paid_amount' => (float) $feeCollection->paid_amount,
                 'discount' => (float) ($feeCollection->discount ?? 0),
@@ -153,12 +159,18 @@ class ParentFeeController extends Controller
             'feeType',
             'student.schoolClass',
             'student.section',
+            'student.sessions.schoolClass',
+            'student.sessions.section',
+            'schoolClass',
+            'section',
             'collector',
         ])->findOrFail($id);
 
         if (! ParentPortal::children($parent)->contains('id', $feeCollection->student_id)) {
             abort(403, 'Unauthorized access.');
         }
+
+        $placement = $feeCollection->resolvedPlacement();
 
         // Get all collections sharing this receipt number
         $relatedCollections = collect([$feeCollection]);
@@ -199,9 +211,9 @@ class ParentFeeController extends Controller
                 'id' => $feeCollection->student->id,
                 'full_name' => $feeCollection->student->full_name,
                 'admission_number' => $feeCollection->student->admission_number ?? '',
-                'roll_number' => $feeCollection->student->roll_number ?? '',
-                'class_name' => $feeCollection->student->schoolClass->name ?? 'N/A',
-                'section_name' => $feeCollection->student->section->name ?? 'N/A',
+                'roll_number' => $placement['roll_number'] ?? '',
+                'class_name' => $placement['class_name'],
+                'section_name' => $placement['section_name'] ?: 'N/A',
                 'father_name' => $feeCollection->student->father_name ?? $parent->father_name ?? '',
                 'phone' => $feeCollection->student->phone ?? $parent->phone ?? '',
             ],

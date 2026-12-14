@@ -72,14 +72,26 @@ interface RelatedCollection {
     year: number | null;
 }
 
+interface PlacementSnapshot {
+    class_id?: number | null;
+    class_name: string;
+    section_id?: number | null;
+    section_name: string;
+    roll_number?: string | null;
+}
+
 interface Props {
     collection: Collection;
+    placement?: PlacementSnapshot;
     relatedCollections: RelatedCollection[];
     totalAmount: number;
 }
 
-export default function Receipt({ collection, relatedCollections, totalAmount }: Props) {
+export default function Receipt({ collection, placement, relatedCollections, totalAmount }: Props) {
     const institute = useInstitute();
+    const displayClassName = placement?.class_name || collection.student?.school_class?.name || 'N/A';
+    const displaySectionName = placement?.section_name ?? collection.student?.section?.name ?? '';
+    const displayRollNumber = placement?.roll_number ?? collection.student?.roll_number;
     const handlePrint = () => {
         window.print();
     };
@@ -158,14 +170,14 @@ export default function Receipt({ collection, relatedCollections, totalAmount }:
                     <span className="info-value">
                         {collection.batch 
                             ? `${collection.batch.name}${collection.batch.course ? ` (${collection.batch.course.name})` : ''}`
-                            : `${collection.student?.school_class?.name || 'N/A'}${collection.student?.section?.name ? ` (${collection.student.section.name})` : ''}`
+                            : `${displayClassName}${displaySectionName ? ` (${displaySectionName})` : ''}`
                         }
                     </span>
                 </div>
                 <div className="info-item">
                     <span className="info-label">Roll & ID:</span>
                     <span className="info-value">
-                        {collection.student?.roll_number ? `Roll: ${collection.student.roll_number} | ` : ''}
+                        {displayRollNumber ? `Roll: ${displayRollNumber} | ` : ''}
                         ID: {collection.student?.admission_number}
                     </span>
                 </div>

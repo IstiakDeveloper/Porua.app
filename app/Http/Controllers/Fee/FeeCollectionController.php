@@ -90,6 +90,10 @@ class FeeCollectionController extends Controller
                 'student.user',
                 'student.schoolClass',
                 'student.section',
+                'student.sessions.schoolClass',
+                'student.sessions.section',
+                'schoolClass',
+                'section',
                 'feeType',
             ])
                 ->whereHas('student')
@@ -98,8 +102,8 @@ class FeeCollectionController extends Controller
                     $q->where('status', $request->status);
                 })
                 ->when($request->fee_type_id, fn ($q, $id) => $q->where('fee_type_id', $id))
-                ->when($request->class_id, fn ($q, $cid) => $q->whereHas('student', fn ($sq) => $sq->where('class_id', $cid)))
-                ->when($request->section_id, fn ($q, $sid) => $q->whereHas('student', fn ($sq) => $sq->where('section_id', $sid)))
+                ->when($request->class_id, fn ($q, $cid) => $q->forClass((int) $cid))
+                ->when($request->section_id, fn ($q, $sid) => $q->forSection((int) $sid))
                 ->when($request->search, function ($q, $search) {
                     $q->where(function ($sq) use ($search) {
                         $sq->whereHas('student.user', fn ($u) => $u->where('name', 'like', "%{$search}%"))
@@ -113,15 +117,16 @@ class FeeCollectionController extends Controller
                 $period = ($fee->month && $fee->year)
                     ? Carbon::create($fee->year, $fee->month, 1)->format('M Y')
                     : 'One-time';
+                $placement = $fee->resolvedPlacement();
 
                 return [
                     'id' => $fee->id,
                     'student_id' => $fee->student_id,
                     'student_name' => $fee->student->user->name ?? 'N/A',
                     'admission_number' => $fee->student->admission_number ?? 'N/A',
-                    'roll_number' => $fee->student->roll_number ?? 'N/A',
-                    'class_name' => $fee->student->schoolClass->name ?? 'N/A',
-                    'section_name' => $fee->student->section->name ?? '',
+                    'roll_number' => $placement['roll_number'] ?? 'N/A',
+                    'class_name' => $placement['class_name'],
+                    'section_name' => $placement['section_name'],
                     'fee_type_name' => $fee->feeType->name ?? 'Fee',
                     'period' => $period,
                     'month' => $fee->month,
@@ -141,6 +146,10 @@ class FeeCollectionController extends Controller
                 'student.user',
                 'student.schoolClass',
                 'student.section',
+                'student.sessions.schoolClass',
+                'student.sessions.section',
+                'schoolClass',
+                'section',
                 'feeType',
                 'account',
                 'collector',
@@ -151,8 +160,8 @@ class FeeCollectionController extends Controller
                 ->when($request->fee_type_id, fn ($q, $id) => $q->where('fee_type_id', $id))
                 ->when($dateFrom, fn ($q) => $q->whereDate('payment_date', '>=', $dateFrom))
                 ->when($dateTo, fn ($q) => $q->whereDate('payment_date', '<=', $dateTo))
-                ->when($request->class_id, fn ($q, $cid) => $q->whereHas('student', fn ($sq) => $sq->where('class_id', $cid)))
-                ->when($request->section_id, fn ($q, $sid) => $q->whereHas('student', fn ($sq) => $sq->where('section_id', $sid)))
+                ->when($request->class_id, fn ($q, $cid) => $q->forClass((int) $cid))
+                ->when($request->section_id, fn ($q, $sid) => $q->forSection((int) $sid))
                 ->when($request->search, function ($q, $search) {
                     $q->where(function ($sq) use ($search) {
                         $sq->whereHas('student.user', fn ($u) => $u->where('name', 'like', "%{$search}%"))
@@ -167,6 +176,7 @@ class FeeCollectionController extends Controller
             $groupedReceipts = $paidQuery->groupBy('receipt_number')->map(function ($group) {
                 $sortedGroup = $group->sortByDesc('created_at')->sortByDesc('id');
                 $first = $sortedGroup->first();
+                $placement = $first->resolvedPlacement();
                 $itemsCount = $group->count();
                 $maxId = $group->max('id');
                 $maxCreatedAt = $group->max('created_at');
@@ -186,9 +196,9 @@ class FeeCollectionController extends Controller
                     'receipt_number' => $first->receipt_number,
                     'student_name' => $first->student->user->name ?? 'N/A',
                     'admission_number' => $first->student->admission_number ?? 'N/A',
-                    'roll_number' => $first->student->roll_number ?? 'N/A',
-                    'class_name' => $first->student->schoolClass->name ?? 'N/A',
-                    'section_name' => $first->student->section->name ?? '',
+                    'roll_number' => $placement['roll_number'] ?? 'N/A',
+                    'class_name' => $placement['class_name'],
+                    'section_name' => $placement['section_name'],
                     'fee_items_summary' => $feeNames,
                     'items_count' => $itemsCount,
                     'amount' => (float) $group->sum('amount'),
@@ -404,7 +414,7 @@ class FeeCollectionController extends Controller
                     $feeCount++;
 
                     // Update fee collection - SAME receipt number for all
-                    $fee->update([
+                    $updatePayload = [
                         'receipt_number' => $receiptNumber,
                         'account_id' => $validated['account_id'],
                         'discount' => $feeDiscount,
@@ -415,7 +425,14 @@ class FeeCollectionController extends Controller
                         'status' => 'paid',
                         'remarks' => $validated['remarks'] ?? null,
                         'collected_by' => auth()->id(),
-                    ]);
+                    ];
+                    if ($fee->class_id === null) {
+                        $updatePayload += FeeCollection::resolvePlacementSnapshot(
+                            (int) $fee->student_id,
+                            $fee->academic_year_id ? (int) $fee->academic_year_id : null
+                        );
+                    }
+                    $fee->update($updatePayload);
 
                     FeeCollection::cancelUnpaidDuplicatesForPeriod(
                         $fee->student_id,
@@ -617,7 +634,16 @@ class FeeCollectionController extends Controller
     {
         $this->authorize('manage_fees');
 
-        $feeCollection->load(['student.user', 'student.schoolClass']);
+        $feeCollection->load([
+            'student.user',
+            'student.schoolClass',
+            'student.section',
+            'student.sessions.schoolClass',
+            'student.sessions.section',
+            'schoolClass',
+            'section',
+        ]);
+        $placement = $feeCollection->resolvedPlacement();
 
         $related = FeeCollection::with(['feeType'])
             ->where('receipt_number', $feeCollection->receipt_number)
@@ -647,7 +673,7 @@ class FeeCollectionController extends Controller
             'student' => [
                 'user' => ['name' => $feeCollection->student->user->name ?? 'N/A'],
                 'admission_number' => $feeCollection->student->admission_number ?? 'N/A',
-                'school_class' => ['name' => $feeCollection->student->schoolClass->name ?? 'N/A'],
+                'school_class' => ['name' => $placement['class_name']],
             ],
             'payment_date' => $first->payment_date->format('Y-m-d'),
             'payment_method' => $first->payment_method,
@@ -825,6 +851,10 @@ class FeeCollectionController extends Controller
             'student.user',
             'student.schoolClass',
             'student.section',
+            'student.sessions.schoolClass',
+            'student.sessions.section',
+            'schoolClass',
+            'section',
             'feeType',
             'academicYear',
             'collector',
@@ -838,6 +868,7 @@ class FeeCollectionController extends Controller
 
         return Inertia::render('Fees/Collections/Receipt', [
             'collection' => $feeCollection,
+            'placement' => $feeCollection->resolvedPlacement(),
             'relatedCollections' => $relatedCollections,
             'totalAmount' => $relatedCollections->sum('total_amount'),
         ]);
@@ -1508,7 +1539,14 @@ class FeeCollectionController extends Controller
         );
 
         if ($existingUnpaid) {
-            $existingUnpaid->update($payload);
+            $updatePayload = $payload;
+            if ($existingUnpaid->class_id === null) {
+                $updatePayload += FeeCollection::resolvePlacementSnapshot(
+                    $studentId,
+                    $existingUnpaid->academic_year_id ? (int) $existingUnpaid->academic_year_id : (int) $feeStructure->academic_year_id
+                );
+            }
+            $existingUnpaid->update($updatePayload);
             FeeCollection::cancelUnpaidDuplicatesForPeriod(
                 $studentId,
                 $feeStructure->fee_type_id,

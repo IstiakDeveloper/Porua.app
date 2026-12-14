@@ -116,10 +116,22 @@ class StudentFeeController extends Controller
         $user = Auth::user();
         $student = Student::where('user_id', $user->id)->firstOrFail();
 
-        $fee = FeeCollection::with(['feeType', 'academicYear', 'student', 'collector'])
+        $fee = FeeCollection::with([
+            'feeType',
+            'academicYear',
+            'student.schoolClass',
+            'student.section',
+            'student.sessions.schoolClass',
+            'student.sessions.section',
+            'schoolClass',
+            'section',
+            'collector',
+        ])
             ->where('id', $feeId)
             ->where('student_id', $student->id)
             ->firstOrFail();
+
+        $placement = $fee->resolvedPlacement();
 
         return Inertia::render('Student/Fees/Receipt', [
             'fee' => [
@@ -143,9 +155,9 @@ class StudentFeeController extends Controller
             'student' => [
                 'full_name' => $student->full_name,
                 'admission_number' => $student->admission_number,
-                'roll_number' => $student->roll_number,
-                'class_name' => $student->schoolClass->name ?? 'N/A',
-                'section_name' => $student->section->name ?? 'N/A',
+                'roll_number' => $placement['roll_number'],
+                'class_name' => $placement['class_name'],
+                'section_name' => $placement['section_name'] ?: 'N/A',
                 'father_name' => $student->father_name,
                 'phone' => $student->phone,
             ],

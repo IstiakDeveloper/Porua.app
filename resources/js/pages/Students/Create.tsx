@@ -56,11 +56,12 @@ interface Section {
 interface CreateProps {
     academicYears: AcademicYear[];
     classes: SchoolClass[];
+    nextAdmissionNumber?: string;
 }
 
 type TabKey = 'admission' | 'profile' | 'address' | 'family' | 'history';
 
-export default function Create({ academicYears, classes }: CreateProps) {
+export default function Create({ academicYears, classes, nextAdmissionNumber }: CreateProps) {
     const [currentTab, setCurrentTab] = useState<TabKey>('admission');
 
     const [data, setData] = useState({
@@ -68,7 +69,7 @@ export default function Create({ academicYears, classes }: CreateProps) {
         class_id: '',
         section_id: '',
         parent_id: '',
-        admission_number: '',
+        admission_number: nextAdmissionNumber || '',
         student_id: '',
         form_number: '',
         monthly_fee: '',
@@ -158,15 +159,12 @@ export default function Create({ academicYears, classes }: CreateProps) {
     const [permanentDistricts, setPermanentDistricts] = useState<string[]>(addressData.districtsByDivision['Rajshahi'] || []);
     const [permanentUpazilas, setPermanentUpazilas] = useState<string[]>(addressData.upazilasByDistrict['Naogaon'] || []);
 
-    // Auto-generate admission number
+    // Sync server-provided sequential 6-digit admission number if empty
     useEffect(() => {
-        const generateAdmissionNumber = () => {
-            const year = calendarParts().year;
-            const random = Math.floor(Math.random() * 10000).toString().padStart(4, '0');
-            return `ADM${year}${random}`;
-        };
-        setData(prev => ({ ...prev, admission_number: generateAdmissionNumber() }));
-    }, []);
+        if (!data.admission_number && nextAdmissionNumber) {
+            setData(prev => ({ ...prev, admission_number: nextAdmissionNumber }));
+        }
+    }, [nextAdmissionNumber]);
 
     // Load sections when class changes
     useEffect(() => {
