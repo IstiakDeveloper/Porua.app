@@ -586,7 +586,10 @@ class StudentController extends Controller
 
         return Inertia::render('Students/Edit', [
             'student' => $student,
-            'academicYears' => AcademicYear::where('status', 'active')->get(),
+            'academicYears' => AcademicYear::whereIn('status', ['active', 'upcoming'])
+                ->orderByDesc('is_current')
+                ->orderByDesc('start_date')
+                ->get(),
             'classes' => $classes,
             'sections' => Section::where('class_id', $student->class_id)->get(),
         ]);
@@ -616,7 +619,7 @@ class StudentController extends Controller
             'admission_date' => 'required|date',
 
             // Basic Info
-            'name' => 'required|string|max:255',
+            'name' => 'nullable|string|max:255',
             'first_name' => 'required|string|max:100',
             'last_name' => 'required|string|max:100',
             'first_name_bengali' => 'nullable|string|max:100',
@@ -711,21 +714,17 @@ class StudentController extends Controller
             'photo' => 'nullable|image|mimes:jpeg,png,jpg,gif|max:2048',
         ]);
 
-        // Validate photo separately if uploaded
-        if ($request->hasFile('photo')) {
-            $request->validate([
-                'photo' => 'image|mimes:jpeg,png,jpg,gif|max:2048',
-            ]);
-        }
-
         DB::beginTransaction();
         try {
             // Update user
+            $fullName = !empty($validated['name'])
+                ? $validated['name']
+                : trim($validated['first_name'].' '.$validated['last_name']);
             $email = !empty($validated['email']) ? $validated['email'] : $student->user->email;
             $student->user->update([
-                'name' => $validated['name'],
+                'name' => $fullName,
                 'email' => $email,
-                'phone' => $validated['phone'],
+                'phone' => $validated['phone'] ?? null,
             ]);
 
             \Log::info('User updated successfully');

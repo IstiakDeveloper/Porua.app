@@ -22,7 +22,8 @@ import {
     ChevronLeft,
     ChevronRight,
     RefreshCw,
-    BookOpen
+    BookOpen,
+    AlertCircle
 } from 'lucide-react';
 import axios from 'axios';
 import addressData from '@/data/bangladeshAddresses.json';
@@ -364,15 +365,19 @@ export default function Edit({ student, academicYears, classes, sections: initia
 
         const formData = new FormData();
         formData.append('_method', 'PUT');
-        Object.entries(data).forEach(([key, value]) => {
+        const payload = {
+            ...data,
+            name: `${data.first_name} ${data.last_name}`.trim(),
+        };
+        Object.entries(payload).forEach(([key, value]) => {
             if (key === 'photo') {
                 if (value) {
                     formData.append(key, value as File);
                 }
-            } else if (value !== null && value !== '' && typeof value !== 'boolean') {
-                formData.append(key, value.toString());
             } else if (typeof value === 'boolean') {
                 formData.append(key, value ? '1' : '0');
+            } else if (value !== null && value !== undefined) {
+                formData.append(key, value.toString());
             }
         });
 
@@ -583,9 +588,12 @@ export default function Edit({ student, academicYears, classes, sections: initia
                                     </div>
 
                                     <div>
-                                        <label className="block text-xs font-medium text-slate-700 mb-1">Admission Date</label>
+                                        <label className="block text-xs font-medium text-slate-700 mb-1">
+                                            Admission Date <span className="text-red-500">*</span>
+                                        </label>
                                         <input
                                             type="date"
+                                            required
                                             value={data.admission_date}
                                             onChange={(e) => setData({ ...data, admission_date: e.target.value })}
                                             className="w-full text-xs py-2 px-3 border border-slate-200 rounded-lg focus:ring-2 focus:ring-indigo-100 focus:border-indigo-400 bg-white"
@@ -654,9 +662,12 @@ export default function Edit({ student, academicYears, classes, sections: initia
                                     </div>
 
                                     <div>
-                                        <label className="block text-xs font-medium text-slate-700 mb-1">Date of Birth</label>
+                                        <label className="block text-xs font-medium text-slate-700 mb-1">
+                                            Date of Birth <span className="text-red-500">*</span>
+                                        </label>
                                         <input
                                             type="date"
+                                            required
                                             value={data.date_of_birth}
                                             onChange={(e) => setData({ ...data, date_of_birth: e.target.value })}
                                             className="w-full text-xs py-2 px-3 border border-slate-200 rounded-lg focus:ring-2 focus:ring-indigo-100 focus:border-indigo-400 bg-white"
