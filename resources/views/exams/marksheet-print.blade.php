@@ -100,23 +100,18 @@
             <div class="exam-line">{{ $result->exam->name ?? 'Examination' }} · Session {{ $session }}</div>
 
             <table class="meta">
+                {{-- Temporarily hidden: Father, Mother, Date of birth, Gender, Attendance --}}
                 <tr>
                     <td><span class="k">Student</span><span class="v">{{ $student->full_name }}</span></td>
-                    <td><span class="k">Father</span><span class="v">{{ $father }}</span></td>
-                    <td><span class="k">Mother</span><span class="v">{{ $mother }}</span></td>
-                    <td><span class="k">Date of birth</span><span class="v">{{ $dob }}</span></td>
-                </tr>
-                <tr>
                     <td><span class="k">Class / Section</span><span class="v">{{ $student->schoolClass->name ?? '—' }} / {{ $student->section->name ?? '—' }}</span></td>
                     <td><span class="k">Roll</span><span class="v">{{ $student->roll_number ?: '—' }}</span></td>
                     <td><span class="k">Admission no.</span><span class="v">{{ $student->admission_number ?: '—' }}</span></td>
-                    <td><span class="k">Gender</span><span class="v">{{ $student->gender ? ucfirst($student->gender) : '—' }}</span></td>
                 </tr>
                 <tr>
-                    <td><span class="k">Attendance</span><span class="v">{{ $attendance['percent'] !== null ? $attendance['attended'].'/'.$attendance['days'].' ('.$attendance['percent'].'%)' : 'Not recorded' }}</span></td>
                     <td><span class="k">Result date</span><span class="v">{{ $issued }}</span></td>
                     <td><span class="k">Exam</span><span class="v">{{ $result->exam->kindLabel() }}</span></td>
                     <td><span class="k">Status</span><span class="v {{ $result->result_status === 'pass' ? 'pass' : 'fail' }}">{{ strtoupper($result->result_status ?? '—') }}</span></td>
+                    <td></td>
                 </tr>
             </table>
 
