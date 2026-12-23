@@ -527,6 +527,20 @@ class StudentController extends Controller
             'batchEnrollments.batch.course',
             'batchEnrollments.batch.teacher',
             'statusHistories.changedBy:id,name',
+            'promotions' => fn ($q) => $q->with([
+                'fromAcademicYear:id,name',
+                'toAcademicYear:id,name',
+                'fromClass:id,name',
+                'toClass:id,name',
+                'fromSection:id,name',
+                'toSection:id,name',
+                'promoter:id,name',
+            ])->latest('promotion_date')->latest('id'),
+            'sessions' => fn ($q) => $q->with([
+                'academicYear:id,name',
+                'schoolClass:id,name',
+                'section:id,name',
+            ])->orderByDesc('academic_year_id')->orderByDesc('id'),
         ]);
 
         // Add photo URL

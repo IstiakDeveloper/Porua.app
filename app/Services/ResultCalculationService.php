@@ -244,6 +244,13 @@ class ResultCalculationService
         // ==========================================
         DB::beginTransaction();
         try {
+            // Remove stale results in this exam/class for students who no longer belong to this class
+            // (e.g. promoted students previously generated under their new class).
+            Result::where('exam_id', $examId)
+                ->where('class_id', $classId)
+                ->whereNotIn('student_id', array_keys($finalStudentResults))
+                ->delete();
+
             foreach ($finalStudentResults as $studentId => $res) {
                 Result::updateOrCreate(
                     [

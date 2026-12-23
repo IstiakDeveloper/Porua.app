@@ -26,6 +26,8 @@ import {
     UserCheck,
     AlertCircle,
     Download,
+    ArrowRight,
+    History,
 } from 'lucide-react';
 import { useInstitute } from '@/hooks/useInstitute';
 import { openStudentProfilePrint } from './StudentPrintProfile';
@@ -116,6 +118,29 @@ export interface Student {
         paid_amount: string | number;
         status: string;
         payment_date?: string;
+    }>;
+    promotions?: Array<{
+        id: number;
+        status: string;
+        promotion_date: string | null;
+        from_roll: string | null;
+        to_roll: string | null;
+        remarks: string | null;
+        from_academic_year?: { id: number; name: string } | null;
+        to_academic_year?: { id: number; name: string } | null;
+        from_class?: { id: number; name: string } | null;
+        to_class?: { id: number; name: string } | null;
+        from_section?: { id: number; name: string } | null;
+        to_section?: { id: number; name: string } | null;
+        promoter?: { id: number; name: string } | null;
+    }>;
+    sessions?: Array<{
+        id: number;
+        roll_number: string | null;
+        status: string;
+        academic_year?: { id: number; name: string } | null;
+        school_class?: { id: number; name: string } | null;
+        section?: { id: number; name: string } | null;
     }>;
 }
 
@@ -473,6 +498,98 @@ export default function Show({ student, canToggleStatus = false }: ShowProps) {
                                         label="Local Guardian"
                                         value={`${student.guardian_name || '—'} (${student.guardian_relation || 'Guardian'}) · ${student.guardian_phone || ''}`}
                                     />
+                                </div>
+                            )}
+                        </FormCard>
+
+                        {/* Academic & Promotion History */}
+                        <FormCard
+                            title="Academic & Promotion History"
+                            icon={<History className="w-4 h-4 text-emerald-600" />}
+                        >
+                            {student.promotions && student.promotions.length > 0 ? (
+                                <div className="space-y-2.5">
+                                    {student.promotions.map((promo) => (
+                                        <div
+                                            key={promo.id}
+                                            className="p-3 rounded-xl bg-slate-50 border border-slate-200/80 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs"
+                                        >
+                                            <div className="space-y-1">
+                                                <div className="flex flex-wrap items-center gap-1.5 font-semibold text-slate-900">
+                                                    <span>
+                                                        {promo.from_class?.name || '—'}
+                                                        {promo.from_section ? ` (${promo.from_section.name})` : ''}
+                                                        {promo.from_roll ? ` · Roll ${promo.from_roll}` : ''}
+                                                    </span>
+                                                    <ArrowRight className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                                                    <span className="text-emerald-700">
+                                                        {promo.to_class?.name || '—'}
+                                                        {promo.to_section ? ` (${promo.to_section.name})` : ''}
+                                                        {promo.to_roll ? ` · Roll ${promo.to_roll}` : ''}
+                                                    </span>
+                                                </div>
+                                                <div className="text-[11px] text-slate-500 flex flex-wrap items-center gap-2">
+                                                    <span>
+                                                        {promo.from_academic_year?.name || '—'} →{' '}
+                                                        {promo.to_academic_year?.name || '—'}
+                                                    </span>
+                                                    {promo.promotion_date && (
+                                                        <span>· {formatWhen(promo.promotion_date)}</span>
+                                                    )}
+                                                    {promo.promoter?.name && (
+                                                        <span>· By {promo.promoter.name}</span>
+                                                    )}
+                                                </div>
+                                                {promo.remarks && (
+                                                    <p className="text-[11px] text-slate-600">{promo.remarks}</p>
+                                                )}
+                                            </div>
+                                            <span
+                                                className={`self-start sm:self-center inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase border ${
+                                                    promo.status === 'promoted'
+                                                        ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                                        : promo.status === 'passed_out'
+                                                          ? 'bg-blue-50 text-blue-700 border-blue-200'
+                                                          : 'bg-amber-50 text-amber-700 border-amber-200'
+                                                }`}
+                                            >
+                                                {promo.status.replace(/_/g, ' ')}
+                                            </span>
+                                        </div>
+                                    ))}
+                                </div>
+                            ) : (
+                                <p className="text-xs text-slate-500">No promotion records yet.</p>
+                            )}
+
+                            {student.sessions && student.sessions.length > 0 && (
+                                <div className="mt-3 pt-3 border-t border-slate-100">
+                                    <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-2">
+                                        Class History by Academic Year
+                                    </p>
+                                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                                        {student.sessions.map((sess) => (
+                                            <div
+                                                key={sess.id}
+                                                className="px-2.5 py-2 rounded-lg bg-white border border-slate-200/80 flex items-center justify-between text-xs"
+                                            >
+                                                <div>
+                                                    <span className="font-semibold text-slate-800">
+                                                        {sess.academic_year?.name || 'Year'}
+                                                    </span>
+                                                    <span className="text-slate-500">
+                                                        {' '}
+                                                        · {sess.school_class?.name || '—'}
+                                                        {sess.section ? ` (${sess.section.name})` : ''}
+                                                        {sess.roll_number ? ` · Roll ${sess.roll_number}` : ''}
+                                                    </span>
+                                                </div>
+                                                <span className="text-[10px] font-semibold uppercase text-slate-500">
+                                                    {sess.status.replace(/_/g, ' ')}
+                                                </span>
+                                            </div>
+                                        ))}
+                                    </div>
                                 </div>
                             )}
                         </FormCard>
