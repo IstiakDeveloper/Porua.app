@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Schema;
 
 class StudentSession extends Model
 {
@@ -67,6 +68,57 @@ class StudentSession extends Model
     public static function resolveForExamClass(Exam $exam, int $classId, ?int $sectionId = null, array $with = []): Collection
     {
         $yearId = $exam->academic_year_id ? (int) $exam->academic_year_id : null;
+        $examDate = $exam->end_date ?? $exam->start_date;
+
+        $promotionsFromExam = collect();
+        $promotedIntoClassIds = collect();
+        $promotedFromThisClassIds = collect();
+
+        if (Schema::hasTable('student_promotions')) {
+            $promotionsQuery = StudentPromotion::query()
+                ->with('fromSection')
+                ->whereIn('status', ['promoted', 'passed_out']);
+
+            if ($yearId || $examDate) {
+                $promotionsQuery->where(function ($q) use ($yearId, $examDate) {
+                    if ($yearId) {
+                        $q->where('from_academic_year_id', $yearId);
+                    }
+                    if ($examDate) {
+                        $method = $yearId ? 'orWhereDate' : 'whereDate';
+                        $q->{$method}('promotion_date', '>=', $examDate->toDateString());
+                    }
+                });
+
+                $promotionsFromExam = $promotionsQuery->get()->keyBy('student_id');
+            } else {
+                // When exam has neither academic_year_id nor dates, exclude students promoted into $classId
+                // unless they already have marks/results recorded in $classId for this exam.
+                $promotedIntoClassIds = StudentPromotion::query()
+                    ->whereIn('status', ['promoted', 'passed_out'])
+                    ->where('to_class_id', $classId)
+                    ->where('from_class_id', '!=', $classId)
+                    ->pluck('student_id');
+            }
+
+            if ($promotionsFromExam->isNotEmpty()) {
+                $promotedIntoClassIds = $promotionsFromExam
+                    ->filter(fn (StudentPromotion $p) => (int) $p->to_class_id === $classId && (int) $p->from_class_id !== $classId)
+                    ->keys();
+
+                $promotedFromThisClassIds = $promotionsFromExam
+                    ->filter(function (StudentPromotion $p) use ($classId, $sectionId) {
+                        if ((int) $p->from_class_id !== $classId) {
+                            return false;
+                        }
+                        if ($sectionId && $p->from_section_id !== null && (int) $p->from_section_id !== $sectionId) {
+                            return false;
+                        }
+                        return true;
+                    })
+                    ->keys();
+            }
+        }
 
         $sessionMap = collect();
         if ($yearId) {
@@ -131,9 +183,15 @@ class StudentSession extends Model
             )
             ->unique();
 
+        $excludePromoted = $promotionsFromExam->isNotEmpty()
+            ? $promotedIntoClassIds
+            : $promotedIntoClassIds->diff($recordedIds);
+
         $studentIds = $sessionMap->keys()
+            ->merge($promotedFromThisClassIds)
             ->merge($recordedIds)
             ->merge($currentIds->diff($otherClassIds))
+            ->diff($excludePromoted)
             ->unique()
             ->values();
 
@@ -146,6 +204,20 @@ class StudentSession extends Model
             ->get();
 
         foreach ($students as $student) {
+            $promotion = $promotionsFromExam->get($student->id);
+            if ($promotion && (int) $promotion->from_class_id === $classId) {
+                $student->setAttribute('class_id', $promotion->from_class_id);
+                if ($promotion->from_section_id !== null) {
+                    $student->setAttribute('section_id', $promotion->from_section_id);
+                }
+                if ($promotion->from_roll !== null) {
+                    $student->setAttribute('roll_number', $promotion->from_roll);
+                }
+                if ($promotion->relationLoaded('fromSection') && $promotion->fromSection) {
+                    $student->setRelation('section', $promotion->fromSection);
+                }
+            }
+
             $session = $sessionMap->get($student->id);
             if (! $session) {
                 continue;

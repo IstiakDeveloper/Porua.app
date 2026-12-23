@@ -322,6 +322,74 @@ class PromotedStudentExamResultTest extends TestCase
         $this->assertCount(0, $tabClass3['rows']);
     }
 
+    public function test_same_year_promotion_still_resolves_annual_exam_in_previous_class_not_promoted_class(): void
+    {
+        $u1 = User::create(['name' => 'Promoted Same Year', 'email' => 'sameyear@example.com', 'password' => bcrypt('password'), 'role' => 'student']);
+
+        $year2026 = AcademicYear::create(['name' => '2026', 'start_date' => '2026-01-01', 'end_date' => '2026-12-31', 'is_current' => true]);
+        $class2 = SchoolClass::create(['name' => 'Class 2', 'numeric_value' => 2, 'status' => 'active']);
+        $class3 = SchoolClass::create(['name' => 'Class 3', 'numeric_value' => 3, 'status' => 'active']);
+        $secA = Section::create(['class_id' => $class2->id, 'name' => 'A', 'status' => 'active']);
+        $secB = Section::create(['class_id' => $class3->id, 'name' => 'B', 'status' => 'active']);
+        $subject = Subject::create(['name' => 'English', 'code' => 'ENG-2', 'total_marks' => 100, 'pass_marks' => 33, 'status' => 'active']);
+
+        $student = Student::create([
+            'user_id' => $u1->id,
+            'first_name' => 'Promoted',
+            'last_name' => 'SameYear',
+            'academic_year_id' => $year2026->id,
+            'class_id' => $class3->id,
+            'section_id' => $secB->id,
+            'roll_number' => '12',
+            'status' => 'active',
+        ]);
+        // Simulate overwritten same-year student_session pointing to Class 3
+        StudentSession::syncPlacement($student);
+
+        \App\Models\StudentPromotion::create([
+            'student_id' => $student->id,
+            'from_academic_year_id' => $year2026->id,
+            'to_academic_year_id' => $year2026->id,
+            'from_class_id' => $class2->id,
+            'to_class_id' => $class3->id,
+            'from_section_id' => $secA->id,
+            'to_section_id' => $secB->id,
+            'from_roll' => '03',
+            'to_roll' => '12',
+            'promotion_date' => '2026-12-20',
+            'status' => 'promoted',
+        ]);
+
+        $exam2026 = Exam::create([
+            'name' => 'Annual 2026',
+            'academic_year_id' => $year2026->id,
+            'exam_kind' => 'annual',
+            'start_date' => '2026-11-15',
+            'end_date' => '2026-11-30',
+        ]);
+
+        Mark::create([
+            'exam_id' => $exam2026->id,
+            'student_id' => $student->id,
+            'class_id' => $class2->id,
+            'subject_id' => $subject->id,
+            'total_marks' => 100,
+            'obtained_marks' => 88,
+            'verified_by' => $u1->id,
+            'verified_at' => now(),
+        ]);
+
+        $service = app(ResultCalculationService::class);
+        $service->generate($exam2026->id, $class2->id);
+
+        $tabClass2 = $service->getTabulationData($exam2026->id, $class2->id);
+        $this->assertCount(1, $tabClass2['rows']);
+        $this->assertSame('03', $tabClass2['rows'][0]['roll_number']);
+
+        $tabClass3 = $service->getTabulationData($exam2026->id, $class3->id);
+        $this->assertCount(0, $tabClass3['rows']);
+    }
+
     private function createMinimalSchema(): void
     {
         Schema::create('users', function (Blueprint $table) {
@@ -404,6 +472,22 @@ class PromotedStudentExamResultTest extends TestCase
             $table->foreignId('section_id')->nullable();
             $table->string('roll_number')->nullable();
             $table->string('status')->default('enrolled');
+            $table->timestamps();
+        });
+
+        Schema::create('student_promotions', function (Blueprint $table) {
+            $table->id();
+            $table->foreignId('student_id');
+            $table->foreignId('from_academic_year_id')->nullable();
+            $table->foreignId('to_academic_year_id')->nullable();
+            $table->foreignId('from_class_id');
+            $table->foreignId('to_class_id');
+            $table->foreignId('from_section_id')->nullable();
+            $table->foreignId('to_section_id')->nullable();
+            $table->string('from_roll')->nullable();
+            $table->string('to_roll')->nullable();
+            $table->date('promotion_date')->nullable();
+            $table->string('status')->default('promoted');
             $table->timestamps();
         });
 
