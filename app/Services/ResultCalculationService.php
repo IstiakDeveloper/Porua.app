@@ -281,7 +281,7 @@ class ResultCalculationService
     /**
      * Get Tabulation Sheet data for an exam and class.
      */
-    public function getTabulationData(int $examId, int $classId, ?int $sectionId = null): array
+    public function getTabulationData(int $examId, int $classId, ?int $sectionId = null, string $sortBy = 'rank'): array
     {
         $exam = Exam::with('academicYear')->findOrFail($examId);
         $schoolClass = SchoolClass::with('sections')->findOrFail($classId);
@@ -393,17 +393,23 @@ class ResultCalculationService
             ];
         }
 
-        // Sort rows strictly by class position first (non-null before null), then roll number.
-        usort($rows, function ($a, $b) {
-            $posA = $a['class_position'];
-            $posB = $b['class_position'];
+        $sortBy = $sortBy === 'roll' ? 'roll' : 'rank';
 
-            if ($posA !== null && $posB !== null) {
-                if ((int) $posA !== (int) $posB) {
-                    return (int) $posA <=> (int) $posB;
+        // Sort rows by rank (default: ranked first, unranked at bottom) or by roll number.
+        usort($rows, function ($a, $b) use ($sortBy) {
+            if ($sortBy === 'rank') {
+                $posA = $a['class_position'];
+                $posB = $b['class_position'];
+                $hasA = $posA !== null && (int) $posA > 0;
+                $hasB = $posB !== null && (int) $posB > 0;
+
+                if ($hasA && $hasB) {
+                    if ((int) $posA !== (int) $posB) {
+                        return (int) $posA <=> (int) $posB;
+                    }
+                } elseif ($hasA !== $hasB) {
+                    return $hasA ? -1 : 1;
                 }
-            } elseif ($posA !== null || $posB !== null) {
-                return $posA !== null ? -1 : 1;
             }
 
             $rollA = is_numeric($a['roll_number']) ? (int) $a['roll_number'] : PHP_INT_MAX;
@@ -421,6 +427,7 @@ class ResultCalculationService
             'subjects' => $scheduledSubjects,
             'rows' => $rows,
             'section_id' => $sectionId,
+            'sort_by' => $sortBy,
         ];
     }
 

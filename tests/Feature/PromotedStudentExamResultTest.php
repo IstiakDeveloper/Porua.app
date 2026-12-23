@@ -313,6 +313,10 @@ class PromotedStudentExamResultTest extends TestCase
         $this->assertSame(2, $tabClass2['rows'][1]['class_position']);
         $this->assertNull($tabClass2['rows'][2]['class_position']);
 
+        // Roll sort option: s1 (roll 01), s2 (roll 02), s3 (roll 03)
+        $tabClass2Roll = $service->getTabulationData($exam->id, $class2->id, null, 'roll');
+        $this->assertSame([$s1->id, $s2->id, $s3->id], array_column($tabClass2Roll['rows'], 'student_id'));
+
         // Tabulation for Class 3 must NOT include s1 or s2 from Class 2's exam
         $tabClass3 = $service->getTabulationData($exam->id, $class3->id);
         $this->assertCount(0, $tabClass3['rows']);

@@ -264,6 +264,7 @@ class ResultController extends Controller
         $examId = $request->input('exam_id');
         $classId = $request->input('class_id');
         $sectionId = $request->input('section_id');
+        $sortBy = $request->input('sort_by') === 'roll' ? 'roll' : 'rank';
 
         $exams = Exam::orderBy('created_at', 'desc')->get();
         $classes = SchoolClass::where('status', 'active')->with('sections')->get();
@@ -281,7 +282,8 @@ class ResultController extends Controller
             $tabulationData = $this->calculationService->getTabulationData(
                 (int) $examId,
                 (int) $classId,
-                $sectionId ? (int) $sectionId : null
+                $sectionId ? (int) $sectionId : null,
+                $sortBy
             );
         }
 
@@ -292,6 +294,7 @@ class ResultController extends Controller
                 'exam_id' => (string) $examId,
                 'class_id' => (string) $classId,
                 'section_id' => (string) $sectionId,
+                'sort_by' => $sortBy,
             ],
             'tabulation' => $tabulationData,
         ]);
@@ -304,12 +307,13 @@ class ResultController extends Controller
         $examId = (int) $request->input('exam_id');
         $classId = (int) $request->input('class_id');
         $sectionId = $request->input('section_id') ? (int) $request->input('section_id') : null;
+        $sortBy = $request->input('sort_by') === 'roll' ? 'roll' : 'rank';
 
         if (!$examId || !$classId) {
             abort(404, 'Exam and Class must be specified.');
         }
 
-        $tabulationData = $this->calculationService->getTabulationData($examId, $classId, $sectionId);
+        $tabulationData = $this->calculationService->getTabulationData($examId, $classId, $sectionId, $sortBy);
 
         $schoolName = Setting::get('school_name', config('app.name', 'Porua School'));
         $schoolAddress = Setting::get('school_address', '');

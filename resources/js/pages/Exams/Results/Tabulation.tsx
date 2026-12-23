@@ -77,6 +77,7 @@ interface TabulationProps {
         exam_id: string;
         class_id: string;
         section_id: string;
+        sort_by?: 'rank' | 'roll';
     };
     tabulation: TabulationData | null;
 }
@@ -85,12 +86,18 @@ export default function Tabulation({ exams, classes, filters, tabulation }: Tabu
     const [selectedExam, setSelectedExam] = useState(filters.exam_id || '');
     const [selectedClass, setSelectedClass] = useState(filters.class_id || '');
     const [selectedSection, setSelectedSection] = useState(filters.section_id || '');
+    const [sortBy, setSortBy] = useState<'rank' | 'roll'>(filters.sort_by === 'roll' ? 'roll' : 'rank');
     const [searchTerm, setSearchTerm] = useState('');
 
     const currentClass = classes.find((c) => c.id.toString() === selectedClass);
     const sections = currentClass?.sections || [];
 
-    const loadTabulation = (examVal = selectedExam, classVal = selectedClass, sectionVal = selectedSection) => {
+    const loadTabulation = (
+        examVal = selectedExam,
+        classVal = selectedClass,
+        sectionVal = selectedSection,
+        sortVal = sortBy
+    ) => {
         if (!examVal || !classVal) return;
         router.get(
             '/results/tabulation',
@@ -98,6 +105,7 @@ export default function Tabulation({ exams, classes, filters, tabulation }: Tabu
                 exam_id: examVal,
                 class_id: classVal,
                 section_id: sectionVal || undefined,
+                sort_by: sortVal,
             },
             { preserveState: true, replace: true }
         );
@@ -111,13 +119,37 @@ export default function Tabulation({ exams, classes, filters, tabulation }: Tabu
     const filteredRows = useMemo(() => {
         if (!tabulation) return [];
         const q = searchTerm.trim().toLowerCase();
-        if (!q) return tabulation.rows;
-        return tabulation.rows.filter(
-            (r) =>
-                r.student_name.toLowerCase().includes(q) ||
-                String(r.roll_number || '').toLowerCase().includes(q)
-        );
-    }, [tabulation, searchTerm]);
+        const base = q
+            ? tabulation.rows.filter(
+                  (r) =>
+                      r.student_name.toLowerCase().includes(q) ||
+                      String(r.roll_number || '').toLowerCase().includes(q)
+              )
+            : [...tabulation.rows];
+
+        return base.sort((a, b) => {
+            if (sortBy === 'rank') {
+                const posA = a.class_position !== null && Number(a.class_position) > 0 ? Number(a.class_position) : null;
+                const posB = b.class_position !== null && Number(b.class_position) > 0 ? Number(b.class_position) : null;
+
+                if (posA !== null && posB !== null) {
+                    if (posA !== posB) return posA - posB;
+                } else if (posA !== null || posB !== null) {
+                    return posA !== null ? -1 : 1;
+                }
+            }
+
+            const rollA = Number.isFinite(Number(a.roll_number)) && String(a.roll_number).trim() !== ''
+                ? Number(a.roll_number)
+                : Number.MAX_SAFE_INTEGER;
+            const rollB = Number.isFinite(Number(b.roll_number)) && String(b.roll_number).trim() !== ''
+                ? Number(b.roll_number)
+                : Number.MAX_SAFE_INTEGER;
+            if (rollA !== rollB) return rollA - rollB;
+
+            return a.student_id - b.student_id;
+        });
+    }, [tabulation, searchTerm, sortBy]);
 
     const passedCount = useMemo(
         () => (tabulation ? tabulation.rows.filter((r) => r.result_status === 'pass').length : 0),
@@ -128,7 +160,7 @@ export default function Tabulation({ exams, classes, filters, tabulation }: Tabu
         [tabulation]
     );
 
-    const printUrl = `/results/tabulation/print?exam_id=${selectedExam}&class_id=${selectedClass}&section_id=${selectedSection}`;
+    const printUrl = `/results/tabulation/print?exam_id=${selectedExam}&class_id=${selectedClass}&section_id=${selectedSection}&sort_by=${sortBy}`;
 
     return (
         <AuthenticatedLayout>
@@ -271,24 +303,39 @@ export default function Tabulation({ exams, classes, filters, tabulation }: Tabu
                                 </div>
                             </div>
 
-                            <div className="relative w-full sm:w-64">
-                                <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                                <input
-                                    type="text"
-                                    value={searchTerm}
-                                    onChange={(e) => setSearchTerm(e.target.value)}
-                                    placeholder="Filter student or roll..."
-                                    className="w-full pl-8 pr-7 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500"
-                                />
-                                {searchTerm && (
-                                    <button
-                                        type="button"
-                                        onClick={() => setSearchTerm('')}
-                                        className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
-                                    >
-                                        <X className="w-3.5 h-3.5" />
-                                    </button>
-                                )}
+                            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 w-full sm:w-auto">
+                                <select
+                                    value={sortBy}
+                                    onChange={(e) => {
+                                        const val = e.target.value === 'roll' ? 'roll' : 'rank';
+                                        setSortBy(val);
+                                    }}
+                                    aria-label="Sort tabulation rows"
+                                    className="px-3 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500"
+                                >
+                                    <option value="rank">Sort: Rank (Default)</option>
+                                    <option value="roll">Sort: Roll Number</option>
+                                </select>
+
+                                <div className="relative w-full sm:w-64">
+                                    <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                                    <input
+                                        type="text"
+                                        value={searchTerm}
+                                        onChange={(e) => setSearchTerm(e.target.value)}
+                                        placeholder="Filter student or roll..."
+                                        className="w-full pl-8 pr-7 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500"
+                                    />
+                                    {searchTerm && (
+                                        <button
+                                            type="button"
+                                            onClick={() => setSearchTerm('')}
+                                            className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                                        >
+                                            <X className="w-3.5 h-3.5" />
+                                        </button>
+                                    )}
+                                </div>
                             </div>
                         </div>
 
