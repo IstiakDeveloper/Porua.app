@@ -140,6 +140,112 @@ class PromotedStudentExamResultTest extends TestCase
         $this->assertSame('01', $resolved->first()->roll_number);
     }
 
+    public function test_tabulation_sheet_merges_scheduled_class_and_marked_subjects(): void
+    {
+        $user = User::create([
+            'name' => 'Student One',
+            'email' => 'student1@example.com',
+            'password' => bcrypt('password'),
+            'role' => 'student',
+        ]);
+
+        $year = AcademicYear::create([
+            'name' => '2026',
+            'start_date' => '2026-01-01',
+            'end_date' => '2026-12-31',
+            'is_current' => true,
+        ]);
+
+        $schoolClass = SchoolClass::create(['name' => 'Class 5', 'numeric_value' => 5, 'status' => 'active']);
+        $section = Section::create(['class_id' => $schoolClass->id, 'name' => 'A', 'status' => 'active']);
+
+        $scheduledSubject = Subject::create([
+            'name' => 'Bangla',
+            'code' => 'BAN-5',
+            'total_marks' => 100,
+            'pass_marks' => 33,
+            'status' => 'active',
+        ]);
+        $classOnlySubject = Subject::create([
+            'name' => 'English',
+            'code' => 'ENG-5',
+            'total_marks' => 100,
+            'pass_marks' => 33,
+            'status' => 'active',
+        ]);
+        $markOnlySubject = Subject::create([
+            'name' => 'Science',
+            'code' => 'SCI-5',
+            'total_marks' => 100,
+            'pass_marks' => 33,
+            'status' => 'active',
+        ]);
+        $trashedSubject = Subject::create([
+            'name' => 'Drawing',
+            'code' => 'DRW-5',
+            'total_marks' => 50,
+            'pass_marks' => 17,
+            'status' => 'active',
+        ]);
+
+        $schoolClass->subjects()->sync([$classOnlySubject->id]);
+
+        $student = Student::create([
+            'user_id' => $user->id,
+            'admission_number' => 'ADM-201',
+            'first_name' => 'Student',
+            'last_name' => 'One',
+            'academic_year_id' => $year->id,
+            'class_id' => $schoolClass->id,
+            'section_id' => $section->id,
+            'roll_number' => '01',
+            'status' => 'active',
+        ]);
+        StudentSession::syncPlacement($student);
+
+        $exam = Exam::create([
+            'name' => 'Half Yearly 2026',
+            'academic_year_id' => $year->id,
+            'exam_kind' => 'term',
+            'start_date' => '2026-06-01',
+            'end_date' => '2026-06-15',
+        ]);
+
+        \App\Models\ExamSchedule::create([
+            'exam_id' => $exam->id,
+            'class_id' => $schoolClass->id,
+            'subject_id' => $scheduledSubject->id,
+        ]);
+
+        foreach ([$scheduledSubject, $markOnlySubject, $trashedSubject] as $sub) {
+            Mark::create([
+                'exam_id' => $exam->id,
+                'student_id' => $student->id,
+                'class_id' => $schoolClass->id,
+                'subject_id' => $sub->id,
+                'total_marks' => $sub->total_marks,
+                'theory_marks' => 40,
+                'practical_marks' => 0,
+                'obtained_marks' => 40,
+                'is_absent' => false,
+                'verified_by' => $user->id,
+                'verified_at' => now(),
+            ]);
+        }
+
+        $trashedSubject->delete();
+
+        $service = app(ResultCalculationService::class);
+        $tabulation = $service->getTabulationData($exam->id, $schoolClass->id);
+
+        $subjectIds = collect($tabulation['subjects'])->pluck('id')->all();
+        $this->assertCount(4, $subjectIds);
+        $this->assertContains($scheduledSubject->id, $subjectIds);
+        $this->assertContains($classOnlySubject->id, $subjectIds);
+        $this->assertContains($markOnlySubject->id, $subjectIds);
+        $this->assertContains($trashedSubject->id, $subjectIds);
+    }
+
     private function createMinimalSchema(): void
     {
         Schema::create('users', function (Blueprint $table) {

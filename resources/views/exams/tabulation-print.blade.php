@@ -66,6 +66,18 @@
             background: #e2e8f0;
             color: #0f172a;
             font-weight: 700;
+            white-space: normal;
+            line-height: 1.15;
+        }
+        table.tabulation-table.compact {
+            font-size: 7.5px;
+        }
+        table.tabulation-table.compact th,
+        table.tabulation-table.compact td {
+            padding: 2px 2px;
+        }
+        table.tabulation-table.compact .sub-header th {
+            font-size: 7px;
         }
         .sub-header th {
             font-size: 8px;
@@ -159,7 +171,7 @@
         @endphp
 
         <!-- Main Tabulation Matrix -->
-        <table class="tabulation-table">
+        <table class="tabulation-table {{ count($subjects) > 8 ? 'compact' : '' }}">
             <thead>
                 <tr>
                     <th rowspan="2" style="width: 30px;">Roll</th>

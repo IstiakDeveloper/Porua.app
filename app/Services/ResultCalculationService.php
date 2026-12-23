@@ -288,26 +288,36 @@ class ResultCalculationService
         $exam = Exam::with('academicYear')->findOrFail($examId);
         $schoolClass = SchoolClass::with('sections')->findOrFail($classId);
 
-        // Subjects from exam schedules or class subjects
-        $scheduledSubjects = ExamSchedule::where('exam_id', $examId)
-            ->where('class_id', $classId)
-            ->with('subject')
-            ->get()
-            ->pluck('subject')
-            ->filter()
-            ->unique('id')
-            ->values();
-
-        if ($scheduledSubjects->isEmpty()) {
-            $scheduledSubjects = $schoolClass->subjects()->where('subjects.status', 'active')->get();
-        }
-
         $students = StudentSession::resolveForExamClass($exam, $classId, $sectionId, [
             'user',
             'section',
             'results' => fn ($q) => $q->where('exam_id', $examId),
-            'marks' => fn ($q) => $q->where('exam_id', $examId),
+            'marks' => fn ($q) => $q->where('exam_id', $examId)->with('subject'),
         ]);
+
+        // Merge subjects from exam schedules, active class subjects, and actual marks
+        // so partial schedules or unlinked class/mark subjects are never hidden.
+        $scheduledSubjects = ExamSchedule::where('exam_id', $examId)
+            ->where('class_id', $classId)
+            ->with('subject')
+            ->orderBy('id')
+            ->get()
+            ->pluck('subject');
+
+        $classSubjects = $schoolClass->subjects()
+            ->where('subjects.status', 'active')
+            ->get();
+
+        $markedSubjects = $students->flatMap(
+            fn ($student) => $student->marks->pluck('subject')
+        );
+
+        $scheduledSubjects = $scheduledSubjects
+            ->concat($classSubjects)
+            ->concat($markedSubjects)
+            ->filter()
+            ->unique('id')
+            ->values();
 
         $rows = [];
         foreach ($students as $student) {
