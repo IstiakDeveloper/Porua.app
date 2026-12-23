@@ -86,15 +86,56 @@ class StudentSession extends Model
             ->where('status', 'active')
             ->pluck('id');
 
-        $studentIds = $sessionMap->keys()->merge($currentIds)->unique()->values();
+        $recordedMarkIds = Mark::query()
+            ->where('exam_id', $exam->id)
+            ->where('class_id', $classId)
+            ->distinct()
+            ->pluck('student_id');
 
-        if ($studentIds->isEmpty() && ! $sectionId) {
-            $studentIds = Mark::query()
-                ->where('exam_id', $exam->id)
-                ->where('class_id', $classId)
-                ->distinct()
-                ->pluck('student_id');
+        $recordedResultIds = Result::query()
+            ->where('exam_id', $exam->id)
+            ->where('class_id', $classId)
+            ->distinct()
+            ->pluck('student_id');
+
+        $recordedIds = $recordedMarkIds->merge($recordedResultIds)->unique()->values();
+        if ($sectionId && $recordedIds->isNotEmpty()) {
+            $sessionOtherSectionIds = $yearId
+                ? static::query()
+                    ->where('academic_year_id', $yearId)
+                    ->where('class_id', $classId)
+                    ->whereIn('student_id', $recordedIds)
+                    ->where('section_id', '!=', $sectionId)
+                    ->pluck('student_id')
+                : collect();
+
+            $matchingSectionIds = Student::query()
+                ->whereIn('id', $recordedIds->diff($sessionOtherSectionIds))
+                ->where('section_id', $sectionId)
+                ->pluck('id');
+            $recordedIds = $recordedIds->intersect($matchingSectionIds)->values();
         }
+
+        // Exclude students whose marks/results for this exam belong to another class (e.g. promoted students).
+        $otherClassIds = Mark::query()
+            ->where('exam_id', $exam->id)
+            ->where('class_id', '!=', $classId)
+            ->distinct()
+            ->pluck('student_id')
+            ->merge(
+                Result::query()
+                    ->where('exam_id', $exam->id)
+                    ->where('class_id', '!=', $classId)
+                    ->distinct()
+                    ->pluck('student_id')
+            )
+            ->unique();
+
+        $studentIds = $sessionMap->keys()
+            ->merge($recordedIds)
+            ->merge($currentIds->diff($otherClassIds))
+            ->unique()
+            ->values();
 
         if ($studentIds->isEmpty()) {
             return collect();

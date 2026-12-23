@@ -193,7 +193,7 @@ class ResultCalculationService
 
         // ==========================================
         // 1. Calculate Class Positions (Merit Order)
-        // Passed students first by GPA DESC -> Obtained Marks DESC -> Roll ASC
+        // Passed students first by Obtained Marks DESC -> GPA DESC -> Roll ASC
         // Then failed/absent students by Obtained Marks DESC -> Roll ASC
         // ==========================================
         usort($compiledStudents, function ($a, $b) {
@@ -205,14 +205,12 @@ class ResultCalculationService
                 return $weightB <=> $weightA;
             }
 
-            if ($a['status'] === 'pass') {
-                if ($a['gpa'] != $b['gpa']) {
-                    return $b['gpa'] <=> $a['gpa'];
-                }
+            if ((float) $a['obtained_marks'] !== (float) $b['obtained_marks']) {
+                return (float) $b['obtained_marks'] <=> (float) $a['obtained_marks'];
             }
 
-            if ($a['obtained_marks'] != $b['obtained_marks']) {
-                return $b['obtained_marks'] <=> $a['obtained_marks'];
+            if ($a['status'] === 'pass' && (float) $a['gpa'] !== (float) $b['gpa']) {
+                return (float) $b['gpa'] <=> (float) $a['gpa'];
             }
 
             return $a['roll_number'] <=> $b['roll_number'];
@@ -291,7 +289,7 @@ class ResultCalculationService
         $students = StudentSession::resolveForExamClass($exam, $classId, $sectionId, [
             'user',
             'section',
-            'results' => fn ($q) => $q->where('exam_id', $examId),
+            'results' => fn ($q) => $q->where('exam_id', $examId)->where('class_id', $classId),
             'marks' => fn ($q) => $q->where('exam_id', $examId)->with('subject'),
         ]);
 
@@ -312,21 +310,51 @@ class ResultCalculationService
             fn ($student) => $student->marks->pluck('subject')
         );
 
-        $scheduledSubjects = $scheduledSubjects
-            ->concat($classSubjects)
-            ->concat($markedSubjects)
-            ->filter(fn ($sub) => $sub && ! (method_exists($sub, 'trashed') && $sub->trashed()))
-            ->unique('id')
-            ->values();
+        // Deduplicate by ID and normalized name so duplicate subject records never create duplicate columns.
+        $finalSubjects = collect();
+        $seenIds = [];
+        $canonicalByName = [];
+        $subjectIdToCanonicalId = [];
+
+        foreach ($scheduledSubjects->concat($classSubjects)->concat($markedSubjects) as $sub) {
+            if (! $sub || (method_exists($sub, 'trashed') && $sub->trashed())) {
+                continue;
+            }
+
+            if (isset($seenIds[$sub->id])) {
+                continue;
+            }
+            $seenIds[$sub->id] = true;
+
+            $normName = mb_strtolower(trim((string) $sub->name));
+            if ($normName !== '' && isset($canonicalByName[$normName])) {
+                $subjectIdToCanonicalId[$sub->id] = $canonicalByName[$normName]->id;
+                continue;
+            }
+
+            if ($normName !== '') {
+                $canonicalByName[$normName] = $sub;
+            }
+            $subjectIdToCanonicalId[$sub->id] = $sub->id;
+            $finalSubjects->push($sub);
+        }
+
+        $scheduledSubjects = $finalSubjects->values();
 
         $rows = [];
         foreach ($students as $student) {
             $result = $student->results->first();
-            $marksKeyed = $student->marks->keyBy('subject_id');
+            $marksKeyed = [];
+            foreach ($student->marks as $mark) {
+                $canonicalId = $subjectIdToCanonicalId[$mark->subject_id] ?? $mark->subject_id;
+                if (! isset($marksKeyed[$canonicalId])) {
+                    $marksKeyed[$canonicalId] = $mark;
+                }
+            }
 
             $subjectMarks = [];
             foreach ($scheduledSubjects as $sub) {
-                $m = $marksKeyed->get($sub->id);
+                $m = $marksKeyed[$sub->id] ?? null;
                 $obtainedMarks = null;
                 if ($m) {
                     if ($m->obtained_marks !== null) {
@@ -365,12 +393,26 @@ class ResultCalculationService
             ];
         }
 
-        // Sort rows by class position if generated
+        // Sort rows strictly by class position first (non-null before null), then roll number.
         usort($rows, function ($a, $b) {
-            if ($a['class_position'] !== null && $b['class_position'] !== null) {
-                return $a['class_position'] <=> $b['class_position'];
+            $posA = $a['class_position'];
+            $posB = $b['class_position'];
+
+            if ($posA !== null && $posB !== null) {
+                if ((int) $posA !== (int) $posB) {
+                    return (int) $posA <=> (int) $posB;
+                }
+            } elseif ($posA !== null || $posB !== null) {
+                return $posA !== null ? -1 : 1;
             }
-            return ((int)$a['roll_number']) <=> ((int)$b['roll_number']);
+
+            $rollA = is_numeric($a['roll_number']) ? (int) $a['roll_number'] : PHP_INT_MAX;
+            $rollB = is_numeric($b['roll_number']) ? (int) $b['roll_number'] : PHP_INT_MAX;
+            if ($rollA !== $rollB) {
+                return $rollA <=> $rollB;
+            }
+
+            return $a['student_id'] <=> $b['student_id'];
         });
 
         return [

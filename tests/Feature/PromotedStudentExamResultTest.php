@@ -266,6 +266,58 @@ class PromotedStudentExamResultTest extends TestCase
         $this->assertSame('-', $markOnlyCell['grade_point']);
     }
 
+    public function test_ranking_is_ordered_by_marks_and_duplicate_subjects_and_promoted_classes_are_handled(): void
+    {
+        $u1 = User::create(['name' => 'Stu A', 'email' => 'stua@example.com', 'password' => bcrypt('password'), 'role' => 'student']);
+        $u2 = User::create(['name' => 'Stu B', 'email' => 'stub@example.com', 'password' => bcrypt('password'), 'role' => 'student']);
+        $u3 = User::create(['name' => 'Stu C', 'email' => 'stuc@example.com', 'password' => bcrypt('password'), 'role' => 'student']);
+
+        $class2 = SchoolClass::create(['name' => 'Class 2', 'numeric_value' => 2, 'status' => 'active']);
+        $class3 = SchoolClass::create(['name' => 'Class 3', 'numeric_value' => 3, 'status' => 'active']);
+
+        // Two subjects with the same name ("Bangla")
+        $banglaA = Subject::create(['name' => 'Bangla', 'code' => 'BAN-2A', 'total_marks' => 100, 'pass_marks' => 33, 'status' => 'active']);
+        $banglaB = Subject::create(['name' => 'Bangla', 'code' => 'BAN-2B', 'total_marks' => 100, 'pass_marks' => 33, 'status' => 'active']);
+        $math = Subject::create(['name' => 'Math', 'code' => 'MATH-2', 'total_marks' => 100, 'pass_marks' => 33, 'status' => 'active']);
+
+        $class2->subjects()->sync([$banglaA->id, $math->id]);
+
+        $s1 = Student::create(['user_id' => $u1->id, 'first_name' => 'Stu', 'last_name' => 'A', 'class_id' => $class2->id, 'roll_number' => '01', 'status' => 'active']);
+        $s2 = Student::create(['user_id' => $u2->id, 'first_name' => 'Stu', 'last_name' => 'B', 'class_id' => $class2->id, 'roll_number' => '02', 'status' => 'active']);
+        $s3 = Student::create(['user_id' => $u3->id, 'first_name' => 'Stu', 'last_name' => 'C', 'class_id' => $class2->id, 'roll_number' => '03', 'status' => 'active']);
+
+        // Exam without academic_year_id
+        $exam = Exam::create(['name' => 'Annual Exam', 'academic_year_id' => null, 'exam_kind' => 'annual']);
+
+        // s1: 70 + 70 = 140 (higher GPA: 4.0 + 4.0 = 4.0)
+        Mark::create(['exam_id' => $exam->id, 'student_id' => $s1->id, 'class_id' => $class2->id, 'subject_id' => $banglaA->id, 'total_marks' => 100, 'obtained_marks' => 70, 'verified_by' => $u1->id, 'verified_at' => now()]);
+        Mark::create(['exam_id' => $exam->id, 'student_id' => $s1->id, 'class_id' => $class2->id, 'subject_id' => $math->id, 'total_marks' => 100, 'obtained_marks' => 70, 'verified_by' => $u1->id, 'verified_at' => now()]);
+
+        // s2: 95 + 50 = 145 (higher total marks, lower GPA: (5.0 + 3.0)/2 = 4.0, or 99 + 48 = 147 -> (5.0+2.0)/2 = 3.5)
+        Mark::create(['exam_id' => $exam->id, 'student_id' => $s2->id, 'class_id' => $class2->id, 'subject_id' => $banglaB->id, 'total_marks' => 100, 'obtained_marks' => 99, 'verified_by' => $u1->id, 'verified_at' => now()]);
+        Mark::create(['exam_id' => $exam->id, 'student_id' => $s2->id, 'class_id' => $class2->id, 'subject_id' => $math->id, 'total_marks' => 100, 'obtained_marks' => 48, 'verified_by' => $u1->id, 'verified_at' => now()]);
+
+        // Promote s1 and s2 to Class 3 after marks entry
+        $s1->update(['class_id' => $class3->id]);
+        $s2->update(['class_id' => $class3->id]);
+
+        $service = app(ResultCalculationService::class);
+        $outcome = $service->generate($exam->id, $class2->id);
+        $this->assertTrue($outcome['success']);
+
+        // Tabulation for Class 2: s2 (147 marks) must rank #1, s1 (140 marks) #2, s3 (no result) #3
+        $tabClass2 = $service->getTabulationData($exam->id, $class2->id);
+        $this->assertCount(2, $tabClass2['subjects']); // Bangla deduplicated + Math
+        $this->assertSame([$s2->id, $s1->id, $s3->id], array_column($tabClass2['rows'], 'student_id'));
+        $this->assertSame(1, $tabClass2['rows'][0]['class_position']);
+        $this->assertSame(2, $tabClass2['rows'][1]['class_position']);
+        $this->assertNull($tabClass2['rows'][2]['class_position']);
+
+        // Tabulation for Class 3 must NOT include s1 or s2 from Class 2's exam
+        $tabClass3 = $service->getTabulationData($exam->id, $class3->id);
+        $this->assertCount(0, $tabClass3['rows']);
+    }
+
     private function createMinimalSchema(): void
     {
         Schema::create('users', function (Blueprint $table) {
