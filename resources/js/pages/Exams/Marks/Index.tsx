@@ -17,8 +17,20 @@ import {
     Trash2,
     Calculator,
     Trophy,
+    AlertTriangle,
+    ArrowRightLeft,
 } from 'lucide-react';
 import { Mark, PaginatedData, MarkFilters, Exam, SchoolClass, Subject } from '@/types/exam';
+
+interface DeletedMarkSubjectItem {
+    exam_id: number;
+    exam_name: string;
+    class_id: number;
+    class_name: string;
+    subject_id: number;
+    subject_name: string;
+    marks_count: number;
+}
 
 interface IndexProps {
     marks: PaginatedData<Mark>;
@@ -26,9 +38,17 @@ interface IndexProps {
     exams: Exam[];
     classes: SchoolClass[];
     subjects: Subject[];
+    deletedMarkSubjects?: DeletedMarkSubjectItem[];
 }
 
-export default function Index({ marks, filters, exams, classes, subjects }: IndexProps) {
+export default function Index({
+    marks,
+    filters,
+    exams,
+    classes,
+    subjects,
+    deletedMarkSubjects = [],
+}: IndexProps) {
     const [examId, setExamId] = useState(filters?.exam_id || '');
     const [classId, setClassId] = useState(filters?.class_id || '');
     const [subjectId, setSubjectId] = useState(filters?.subject_id || '');
@@ -39,6 +59,57 @@ export default function Index({ marks, filters, exams, classes, subjects }: Inde
         name: '',
     });
     const [isDeleting, setIsDeleting] = useState(false);
+    const [reassignTargets, setReassignTargets] = useState<Record<string, string>>({});
+    const [processingDeletedKey, setProcessingDeletedKey] = useState<string | null>(null);
+
+    const deletedKey = (item: DeletedMarkSubjectItem) =>
+        `${item.exam_id}-${item.class_id}-${item.subject_id}`;
+
+    const handleReassignSubject = (item: DeletedMarkSubjectItem) => {
+        const key = deletedKey(item);
+        const toSubjectId = reassignTargets[key];
+        if (!toSubjectId) return;
+
+        setProcessingDeletedKey(key);
+        router.post(
+            '/marks/reassign-subject',
+            {
+                exam_id: item.exam_id,
+                class_id: item.class_id,
+                from_subject_id: item.subject_id,
+                to_subject_id: Number(toSubjectId),
+            },
+            {
+                preserveScroll: true,
+                onFinish: () => setProcessingDeletedKey(null),
+            }
+        );
+    };
+
+    const handlePurgeDeletedSubject = (item: DeletedMarkSubjectItem) => {
+        const key = deletedKey(item);
+        if (
+            !window.confirm(
+                `Delete all ${item.marks_count} mark(s) for deleted subject "${item.subject_name}" (${item.exam_name} · ${item.class_name}) and recalculate results?`
+            )
+        ) {
+            return;
+        }
+
+        setProcessingDeletedKey(key);
+        router.post(
+            '/marks/purge-subject',
+            {
+                exam_id: item.exam_id,
+                class_id: item.class_id,
+                subject_id: item.subject_id,
+            },
+            {
+                preserveScroll: true,
+                onFinish: () => setProcessingDeletedKey(null),
+            }
+        );
+    };
 
     const handleFilter = (newExamId: string, newClassId: string, newSubjectId: string) => {
         router.get(
@@ -199,6 +270,90 @@ export default function Index({ marks, filters, exams, classes, subjects }: Inde
                         <p className="text-xs text-amber-600 mt-1">A+ (GPA 5.00) marks</p>
                     </div>
                 </div>
+
+                {/* Deleted Subject Marks Recovery */}
+                {deletedMarkSubjects.length > 0 && (
+                    <div className="bg-amber-50/80 border border-amber-200 rounded-2xl p-4 space-y-3">
+                        <div className="flex items-start gap-2.5">
+                            <AlertTriangle className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
+                            <div>
+                                <h2 className="text-sm font-semibold text-amber-950">
+                                    Marks Found for Deleted Subject(s)
+                                </h2>
+                                <p className="text-xs text-amber-800 mt-0.5">
+                                    Reassign these marks to an active subject or delete them to recalculate exam results.
+                                </p>
+                            </div>
+                        </div>
+
+                        <div className="space-y-2">
+                            {deletedMarkSubjects.map((item) => {
+                                const key = deletedKey(item);
+                                const busy = processingDeletedKey === key;
+                                return (
+                                    <div
+                                        key={key}
+                                        className="bg-white border border-amber-200/80 rounded-xl p-3 flex flex-col lg:flex-row lg:items-center justify-between gap-3"
+                                    >
+                                        <div className="text-xs text-slate-700">
+                                            <span className="font-semibold text-slate-900">{item.subject_name}</span>
+                                            <span className="ml-1.5 px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 font-medium text-[10px]">
+                                                Deleted
+                                            </span>
+                                            <span className="mx-2 text-slate-300">•</span>
+                                            <span>{item.exam_name}</span>
+                                            <span className="mx-2 text-slate-300">•</span>
+                                            <span>{item.class_name}</span>
+                                            <span className="mx-2 text-slate-300">•</span>
+                                            <span className="font-semibold">{item.marks_count} mark(s)</span>
+                                        </div>
+
+                                        <div className="flex flex-wrap items-center gap-2">
+                                            <select
+                                                value={reassignTargets[key] || ''}
+                                                onChange={(e) =>
+                                                    setReassignTargets((prev) => ({
+                                                        ...prev,
+                                                        [key]: e.target.value,
+                                                    }))
+                                                }
+                                                disabled={busy}
+                                                className="px-2.5 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-lg text-slate-800 focus:outline-none focus:ring-2 focus:ring-amber-500/20"
+                                            >
+                                                <option value="">Select active subject...</option>
+                                                {subjects.map((sub) => (
+                                                    <option key={sub.id} value={sub.id}>
+                                                        {sub.name}
+                                                    </option>
+                                                ))}
+                                            </select>
+
+                                            <button
+                                                type="button"
+                                                disabled={!reassignTargets[key] || busy}
+                                                onClick={() => handleReassignSubject(item)}
+                                                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-indigo-600 text-white hover:bg-indigo-700 disabled:opacity-50"
+                                            >
+                                                <ArrowRightLeft className="w-3.5 h-3.5" />
+                                                Reassign
+                                            </button>
+
+                                            <button
+                                                type="button"
+                                                disabled={busy}
+                                                onClick={() => handlePurgeDeletedSubject(item)}
+                                                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-rose-600 text-white hover:bg-rose-700 disabled:opacity-50"
+                                            >
+                                                <Trash2 className="w-3.5 h-3.5" />
+                                                Delete Marks
+                                            </button>
+                                        </div>
+                                    </div>
+                                );
+                            })}
+                        </div>
+                    </div>
+                )}
 
                 {/* Filters */}
                 <div className="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">

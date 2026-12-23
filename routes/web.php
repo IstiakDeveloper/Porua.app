@@ -388,6 +388,8 @@ Route::middleware(['auth'])->group(function () {
         Route::resource('marks', MarkController::class)->except(['show']);
         Route::get('marks/students', [MarkController::class, 'getStudents'])->name('marks.students');
         Route::post('marks/verify', [MarkController::class, 'verify'])->name('marks.verify');
+        Route::post('marks/reassign-subject', [MarkController::class, 'reassignSubject'])->name('marks.reassign-subject');
+        Route::post('marks/purge-subject', [MarkController::class, 'purgeSubjectMarks'])->name('marks.purge-subject');
 
         Route::get('mark-rechecks', [MarkRecheckController::class, 'index'])->name('mark-rechecks.index');
         Route::post('mark-rechecks/{recheck}/review', [MarkRecheckController::class, 'review'])->name('mark-rechecks.review');

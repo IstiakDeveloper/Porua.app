@@ -143,6 +143,14 @@ class SubjectController extends Controller
             return back()->with('error', 'Cannot delete subject assigned to teachers');
         }
 
+        if ($subject->marks()->exists()) {
+            return back()->with('error', 'Cannot delete subject because exam marks already exist for it.');
+        }
+
+        if (\App\Models\ExamSchedule::where('subject_id', $subject->id)->exists()) {
+            return back()->with('error', 'Cannot delete subject because it is scheduled in an exam.');
+        }
+
         $subjectName = $subject->name;
         $subject->delete();
 
