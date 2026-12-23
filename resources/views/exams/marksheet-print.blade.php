@@ -9,8 +9,9 @@
         .sheet { max-width: 210mm; margin: 0 auto; background: #fff; border: 2px solid #0f172a; padding: 16px 18px 14px; }
         .sheet-inner { border: 1px solid #94a3b8; padding: 14px 14px 10px; }
         .top { display: flex; gap: 12px; align-items: center; border-bottom: 2px solid #0f172a; padding-bottom: 8px; }
-        .logo, .photo { width: 64px; height: 64px; object-fit: cover; border: 1px solid #cbd5e1; background: #f8fafc; }
-        .photo { border-radius: 2px; }
+        .logo, .photo { width: 64px; height: 64px; border: 1px solid #cbd5e1; background: #f8fafc; }
+        .logo { object-fit: contain; padding: 2px; }
+        .photo { object-fit: cover; border-radius: 2px; }
         .logo-fallback, .photo-fallback { width: 64px; height: 64px; border: 1px solid #cbd5e1; display: flex; align-items: center; justify-content: center; font-size: 9px; color: #64748b; text-align: center; }
         .school { flex: 1; text-align: center; }
         .school h1 { margin: 0; font-size: 22px; letter-spacing: 0.4px; text-transform: uppercase; }

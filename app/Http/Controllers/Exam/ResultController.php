@@ -403,9 +403,21 @@ class ResultController extends Controller
         }
 
         $logo = Setting::get('school_logo', '');
-        $logoUrl = $logo
-            ? (str_starts_with($logo, 'http') ? $logo : asset('storage/'.$logo))
-            : null;
+        if ($logo) {
+            if (str_starts_with($logo, 'http')) {
+                $logoUrl = $logo;
+            } elseif (file_exists(public_path('storage/' . $logo))) {
+                $logoUrl = '/storage/' . ltrim($logo, '/');
+            } elseif (file_exists(storage_path('app/public/' . $logo))) {
+                $fullLogoPath = storage_path('app/public/' . $logo);
+                $mime = mime_content_type($fullLogoPath) ?: 'image/png';
+                $logoUrl = 'data:' . $mime . ';base64,' . base64_encode(file_get_contents($fullLogoPath));
+            } else {
+                $logoUrl = '/logo.png';
+            }
+        } else {
+            $logoUrl = '/logo.png';
+        }
 
         $classTeacher = $student->section?->teacher?->user?->name
             ?? $student->section?->teacher?->full_name;
