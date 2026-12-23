@@ -315,7 +315,7 @@ class ResultCalculationService
         $scheduledSubjects = $scheduledSubjects
             ->concat($classSubjects)
             ->concat($markedSubjects)
-            ->filter()
+            ->filter(fn ($sub) => $sub && ! (method_exists($sub, 'trashed') && $sub->trashed()))
             ->unique('id')
             ->values();
 
@@ -327,14 +327,23 @@ class ResultCalculationService
             $subjectMarks = [];
             foreach ($scheduledSubjects as $sub) {
                 $m = $marksKeyed->get($sub->id);
+                $obtainedMarks = null;
+                if ($m) {
+                    if ($m->obtained_marks !== null) {
+                        $obtainedMarks = $m->obtained_marks;
+                    } elseif ($m->theory_marks !== null || $m->practical_marks !== null) {
+                        $obtainedMarks = (float) ($m->theory_marks ?? 0) + (float) ($m->practical_marks ?? 0);
+                    }
+                }
+
                 $subjectMarks[$sub->id] = [
                     'subject_name' => $sub->name,
                     'theory_marks' => $m ? $m->theory_marks : null,
                     'practical_marks' => $m ? $m->practical_marks : null,
-                    'obtained_marks' => $m ? $m->obtained_marks : null,
+                    'obtained_marks' => $obtainedMarks,
                     'full_marks' => $m ? $m->total_marks : ($sub->total_marks ?? 100),
-                    'grade' => $m ? $m->grade : '-',
-                    'grade_point' => $m ? $m->grade_point : '-',
+                    'grade' => $m ? ($m->grade ?? '-') : '-',
+                    'grade_point' => $m ? ($m->grade_point ?? '-') : '-',
                     'is_absent' => $m ? (bool)$m->is_absent : false,
                 ];
             }

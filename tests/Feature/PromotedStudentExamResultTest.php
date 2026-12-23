@@ -217,7 +217,7 @@ class PromotedStudentExamResultTest extends TestCase
             'subject_id' => $scheduledSubject->id,
         ]);
 
-        foreach ([$scheduledSubject, $markOnlySubject, $trashedSubject] as $sub) {
+        foreach ([$scheduledSubject, $trashedSubject] as $sub) {
             Mark::create([
                 'exam_id' => $exam->id,
                 'student_id' => $student->id,
@@ -233,17 +233,37 @@ class PromotedStudentExamResultTest extends TestCase
             ]);
         }
 
+        // Mark with only theory/practical (obtained_marks null before result generation)
+        Mark::create([
+            'exam_id' => $exam->id,
+            'student_id' => $student->id,
+            'class_id' => $schoolClass->id,
+            'subject_id' => $markOnlySubject->id,
+            'total_marks' => $markOnlySubject->total_marks,
+            'theory_marks' => 55,
+            'practical_marks' => 20,
+            'obtained_marks' => null,
+            'is_absent' => false,
+            'verified_by' => $user->id,
+            'verified_at' => now(),
+        ]);
+
         $trashedSubject->delete();
 
         $service = app(ResultCalculationService::class);
         $tabulation = $service->getTabulationData($exam->id, $schoolClass->id);
 
         $subjectIds = collect($tabulation['subjects'])->pluck('id')->all();
-        $this->assertCount(4, $subjectIds);
+        $this->assertCount(3, $subjectIds);
         $this->assertContains($scheduledSubject->id, $subjectIds);
         $this->assertContains($classOnlySubject->id, $subjectIds);
         $this->assertContains($markOnlySubject->id, $subjectIds);
-        $this->assertContains($trashedSubject->id, $subjectIds);
+        $this->assertNotContains($trashedSubject->id, $subjectIds);
+
+        $markOnlyCell = $tabulation['rows'][0]['subject_marks'][$markOnlySubject->id];
+        $this->assertEquals(75.0, (float) $markOnlyCell['obtained_marks']);
+        $this->assertSame('-', $markOnlyCell['grade']);
+        $this->assertSame('-', $markOnlyCell['grade_point']);
     }
 
     private function createMinimalSchema(): void

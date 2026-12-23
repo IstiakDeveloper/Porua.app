@@ -57,7 +57,7 @@ class ExamSchedule extends Model
 
     public function subject()
     {
-        return $this->belongsTo(Subject::class)->withTrashed();
+        return $this->belongsTo(Subject::class);
     }
 
     // NEW relationships for exam management
