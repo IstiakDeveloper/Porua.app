@@ -776,6 +776,11 @@ class StudentController extends Controller
                 $presentAddress = $student->present_address ?: 'Not Provided';
             }
 
+            $rawAdmission = trim((string) ($validated['admission_number'] ?? ''));
+            if ($rawAdmission === '') {
+                $rawAdmission = $student->admission_number;
+            }
+
             $updated = $student->update([
                 'academic_year_id' => $validated['academic_year_id'],
                 'class_id' => $validated['class_id'],
