@@ -1,0 +1,297 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\AcademicYear;
+use App\Models\Exam;
+use App\Models\Mark;
+use App\Models\Result;
+use App\Models\SchoolClass;
+use App\Models\Section;
+use App\Models\Student;
+use App\Models\StudentSession;
+use App\Models\Subject;
+use App\Models\User;
+use App\Services\ResultCalculationService;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Schema;
+use Tests\TestCase;
+
+class PromotedStudentExamResultTest extends TestCase
+{
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->createMinimalSchema();
+    }
+
+    public function test_previous_year_results_can_be_generated_and_tabulated_after_students_are_promoted(): void
+    {
+        $user = User::create([
+            'name' => 'Promoted Student',
+            'email' => 'promoted@example.com',
+            'password' => bcrypt('password'),
+            'role' => 'student',
+        ]);
+
+        $year2026 = AcademicYear::create([
+            'name' => '2026',
+            'start_date' => '2026-01-01',
+            'end_date' => '2026-12-31',
+            'is_current' => false,
+        ]);
+
+        $year2027 = AcademicYear::create([
+            'name' => '2027',
+            'start_date' => '2027-01-01',
+            'end_date' => '2027-12-31',
+            'is_current' => true,
+        ]);
+
+        $class1 = SchoolClass::create(['name' => 'Class 1', 'numeric_value' => 1, 'status' => 'active']);
+        $class2 = SchoolClass::create(['name' => 'Class 2', 'numeric_value' => 2, 'status' => 'active']);
+
+        $secA = Section::create(['class_id' => $class1->id, 'name' => 'A', 'status' => 'active']);
+        $secB = Section::create(['class_id' => $class2->id, 'name' => 'B', 'status' => 'active']);
+
+        $subject = Subject::create([
+            'name' => 'Mathematics',
+            'code' => 'MATH-1',
+            'total_marks' => 100,
+            'pass_marks' => 33,
+            'status' => 'active',
+        ]);
+
+        $student = Student::create([
+            'user_id' => $user->id,
+            'admission_number' => 'ADM-101',
+            'first_name' => 'Promoted',
+            'last_name' => 'Student',
+            'academic_year_id' => $year2026->id,
+            'class_id' => $class1->id,
+            'section_id' => $secA->id,
+            'roll_number' => '01',
+            'status' => 'active',
+        ]);
+        StudentSession::syncPlacement($student);
+
+        $exam2026 = Exam::create([
+            'name' => 'Annual Exam 2026',
+            'academic_year_id' => $year2026->id,
+            'exam_kind' => 'annual',
+            'start_date' => '2026-11-15',
+            'end_date' => '2026-11-30',
+        ]);
+
+        Mark::create([
+            'exam_id' => $exam2026->id,
+            'student_id' => $student->id,
+            'class_id' => $class1->id,
+            'subject_id' => $subject->id,
+            'total_marks' => 100,
+            'theory_marks' => 85,
+            'practical_marks' => 0,
+            'obtained_marks' => 85,
+            'is_absent' => false,
+            'verified_by' => $user->id,
+            'verified_at' => now(),
+        ]);
+
+        // Promote student to 2027 Class 2 Section B Roll 05 before generating 2026 results
+        StudentSession::where('student_id', $student->id)
+            ->where('academic_year_id', $year2026->id)
+            ->update(['status' => 'promoted']);
+
+        $student->update([
+            'academic_year_id' => $year2027->id,
+            'class_id' => $class2->id,
+            'section_id' => $secB->id,
+            'roll_number' => '05',
+        ]);
+        StudentSession::syncPlacement($student->fresh());
+
+        $service = app(ResultCalculationService::class);
+        $outcome = $service->generate($exam2026->id, $class1->id);
+
+        $this->assertTrue($outcome['success'], $outcome['message']);
+        $this->assertSame(1, $outcome['count']);
+
+        $result = Result::where('exam_id', $exam2026->id)
+            ->where('student_id', $student->id)
+            ->first();
+
+        $this->assertNotNull($result);
+        $this->assertSame($class1->id, (int) $result->class_id);
+        $this->assertSame(1, (int) $result->class_position);
+        $this->assertSame(1, (int) $result->section_position);
+        $this->assertSame('pass', $result->result_status);
+        $this->assertSame('A+', $result->grade);
+
+        $tabulation = $service->getTabulationData($exam2026->id, $class1->id, $secA->id);
+        $this->assertCount(1, $tabulation['rows']);
+        $this->assertSame('01', $tabulation['rows'][0]['roll_number']);
+        $this->assertSame('A', $tabulation['rows'][0]['section_name']);
+
+        // Confirm resolved students for mark entry also preserve 2026 placement
+        $resolved = StudentSession::resolveForExamClass($exam2026, $class1->id, $secA->id);
+        $this->assertCount(1, $resolved);
+        $this->assertSame($secA->id, (int) $resolved->first()->section_id);
+        $this->assertSame('01', $resolved->first()->roll_number);
+    }
+
+    private function createMinimalSchema(): void
+    {
+        Schema::create('users', function (Blueprint $table) {
+            $table->id();
+            $table->string('name');
+            $table->string('username')->nullable();
+            $table->string('email')->unique();
+            $table->string('password');
+            $table->string('role')->default('student');
+            $table->timestamps();
+            $table->softDeletes();
+        });
+
+        Schema::create('academic_years', function (Blueprint $table) {
+            $table->id();
+            $table->string('name');
+            $table->date('start_date');
+            $table->date('end_date');
+            $table->boolean('is_current')->default(false);
+            $table->timestamps();
+            $table->softDeletes();
+        });
+
+        Schema::create('classes', function (Blueprint $table) {
+            $table->id();
+            $table->string('name');
+            $table->integer('numeric_value')->default(1);
+            $table->string('status')->default('active');
+            $table->timestamps();
+            $table->softDeletes();
+        });
+
+        Schema::create('sections', function (Blueprint $table) {
+            $table->id();
+            $table->foreignId('class_id');
+            $table->string('name');
+            $table->string('status')->default('active');
+            $table->timestamps();
+            $table->softDeletes();
+        });
+
+        Schema::create('subjects', function (Blueprint $table) {
+            $table->id();
+            $table->string('name');
+            $table->string('code')->nullable();
+            $table->integer('total_marks')->default(100);
+            $table->integer('pass_marks')->default(33);
+            $table->string('status')->default('active');
+            $table->timestamps();
+            $table->softDeletes();
+        });
+
+        Schema::create('class_subject', function (Blueprint $table) {
+            $table->id();
+            $table->foreignId('class_id');
+            $table->foreignId('subject_id');
+            $table->timestamps();
+        });
+
+        Schema::create('students', function (Blueprint $table) {
+            $table->id();
+            $table->foreignId('user_id');
+            $table->string('admission_number')->nullable();
+            $table->string('first_name')->nullable();
+            $table->string('last_name')->nullable();
+            $table->foreignId('academic_year_id')->nullable();
+            $table->foreignId('class_id')->nullable();
+            $table->foreignId('section_id')->nullable();
+            $table->string('roll_number')->nullable();
+            $table->string('status')->default('active');
+            $table->timestamps();
+            $table->softDeletes();
+        });
+
+        Schema::create('student_sessions', function (Blueprint $table) {
+            $table->id();
+            $table->foreignId('student_id');
+            $table->foreignId('academic_year_id');
+            $table->foreignId('class_id');
+            $table->foreignId('section_id')->nullable();
+            $table->string('roll_number')->nullable();
+            $table->string('status')->default('enrolled');
+            $table->timestamps();
+        });
+
+        Schema::create('exams', function (Blueprint $table) {
+            $table->id();
+            $table->string('name');
+            $table->foreignId('academic_year_id')->nullable();
+            $table->string('exam_kind')->nullable();
+            $table->integer('term_number')->nullable();
+            $table->integer('min_attendance_percent')->nullable();
+            $table->boolean('marks_locked')->default(false);
+            $table->date('start_date')->nullable();
+            $table->date('end_date')->nullable();
+            $table->timestamps();
+            $table->softDeletes();
+        });
+
+        Schema::create('exam_schedules', function (Blueprint $table) {
+            $table->id();
+            $table->foreignId('exam_id');
+            $table->foreignId('class_id');
+            $table->foreignId('subject_id');
+            $table->timestamps();
+        });
+
+        Schema::create('grade_settings', function (Blueprint $table) {
+            $table->id();
+            $table->foreignId('academic_year_id')->nullable();
+            $table->string('grade_name');
+            $table->decimal('grade_point', 4, 2);
+            $table->decimal('min_marks', 5, 2);
+            $table->decimal('max_marks', 5, 2)->nullable();
+            $table->string('remarks')->nullable();
+            $table->timestamps();
+        });
+
+        Schema::create('marks', function (Blueprint $table) {
+            $table->id();
+            $table->foreignId('exam_id');
+            $table->foreignId('student_id');
+            $table->foreignId('class_id');
+            $table->foreignId('subject_id');
+            $table->decimal('total_marks', 8, 2)->default(100);
+            $table->decimal('theory_marks', 8, 2)->nullable();
+            $table->decimal('practical_marks', 8, 2)->nullable();
+            $table->decimal('obtained_marks', 8, 2)->nullable();
+            $table->string('grade')->nullable();
+            $table->decimal('grade_point', 4, 2)->nullable();
+            $table->boolean('is_absent')->default(false);
+            $table->foreignId('verified_by')->nullable();
+            $table->timestamp('verified_at')->nullable();
+            $table->timestamps();
+        });
+
+        Schema::create('results', function (Blueprint $table) {
+            $table->id();
+            $table->foreignId('exam_id');
+            $table->foreignId('student_id');
+            $table->foreignId('class_id');
+            $table->decimal('total_marks', 8, 2)->default(0);
+            $table->decimal('obtained_marks', 8, 2)->default(0);
+            $table->decimal('percentage', 5, 2)->default(0);
+            $table->decimal('gpa', 4, 2)->default(0);
+            $table->string('grade')->nullable();
+            $table->integer('class_position')->nullable();
+            $table->integer('section_position')->nullable();
+            $table->string('result_status')->nullable();
+            $table->string('remarks')->nullable();
+            $table->boolean('is_published')->default(false);
+            $table->timestamps();
+        });
+    }
+}

@@ -9,6 +9,7 @@ use App\Models\ExamSchedule;
 use App\Models\Mark;
 use App\Models\Result;
 use App\Models\Student;
+use App\Models\StudentSession;
 use App\Models\ExamInvigilator;
 use App\Services\MarkGuard;
 use App\Services\ResultCalculationService;
@@ -112,10 +113,8 @@ class TeacherExamController extends Controller
 
         $section = $teacherSubject->section;
 
-        // Get students in this section
-        $students = Student::where('section_id', $section->id)
-            ->orderBy('roll_number')
-            ->get();
+        // Get students in this section for the exam's academic year
+        $students = StudentSession::resolveForExamClass($exam, (int) $section->class_id, (int) $section->id);
 
         // Get existing marks
         $existingMarks = Mark::where('exam_id', $examId)

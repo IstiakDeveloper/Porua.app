@@ -9,6 +9,7 @@ use App\Models\Mark;
 use App\Models\Result;
 use App\Models\SchoolClass;
 use App\Models\Student;
+use App\Models\StudentSession;
 use Illuminate\Support\Facades\DB;
 
 class ResultCalculationService
@@ -43,11 +44,8 @@ class ResultCalculationService
             ? (int) $exam->min_attendance_percent
             : null;
 
-        // Fetch all active students in the class
-        $students = Student::where('class_id', $classId)
-            ->where('status', 'active')
-            ->orderBy('roll_number')
-            ->get();
+        // Fetch students enrolled in this class for the exam's academic year (including promoted students)
+        $students = StudentSession::resolveForExamClass($exam, $classId);
 
         if ($students->isEmpty()) {
             return [
@@ -304,19 +302,12 @@ class ResultCalculationService
             $scheduledSubjects = $schoolClass->subjects()->where('subjects.status', 'active')->get();
         }
 
-        $query = Student::where('class_id', $classId)
-            ->where('status', 'active')
-            ->with(['user', 'section', 'results' => function ($q) use ($examId) {
-                $q->where('exam_id', $examId);
-            }, 'marks' => function ($q) use ($examId) {
-                $q->where('exam_id', $examId);
-            }]);
-
-        if ($sectionId) {
-            $query->where('section_id', $sectionId);
-        }
-
-        $students = $query->orderBy('roll_number')->get();
+        $students = StudentSession::resolveForExamClass($exam, $classId, $sectionId, [
+            'user',
+            'section',
+            'results' => fn ($q) => $q->where('exam_id', $examId),
+            'marks' => fn ($q) => $q->where('exam_id', $examId),
+        ]);
 
         $rows = [];
         foreach ($students as $student) {

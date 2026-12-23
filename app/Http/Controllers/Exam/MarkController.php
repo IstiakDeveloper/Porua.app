@@ -10,6 +10,7 @@ use App\Models\SchoolClass;
 use App\Models\Section;
 use App\Models\Subject;
 use App\Models\Student;
+use App\Models\StudentSession;
 use App\Services\ExamStatusService;
 use App\Services\MarkGuard;
 use Illuminate\Http\Request;
@@ -66,19 +67,26 @@ class MarkController extends Controller
 
     public function getStudents(Request $request)
     {
-        $students = Student::with([
+        $exam = $request->exam_id ? Exam::find($request->exam_id) : null;
+        $classId = (int) $request->class_id;
+        $sectionId = $request->section_id ? (int) $request->section_id : null;
+        $with = [
             'user',
             'section:id,name',
             'marks' => function ($q) use ($request) {
                 $q->where('exam_id', $request->exam_id)
                   ->where('subject_id', $request->subject_id);
-            }
-        ])
-            ->where('class_id', $request->class_id)
-            ->when($request->section_id, fn ($q) => $q->where('section_id', $request->section_id))
-            ->where('status', 'active')
-            ->orderBy('roll_number')
-            ->get();
+            },
+        ];
+
+        $students = $exam
+            ? StudentSession::resolveForExamClass($exam, $classId, $sectionId, $with)
+            : Student::with($with)
+                ->where('class_id', $classId)
+                ->when($sectionId, fn ($q) => $q->where('section_id', $sectionId))
+                ->where('status', 'active')
+                ->orderBy('roll_number')
+                ->get();
 
         return response()->json($students);
     }

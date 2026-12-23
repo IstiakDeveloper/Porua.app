@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Collection;
 
 class StudentSession extends Model
 {
@@ -54,5 +55,77 @@ class StudentSession extends Model
                 'status' => $student->status === 'passed' ? 'passed_out' : 'enrolled',
             ]
         );
+    }
+
+    /**
+     * Resolve students enrolled in a class (and optional section) for an exam's academic year.
+     * Preserves historical section and roll_number from student_sessions after promotion.
+     *
+     * @param  array<int|string, mixed>  $with
+     * @return \Illuminate\Support\Collection<int, \App\Models\Student>
+     */
+    public static function resolveForExamClass(Exam $exam, int $classId, ?int $sectionId = null, array $with = []): Collection
+    {
+        $yearId = $exam->academic_year_id ? (int) $exam->academic_year_id : null;
+
+        $sessionMap = collect();
+        if ($yearId) {
+            $sessionMap = static::query()
+                ->where('academic_year_id', $yearId)
+                ->where('class_id', $classId)
+                ->when($sectionId, fn ($q) => $q->where('section_id', $sectionId))
+                ->with('section')
+                ->get()
+                ->keyBy('student_id');
+        }
+
+        $currentIds = Student::query()
+            ->where('class_id', $classId)
+            ->when($yearId, fn ($q) => $q->where('academic_year_id', $yearId))
+            ->when($sectionId, fn ($q) => $q->where('section_id', $sectionId))
+            ->where('status', 'active')
+            ->pluck('id');
+
+        $studentIds = $sessionMap->keys()->merge($currentIds)->unique()->values();
+
+        if ($studentIds->isEmpty() && ! $sectionId) {
+            $studentIds = Mark::query()
+                ->where('exam_id', $exam->id)
+                ->where('class_id', $classId)
+                ->distinct()
+                ->pluck('student_id');
+        }
+
+        if ($studentIds->isEmpty()) {
+            return collect();
+        }
+
+        $students = Student::with($with)
+            ->whereIn('id', $studentIds)
+            ->get();
+
+        foreach ($students as $student) {
+            $session = $sessionMap->get($student->id);
+            if (! $session) {
+                continue;
+            }
+
+            $student->setAttribute('class_id', $session->class_id);
+            if ($session->section_id !== null) {
+                $student->setAttribute('section_id', $session->section_id);
+            }
+            if ($session->roll_number !== null) {
+                $student->setAttribute('roll_number', $session->roll_number);
+            }
+            if ($session->relationLoaded('section') && $session->section) {
+                $student->setRelation('section', $session->section);
+            }
+        }
+
+        return $students->sortBy(function (Student $student) {
+            $roll = $student->roll_number;
+
+            return [is_numeric($roll) ? (int) $roll : PHP_INT_MAX, (string) $roll, $student->id];
+        })->values();
     }
 }

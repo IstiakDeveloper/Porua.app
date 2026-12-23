@@ -11,6 +11,7 @@ use App\Models\SchoolClass;
 use App\Models\Section;
 use App\Models\Setting;
 use App\Models\StudentAttendance;
+use App\Models\StudentSession;
 use App\Services\ResultCalculationService;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -28,10 +29,31 @@ class ResultController extends Controller
     {
         $this->authorize('manage_exams');
 
+        $selectedExam = $request->exam_id ? Exam::find($request->exam_id) : null;
+
         $baseQuery = Result::query()
             ->when($request->exam_id, fn($q) => $q->where('exam_id', $request->exam_id))
             ->when($request->class_id, fn($q) => $q->where('class_id', $request->class_id))
-            ->when($request->section_id, fn($q) => $q->whereHas('student', fn($sq) => $sq->where('section_id', $request->section_id)))
+            ->when($request->section_id, function ($q, $sectionId) use ($selectedExam) {
+                $yearId = $selectedExam?->academic_year_id;
+                if (! $yearId) {
+                    $q->whereHas('student', fn ($sq) => $sq->where('section_id', $sectionId));
+
+                    return;
+                }
+
+                $sessionStudentIds = StudentSession::query()
+                    ->where('academic_year_id', $yearId)
+                    ->where('section_id', $sectionId)
+                    ->pluck('student_id');
+
+                $q->where(function ($inner) use ($sessionStudentIds, $sectionId, $yearId) {
+                    $inner->whereIn('student_id', $sessionStudentIds)
+                        ->orWhereHas('student', fn ($sq) => $sq
+                            ->where('academic_year_id', $yearId)
+                            ->where('section_id', $sectionId));
+                });
+            })
             ->when($request->student_id, fn($q) => $q->where('student_id', $request->student_id))
             ->when($request->search, function ($q, $search) {
                 $q->whereHas('student', function ($sq) use ($search) {
@@ -333,6 +355,25 @@ class ResultController extends Controller
 
         $student = $result->student;
         $yearId = $result->exam?->academic_year_id ? (int) $result->exam->academic_year_id : null;
+        if ($yearId) {
+            $session = StudentSession::query()
+                ->with('section.teacher.user')
+                ->where('student_id', $student->id)
+                ->where('academic_year_id', $yearId)
+                ->first();
+
+            if ($session) {
+                if ($session->section_id !== null) {
+                    $student->setAttribute('section_id', $session->section_id);
+                }
+                if ($session->roll_number !== null) {
+                    $student->setAttribute('roll_number', $session->roll_number);
+                }
+                if ($session->relationLoaded('section') && $session->section) {
+                    $student->setRelation('section', $session->section);
+                }
+            }
+        }
         $marks = $student->marks->sortBy(fn ($mark) => $mark->subject->name ?? '')->values();
 
         $highest = Mark::query()
