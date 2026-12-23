@@ -238,7 +238,7 @@ jobs:
           echo "Deployment completed successfully"
           REMOTE
 
-      # 13. Summary
+
       - name: Deployment Summary
         run: |
           echo "## Hostinger Deployment" >> "$GITHUB_STEP_SUMMARY"
