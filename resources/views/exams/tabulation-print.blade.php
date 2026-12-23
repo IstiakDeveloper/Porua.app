@@ -137,15 +137,36 @@
         }
         @media print {
             body { background: #ffffff; padding: 0; }
-            .print-btn { display: none; }
+            .print-toolbar { display: none; }
             .container { border: none; padding: 0; }
+            table.tabulation-table { page-break-inside: auto; }
+            table.tabulation-table thead { display: table-header-group; }
+            table.tabulation-table tbody tr {
+                break-inside: avoid;
+                page-break-inside: avoid;
+            }
+            .footer-stats, .signatures {
+                break-inside: avoid;
+                page-break-inside: avoid;
+            }
             @page { size: A4 landscape; margin: 8mm; }
         }
     </style>
 </head>
 <body>
 
-    <button class="print-btn" onclick="window.print()">🖨️ Print Tabulation Sheet (A4 Landscape)</button>
+    <div class="print-toolbar" style="display: flex; align-items: center; gap: 10px; margin-bottom: 12px;">
+        <button class="print-btn" style="margin-bottom: 0;" onclick="window.print()">🖨️ Print Tabulation Sheet (A4 Landscape)</button>
+        <span style="font-size: 11px; color: #475569;">
+            Sorted by: <strong>{{ ($sort_by ?? 'rank') === 'roll' ? 'Roll Number' : 'Rank (Default)' }}</strong>
+        </span>
+        <a
+            href="{{ request()->fullUrlWithQuery(['sort_by' => ($sort_by ?? 'rank') === 'roll' ? 'rank' : 'roll']) }}"
+            style="font-size: 11px; color: #2563eb; text-decoration: underline;"
+        >
+            Switch to {{ ($sort_by ?? 'rank') === 'roll' ? 'Rank Sort' : 'Roll Sort' }}
+        </a>
+    </div>
 
     <div class="container">
         <!-- Header -->
