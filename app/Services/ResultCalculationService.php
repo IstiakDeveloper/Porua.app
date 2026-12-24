@@ -68,8 +68,9 @@ class ResultCalculationService
         $compiledStudents = [];
 
         foreach ($students as $student) {
-            // Get marks for this student in this exam
+            // Get marks for this student in this exam & class
             $marks = Mark::where('exam_id', $examId)
+                ->where('class_id', $classId)
                 ->where('student_id', $student->id)
                 ->with('subject')
                 ->get();
@@ -184,6 +185,10 @@ class ResultCalculationService
         }
 
         if (empty($compiledStudents)) {
+            Result::where('exam_id', $examId)
+                ->where('class_id', $classId)
+                ->delete();
+
             return [
                 'success' => false,
                 'message' => 'No student marks found to generate results.',
@@ -297,7 +302,7 @@ class ResultCalculationService
             'user',
             'section',
             'results' => fn ($q) => $q->where('exam_id', $examId)->where('class_id', $classId),
-            'marks' => fn ($q) => $q->where('exam_id', $examId)->with('subject'),
+            'marks' => fn ($q) => $q->where('exam_id', $examId)->where('class_id', $classId)->with('subject'),
         ]);
 
         // Merge subjects from exam schedules, active class subjects, and actual marks
