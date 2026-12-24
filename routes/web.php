@@ -59,6 +59,7 @@ use App\Http\Controllers\OnboardingController;
 use App\Http\Controllers\OtherStaffAttendanceController;
 use App\Http\Controllers\OtherStaffController;
 use App\Http\Controllers\PermissionController;
+use App\Http\Controllers\PublicResultController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\RoleController;
 use App\Http\Controllers\SalaryController;
@@ -184,6 +185,9 @@ Route::get('/pwa/{any}', function ($any) {
 
 Route::get('/setup', [OnboardingController::class, 'show'])->name('onboarding.wizard');
 Route::post('/setup', [OnboardingController::class, 'save'])->name('onboarding.save');
+
+Route::get('/check-result', [PublicResultController::class, 'index'])->name('public.results');
+Route::get('/check-result/{result}/marksheet', [PublicResultController::class, 'marksheet'])->name('public.results.marksheet');
 
 // ============================================
 // GUEST ROUTES (Login, Register, Password Reset)

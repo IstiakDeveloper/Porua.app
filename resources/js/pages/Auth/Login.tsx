@@ -208,8 +208,19 @@ export default function Login({ status }: LoginProps) {
                         </div>
                     </form>
 
+                    {/* Public Result Check Link */}
+                    <div className="mt-5 pt-4 border-t border-slate-100 text-center">
+                        <Link
+                            href="/check-result"
+                            className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-medium text-emerald-700 hover:text-emerald-800 hover:underline transition-colors"
+                        >
+                            <GraduationCap className="w-4 h-4" />
+                            <span>Check Published Exam Results</span>
+                        </Link>
+                    </div>
+
                     {/* Security Notice */}
-                    <div className="mt-6 pt-5 border-t border-slate-100 flex items-center justify-center gap-1.5 text-xs text-slate-400">
+                    <div className="mt-4 pt-4 border-t border-slate-100 flex items-center justify-center gap-1.5 text-xs text-slate-400">
                         <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
                         <span>Authorized access only • Encrypted connection</span>
                     </div>

@@ -214,30 +214,98 @@ class ResultController extends Controller
     {
         $this->authorize('manage_exams');
 
+        if ($request->filled('result_ids')) {
+            $validated = $request->validate([
+                'result_ids' => 'required|array|min:1',
+                'result_ids.*' => 'integer|exists:results,id',
+            ]);
+
+            $affectedExamIds = Result::query()
+                ->whereIn('id', $validated['result_ids'])
+                ->distinct()
+                ->pluck('exam_id');
+
+            $count = Result::query()
+                ->whereIn('id', $validated['result_ids'])
+                ->where('is_published', true)
+                ->update(['is_published' => false]);
+
+            foreach ($affectedExamIds as $affectedExamId) {
+                $this->unlockExamIfNoPublishedResults((int) $affectedExamId);
+            }
+
+            logActivity('update', "Unpublished {$count} selected result(s)", Result::class);
+
+            return back()->with('success', "{$count} selected result(s) reverted to draft.");
+        }
+
+        if ($request->filled('result_id')) {
+            $validated = $request->validate([
+                'result_id' => 'required|exists:results,id',
+            ]);
+
+            $result = Result::findOrFail($validated['result_id']);
+            $result->update(['is_published' => false]);
+
+            $this->unlockExamIfNoPublishedResults((int) $result->exam_id);
+
+            logActivity('update', "Unpublished result ID {$result->id} for exam ID {$result->exam_id}", Result::class, $result->id);
+
+            return back()->with('success', 'Result reverted to draft.');
+        }
+
         $validated = $request->validate([
-            'exam_id' => 'required|exists:exams,id',
+            'exam_id' => 'required|string',
             'class_id' => 'required|string',
         ]);
+
+        if ($validated['exam_id'] !== 'all' && ! Exam::where('id', $validated['exam_id'])->exists()) {
+            return back()->with('error', 'Selected examination not found.');
+        }
 
         if ($validated['class_id'] !== 'all' && ! SchoolClass::where('id', $validated['class_id'])->exists()) {
             return back()->with('error', 'Selected class not found.');
         }
 
-        Result::where('exam_id', $validated['exam_id'])
+        $affectedExamIds = Result::query()
+            ->where('is_published', true)
+            ->when($validated['exam_id'] !== 'all', fn ($q) => $q->where('exam_id', $validated['exam_id']))
+            ->when($validated['class_id'] !== 'all', fn ($q) => $q->where('class_id', $validated['class_id']))
+            ->distinct()
+            ->pluck('exam_id');
+
+        Result::query()
+            ->where('is_published', true)
+            ->when($validated['exam_id'] !== 'all', fn ($q) => $q->where('exam_id', $validated['exam_id']))
             ->when($validated['class_id'] !== 'all', fn ($q) => $q->where('class_id', $validated['class_id']))
             ->update(['is_published' => false]);
 
-        $stillPublished = Result::where('exam_id', $validated['exam_id'])
+        if ($validated['exam_id'] !== 'all') {
+            $affectedExamIds = $affectedExamIds->push((int) $validated['exam_id'])->unique();
+        }
+
+        foreach ($affectedExamIds as $affectedExamId) {
+            $this->unlockExamIfNoPublishedResults((int) $affectedExamId);
+        }
+
+        logActivity('update', "Unpublished exam results for exam: {$validated['exam_id']} (class: {$validated['class_id']})", Result::class);
+
+        return back()->with('success', 'Results reverted to draft. Marks can now be updated if needed.');
+    }
+
+    private function unlockExamIfNoPublishedResults(int $examId): void
+    {
+        $stillPublished = Result::where('exam_id', $examId)
             ->where('is_published', true)
             ->exists();
 
         if (! $stillPublished) {
-            Exam::where('id', $validated['exam_id'])->update(['marks_locked' => false]);
+            Exam::where('id', $examId)->update([
+                'marks_locked' => false,
+                'is_published' => false,
+                'published_at' => null,
+            ]);
         }
-
-        logActivity('update', "Unpublished exam results for exam ID {$validated['exam_id']} (class: {$validated['class_id']})", Result::class);
-
-        return back()->with('success', 'Results reverted to draft. Marks can now be updated if needed.');
     }
 
     public function show(Result $result)
