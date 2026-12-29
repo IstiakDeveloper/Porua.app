@@ -14,7 +14,15 @@ class ClassController extends Controller
     {
         $this->authorize('view_classes');
 
-        $classes = SchoolClass::withCount(['sections', 'students', 'subjects', 'feeStructures'])
+        $currentAcademicYear = \App\Models\AcademicYear::where('is_current', true)->first();
+
+        $classes = SchoolClass::withCount([
+            'sections',
+            'students' => fn ($q) => $q->where('status', 'active')
+                ->when($currentAcademicYear, fn ($sq) => $sq->where('academic_year_id', $currentAcademicYear->id)),
+            'subjects',
+            'feeStructures',
+        ])
             ->orderBy('order')
             ->get();
 

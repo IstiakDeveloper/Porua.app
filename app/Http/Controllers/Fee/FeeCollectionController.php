@@ -227,6 +227,31 @@ class FeeCollectionController extends Controller
             );
         }
 
+        $duesByAcademicYear = FeeCollection::query()
+            ->whereIn('status', ['pending', 'overdue', 'partial'])
+            ->selectRaw('academic_year_id, COUNT(*) as dues_count, SUM(GREATEST(0, amount + late_fee - paid_amount)) as dues_amount')
+            ->groupBy('academic_year_id')
+            ->get()
+            ->keyBy('academic_year_id');
+
+        $academicYears = \App\Models\AcademicYear::query()
+            ->orderByDesc('is_current')
+            ->orderBy('start_date')
+            ->get(['id', 'name', 'is_current', 'status'])
+            ->map(function ($ay) use ($duesByAcademicYear) {
+                $summary = $duesByAcademicYear->get($ay->id);
+
+                return [
+                    'id' => $ay->id,
+                    'name' => $ay->name,
+                    'is_current' => (bool) $ay->is_current,
+                    'status' => $ay->status,
+                    'dues_count' => (int) ($summary->dues_count ?? 0),
+                    'dues_amount' => (float) ($summary->dues_amount ?? 0),
+                ];
+            })
+            ->values();
+
         return Inertia::render('Fees/Collections/Index', [
             'collections' => $collections,
             'students' => Student::with(['user', 'schoolClass'])
@@ -241,6 +266,7 @@ class FeeCollectionController extends Controller
                 ->where('status', 'active')
                 ->get(['id', 'name', 'class_id']),
             'feeTypes' => FeeType::active()->orderBy('name')->get(['id', 'name']),
+            'academicYears' => $academicYears,
             'activeTab' => $activeTab,
             'stats' => $stats,
             'filters' => array_merge($request->only([
@@ -638,6 +664,7 @@ class FeeCollectionController extends Controller
         }
 
         $validated = $request->validate([
+            'academic_year_id' => ['required', 'integer', 'exists:academic_years,id'],
             'pin' => ['required', 'string'],
         ]);
 
@@ -647,18 +674,20 @@ class FeeCollectionController extends Controller
             ]);
         }
 
+        $academicYear = \App\Models\AcademicYear::findOrFail($validated['academic_year_id']);
         $today = Carbon::today(config('app.timezone'))->toDateString();
         $userId = $request->user()->id;
         $clearedCount = 0;
         $totalDiscountAmount = 0.0;
 
-        DB::transaction(function () use ($today, $userId, &$clearedCount, &$totalDiscountAmount) {
+        DB::transaction(function () use ($academicYear, $today, $userId, &$clearedCount, &$totalDiscountAmount) {
             FeeCollection::cancelAllOrphanUnpaidDuplicates();
 
             FeeCollection::query()
+                ->where('academic_year_id', $academicYear->id)
                 ->whereIn('status', ['pending', 'overdue', 'partial'])
                 ->orderBy('id')
-                ->chunkById(200, function ($fees) use ($today, $userId, &$clearedCount, &$totalDiscountAmount) {
+                ->chunkById(200, function ($fees) use ($academicYear, $today, $userId, &$clearedCount, &$totalDiscountAmount) {
                     $now = now();
 
                     foreach ($fees as $fee) {
@@ -674,7 +703,7 @@ class FeeCollectionController extends Controller
                             'accounting_transaction_id' => null,
                             'payment_date' => $today,
                             'collected_by' => $userId,
-                            'remarks' => trim(($fee->remarks ? $fee->remarks.' | ' : '').'Cleared via 100% discount (Super Admin)'),
+                            'remarks' => trim(($fee->remarks ? $fee->remarks.' | ' : '')."Cleared via 100% discount ({$academicYear->name} - Super Admin)"),
                             'updated_at' => $now,
                         ];
 
@@ -697,15 +726,15 @@ class FeeCollectionController extends Controller
 
         logActivity(
             'update',
-            "Cleared {$clearedCount} dues (total discount: ".number_format($totalDiscountAmount, 2).') without adding amount to any account',
+            "Cleared {$clearedCount} dues for Academic Year {$academicYear->name} (total discount: ".number_format($totalDiscountAmount, 2).') without adding amount to any account',
             FeeCollection::class
         );
 
         return redirect()->back()->with(
             'success',
             $clearedCount > 0
-                ? "All {$clearedCount} dues have been cleared with discount (৳".number_format($totalDiscountAmount, 2).'). No amount was added to any account.'
-                : 'No pending or overdue dues found to clear.'
+                ? "All {$clearedCount} dues for Academic Year {$academicYear->name} have been cleared with discount (৳".number_format($totalDiscountAmount, 2).'). No amount was added to any account.'
+                : "No pending or overdue dues found for Academic Year {$academicYear->name}."
         );
     }
 

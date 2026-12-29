@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Academic;
 use App\Http\Controllers\Controller;
 use App\Models\AcademicYear;
 use App\Models\FeeStructure;
+use App\Models\Student;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 
@@ -153,6 +154,18 @@ class AcademicYearController extends Controller
 
         logActivity('update', "Set {$academicYear->name} as current academic year", AcademicYear::class, $academicYear->id);
 
-        return back()->with('success', 'Academic year set as current');
+        $unpromotedCount = Student::where('status', 'active')
+            ->where(function ($q) use ($academicYear) {
+                $q->whereNull('academic_year_id')
+                    ->orWhere('academic_year_id', '!=', $academicYear->id);
+            })
+            ->count();
+
+        $message = 'Academic year set as current';
+        if ($unpromotedCount > 0) {
+            $message .= ". Note: {$unpromotedCount} active student(s) are still in other academic year(s) — please promote, detain, or mark them passed out.";
+        }
+
+        return back()->with('success', $message);
     }
 }

@@ -76,10 +76,13 @@ class StudentController extends Controller
             });
         }
 
+        $countQuery = Student::query()
+            ->when($yearId, fn ($q) => $q->whereHas('sessions', fn ($sq) => $sq->where('academic_year_id', $yearId)));
+
         $statusCounts = [
-            'all' => Student::count(),
-            'active' => Student::where('status', 'active')->count(),
-            'inactive' => Student::where('status', '!=', 'active')->count(),
+            'all' => (clone $countQuery)->count(),
+            'active' => (clone $countQuery)->where('status', 'active')->count(),
+            'inactive' => (clone $countQuery)->where('status', '!=', 'active')->count(),
         ];
 
         return Inertia::render('Students/Index', [

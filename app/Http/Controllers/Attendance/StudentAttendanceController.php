@@ -37,11 +37,14 @@ class StudentAttendanceController extends Controller
     {
         $this->authorize('mark_attendance');
 
+        $academicYear = AcademicYear::where('is_current', true)->first();
+
         $students = Student::with(['user', 'schoolClass', 'section', 'attendance' => function($q) use ($request) {
             $q->where('date', $request->date ?? now()->format('Y-m-d'));
         }])
             ->where('class_id', $request->class_id)
             ->when($request->section_id, fn($q) => $q->where('section_id', $request->section_id))
+            ->when($academicYear, fn($q) => $q->where('academic_year_id', $academicYear->id))
             ->where('status', 'active')
             ->orderBy('first_name')
             ->get();

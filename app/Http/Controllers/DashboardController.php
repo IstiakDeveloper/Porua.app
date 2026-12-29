@@ -42,8 +42,10 @@ class DashboardController extends Controller
         $academicYearId = $academicYear?->id;
         $academicYearName = $academicYear?->name;
 
-        // 2. Core Counts
-        $totalStudents = Student::where('status', 'active')->count();
+        // 2. Core Counts (scoped to current academic year when available)
+        $totalStudents = Student::where('status', 'active')
+            ->when($academicYearId, fn ($q) => $q->where('academic_year_id', $academicYearId))
+            ->count();
         $totalTeachers = Teacher::where('status', 'active')->count();
         $totalClasses = SchoolClass::where('status', 'active')->count();
         $liquidBalance = (float) Account::where('status', 'active')->sum('current_balance');

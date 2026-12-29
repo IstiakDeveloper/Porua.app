@@ -78,12 +78,22 @@ interface StatsProps {
     overdue_count?: number;
 }
 
+interface AcademicYearDueOption {
+    id: number;
+    name: string;
+    is_current: boolean;
+    status: string;
+    dues_count: number;
+    dues_amount: number;
+}
+
 interface Props {
     collections: PaginatedData<any>;
     activeTab?: 'paid' | 'dues';
     classes: SchoolClass[];
     sections: Section[];
     feeTypes: FeeType[];
+    academicYears?: AcademicYearDueOption[];
     stats: StatsProps;
     filters: {
         tab?: string;
@@ -105,6 +115,7 @@ export default function Index({
     classes,
     sections,
     feeTypes = [],
+    academicYears = [],
     stats,
     filters,
 }: Props) {
@@ -116,13 +127,41 @@ export default function Index({
     const totalDuesCount = (stats.pending_count ?? 0) + (stats.overdue_count ?? 0);
     const totalDuesAmount = (stats.pending_fees ?? 0) + (stats.overdue_fees ?? 0);
 
+    const defaultAcademicYearId = useMemo(() => {
+        const withDues = academicYears.find((ay) => ay.dues_count > 0);
+        if (withDues) return String(withDues.id);
+        const current = academicYears.find((ay) => ay.is_current);
+        if (current) return String(current.id);
+        return academicYears[0] ? String(academicYears[0].id) : '';
+    }, [academicYears]);
+
     const [showClearDuesModal, setShowClearDuesModal] = useState(false);
+    const [selectedAcademicYearId, setSelectedAcademicYearId] = useState<string>(defaultAcademicYearId);
     const [clearDuesPin, setClearDuesPin] = useState('');
     const [clearDuesError, setClearDuesError] = useState('');
     const [clearingDues, setClearingDues] = useState(false);
 
+    useEffect(() => {
+        if (!selectedAcademicYearId && defaultAcademicYearId) {
+            setSelectedAcademicYearId(defaultAcademicYearId);
+        }
+    }, [defaultAcademicYearId, selectedAcademicYearId]);
+
+    const selectedAcademicYear = useMemo(
+        () => academicYears.find((ay) => String(ay.id) === selectedAcademicYearId) || null,
+        [academicYears, selectedAcademicYearId]
+    );
+
     const handleClearAllDues = (e: React.FormEvent) => {
         e.preventDefault();
+        if (!selectedAcademicYear) {
+            setClearDuesError('Please select an Academic Year.');
+            return;
+        }
+        if (selectedAcademicYear.dues_count <= 0) {
+            setClearDuesError(`No dues found for Academic Year ${selectedAcademicYear.name}.`);
+            return;
+        }
         if (!clearDuesPin.trim()) {
             setClearDuesError('Please enter the security PIN.');
             return;
@@ -131,7 +170,10 @@ export default function Index({
         setClearingDues(true);
         router.post(
             '/fee-collections/clear-all-dues',
-            { pin: clearDuesPin },
+            {
+                academic_year_id: Number(selectedAcademicYearId),
+                pin: clearDuesPin,
+            },
             {
                 preserveScroll: true,
                 onSuccess: () => {
@@ -140,7 +182,11 @@ export default function Index({
                     setClearDuesError('');
                 },
                 onError: (errors) => {
-                    setClearDuesError(errors.pin || 'Failed to clear dues. Please check the PIN and try again.');
+                    setClearDuesError(
+                        errors.pin ||
+                            errors.academic_year_id ||
+                            'Failed to clear dues. Please check the PIN and try again.'
+                    );
                 },
                 onFinish: () => {
                     setClearingDues(false);
@@ -352,6 +398,7 @@ export default function Index({
                             <button
                                 type="button"
                                 onClick={() => {
+                                    setSelectedAcademicYearId(defaultAcademicYearId);
                                     setClearDuesPin('');
                                     setClearDuesError('');
                                     setShowClearDuesModal(true);
@@ -359,7 +406,7 @@ export default function Index({
                                 className="px-3.5 py-1.5 text-xs font-bold rounded-md bg-rose-600 hover:bg-rose-700 text-white inline-flex items-center gap-1.5 shadow-xs transition cursor-pointer"
                             >
                                 <Lock className="w-3.5 h-3.5 shrink-0" />
-                                Clear All Dues (Discount)
+                                Clear Dues (Discount)
                             </button>
                         )}
                         <Link
@@ -1186,7 +1233,7 @@ export default function Index({
                                     <ShieldAlert className="w-4 h-4" />
                                 </div>
                                 <div>
-                                    <h3 className="text-sm font-bold text-slate-900">Clear All Dues with Discount</h3>
+                                    <h3 className="text-sm font-bold text-slate-900">Clear Dues by Academic Year</h3>
                                     <p className="text-[11px] text-slate-500">Super Admin Authorization Required</p>
                                 </div>
                             </div>
@@ -1200,14 +1247,46 @@ export default function Index({
                         </div>
 
                         <form onSubmit={handleClearAllDues} className="p-5 space-y-4">
-                            <div className="rounded-lg bg-amber-50 border border-amber-200 p-3 text-xs text-amber-900 space-y-1">
-                                <p className="font-semibold">
-                                    Total Pending & Overdue Dues: <span className="font-mono">{totalDuesCount}</span> items (৳{formatAmount(totalDuesAmount)})
-                                </p>
-                                <p className="text-[11px] text-amber-800">
-                                    All pending and overdue dues (active & inactive students) will be covered 100% by discount and marked as paid. <strong>No amount (৳0) will be added to any account.</strong>
-                                </p>
+                            <div>
+                                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                                    Select Academic Year
+                                </label>
+                                <select
+                                    value={selectedAcademicYearId}
+                                    onChange={(e) => {
+                                        setSelectedAcademicYearId(e.target.value);
+                                        if (clearDuesError) setClearDuesError('');
+                                    }}
+                                    disabled={clearingDues}
+                                    className="w-full px-3 py-2 text-sm border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-rose-500 focus:border-rose-500 bg-white"
+                                >
+                                    {academicYears.map((ay) => (
+                                        <option key={ay.id} value={String(ay.id)}>
+                                            {ay.name}
+                                            {ay.is_current ? ' (Current)' : ''} — {ay.dues_count} dues (৳{formatAmount(ay.dues_amount)})
+                                        </option>
+                                    ))}
+                                </select>
                             </div>
+
+                            {selectedAcademicYear && selectedAcademicYear.dues_count > 0 ? (
+                                <div className="rounded-lg bg-amber-50 border border-amber-200 p-3 text-xs text-amber-900 space-y-1">
+                                    <p className="font-semibold">
+                                        {selectedAcademicYear.name} Pending & Overdue Dues:{' '}
+                                        <span className="font-mono">{selectedAcademicYear.dues_count}</span> items (৳
+                                        {formatAmount(selectedAcademicYear.dues_amount)})
+                                    </p>
+                                    <p className="text-[11px] text-amber-800">
+                                        Only dues for Academic Year <strong>{selectedAcademicYear.name}</strong> will be covered 100% by discount and marked as paid.{' '}
+                                        <strong>No amount (৳0) will be added to any account.</strong>
+                                    </p>
+                                </div>
+                            ) : (
+                                <div className="rounded-lg bg-slate-50 border border-slate-200 p-3 text-xs text-slate-600">
+                                    No pending or overdue dues found for{' '}
+                                    <strong>{selectedAcademicYear?.name || 'the selected academic year'}</strong>.
+                                </div>
+                            )}
 
                             <div>
                                 <label className="block text-xs font-semibold text-slate-700 mb-1">
@@ -1242,11 +1321,13 @@ export default function Index({
                                 </button>
                                 <button
                                     type="submit"
-                                    disabled={clearingDues}
-                                    className="px-4 py-2 text-xs font-bold rounded-md bg-rose-600 hover:bg-rose-700 text-white inline-flex items-center gap-1.5 shadow-xs cursor-pointer disabled:opacity-50"
+                                    disabled={clearingDues || !selectedAcademicYear || selectedAcademicYear.dues_count <= 0}
+                                    className="px-4 py-2 text-xs font-bold rounded-md bg-rose-600 hover:bg-rose-700 text-white inline-flex items-center gap-1.5 shadow-xs cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                                 >
                                     <Lock className="w-3.5 h-3.5" />
-                                    {clearingDues ? 'Clearing Dues...' : 'Confirm & Clear All Dues'}
+                                    {clearingDues
+                                        ? 'Clearing Dues...'
+                                        : `Clear ${selectedAcademicYear?.name || ''} Dues`}
                                 </button>
                             </div>
                         </form>
