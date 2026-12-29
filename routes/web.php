@@ -260,6 +260,8 @@ Route::middleware(['auth'])->group(function () {
     // STUDENT MANAGEMENT (Permission Controlled)
     // ============================================
     Route::patch('students/{student}/toggle-status', [StudentController::class, 'toggleStatus'])->name('students.toggle-status');
+        Route::get('students/export/print', [StudentController::class, 'exportPrint'])->name('students.export.print');
+        Route::get('students/export/excel', [StudentController::class, 'exportExcel'])->name('students.export.excel');
         Route::get('students/{student}/id-card', [StudentController::class, 'printIdCard'])->name('students.id-card');
         Route::resource('students', StudentController::class);
         Route::get('students/sections/{classId}', [StudentController::class, 'getSections'])->name('students.sections');

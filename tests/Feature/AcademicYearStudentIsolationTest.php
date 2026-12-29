@@ -11,6 +11,7 @@ use App\Models\AcademicYear;
 use App\Models\Role;
 use App\Models\SchoolClass;
 use App\Models\Section;
+use App\Models\Setting;
 use App\Models\Student;
 use App\Models\StudentSession;
 use App\Models\User;
@@ -56,6 +57,7 @@ final class AcademicYearStudentIsolationTest extends TestCase
             '028_create_fee_collections_table',
             '032_create_notices_table',
             '035_create_events_table',
+            '036_create_settings_table',
             '037_create_activity_logs_table',
             '2026_11_10_235500_add_username_to_users_table',
             '2026_11_11_100000_create_student_sessions_and_promotion_rules',
@@ -195,5 +197,75 @@ final class AcademicYearStudentIsolationTest extends TestCase
 
         $cleanResponse = app(AcademicYearController::class)->setCurrent($this->year2027);
         $this->assertSame('Academic year set as current', $cleanResponse->getSession()->get('success'));
+    }
+
+    public function test_student_index_defaults_to_current_year_and_all_sessions_returns_all(): void
+    {
+        $this->createStudent('Student2027', $this->year2027, 'active');
+        $this->createStudent('Unpromoted2026', $this->year2026, 'active');
+
+        $defaultRequest = Request::create('/students', 'GET');
+        $defaultRequest->setUserResolver(fn () => auth()->user());
+        $defaultProps = $this->inertiaProps(app(StudentController::class)->index($defaultRequest));
+
+        $this->assertSame((string) $this->year2027->id, $defaultProps['filters']['academic_year_id']);
+        $this->assertSame(1, $defaultProps['statusCounts']['all']);
+
+        $allRequest = Request::create('/students', 'GET', ['academic_year_id' => 'all']);
+        $allRequest->setUserResolver(fn () => auth()->user());
+        $allProps = $this->inertiaProps(app(StudentController::class)->index($allRequest));
+
+        $this->assertSame('all', $allProps['filters']['academic_year_id']);
+        $this->assertSame(2, $allProps['statusCounts']['all']);
+    }
+
+    public function test_student_export_print_and_excel_group_by_class_and_section_with_settings(): void
+    {
+        Setting::set('institute_name', 'Demo Academy');
+        Setting::set('school_address', 'Dhaka, Bangladesh');
+
+        $class2 = SchoolClass::create([
+            'name' => 'Class 2',
+            'numeric_value' => 2,
+            'order' => 2,
+            'status' => 'active',
+        ]);
+        $sectionB = Section::create([
+            'class_id' => $class2->id,
+            'name' => 'B',
+            'status' => 'active',
+        ]);
+
+        $s1 = $this->createStudent('Alice', $this->year2027, 'active');
+        $s2 = $this->createStudent('Bob', $this->year2027, 'active');
+        $s2->update(['class_id' => $class2->id, 'section_id' => $sectionB->id]);
+        StudentSession::syncPlacement($s2->fresh());
+
+        $printRequest = Request::create('/students/export/print', 'GET');
+        $printRequest->setUserResolver(fn () => auth()->user());
+        $printHtml = app(StudentController::class)->exportPrint($printRequest)->getContent();
+
+        $this->assertStringContainsString('Demo Academy', $printHtml);
+        $this->assertStringContainsString('Class: Class 1', $printHtml);
+        $this->assertStringContainsString('Section: A', $printHtml);
+        $this->assertStringContainsString('Class: Class 2', $printHtml);
+        $this->assertStringContainsString('Section: B', $printHtml);
+        $this->assertStringContainsString($s1->first_name, $printHtml);
+        $this->assertStringContainsString($s2->first_name, $printHtml);
+
+        $excelRequest = Request::create('/students/export/excel', 'GET');
+        $excelRequest->setUserResolver(fn () => auth()->user());
+        $excelResponse = app(StudentController::class)->exportExcel($excelRequest);
+
+        ob_start();
+        $excelResponse->sendContent();
+        $csv = ob_get_clean();
+
+        $this->assertStringStartsWith("\xEF\xBB\xBF", $csv);
+        $this->assertStringContainsString('Demo Academy', $csv);
+        $this->assertStringContainsString('Class: Class 1 | Section: A', $csv);
+        $this->assertStringContainsString('Class: Class 2 | Section: B', $csv);
+        $this->assertStringContainsString('Alice Test', $csv);
+        $this->assertStringContainsString('Bob Test', $csv);
     }
 }

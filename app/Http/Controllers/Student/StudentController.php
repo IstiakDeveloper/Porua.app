@@ -8,12 +8,14 @@ use App\Models\FeeCollection;
 use App\Models\FeeStructure;
 use App\Models\SchoolClass;
 use App\Models\Section;
+use App\Models\Setting;
 use App\Models\StatusHistory;
 use App\Models\Student;
 use App\Models\StudentSession;
 use App\Models\User;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Inertia\Inertia;
@@ -24,9 +26,176 @@ class StudentController extends Controller
     {
         $this->authorize('view_students');
 
-        $yearId = $request->academic_year_id;
+        [$yearId, $yearFilterValue] = $this->resolveAcademicYearFilter($request);
 
-        $students = Student::with(['user', 'academicYear', 'schoolClass', 'section'])
+        $students = $this->buildFilteredStudentsQuery($request, $yearId)
+            ->latest('admission_date')
+            ->paginate(20)->withQueryString();
+
+        $this->hydrateSessionPlacements($students->getCollection(), $yearId);
+
+        $countRow = Student::query()
+            ->when($yearId, fn ($q) => $q->whereHas('sessions', fn ($sq) => $sq->where('academic_year_id', $yearId)))
+            ->selectRaw("
+                COUNT(*) as all_count,
+                SUM(CASE WHEN status = 'active' THEN 1 ELSE 0 END) as active_count,
+                SUM(CASE WHEN status != 'active' THEN 1 ELSE 0 END) as inactive_count
+            ")
+            ->first();
+
+        $statusCounts = [
+            'all' => (int) ($countRow->all_count ?? 0),
+            'active' => (int) ($countRow->active_count ?? 0),
+            'inactive' => (int) ($countRow->inactive_count ?? 0),
+        ];
+
+        $filters = $request->only(['search', 'class_id', 'section_id', 'status']);
+        $filters['academic_year_id'] = $yearFilterValue;
+
+        return Inertia::render('Students/Index', [
+            'students' => $students,
+            'filters' => $filters,
+            'classes' => SchoolClass::where('status', 'active')->orderBy('numeric_value')->get(),
+            'academicYears' => AcademicYear::orderByDesc('is_current')->orderByDesc('start_date')->get(),
+            'statusCounts' => $statusCounts,
+            'canToggleStatus' => $request->user()->hasAnyRole(['Super Admin', 'Admin', 'Principal']) || $request->user()->can('edit_students'),
+        ]);
+    }
+
+    public function exportPrint(Request $request)
+    {
+        $this->authorize('view_students');
+
+        [$yearId] = $this->resolveAcademicYearFilter($request);
+        [$groups, $totalCount] = $this->groupedStudentsForExport($request, $yearId);
+
+        $academicYearName = $yearId
+            ? (AcademicYear::where('id', $yearId)->value('name') ?? 'Selected Session')
+            : 'All Sessions';
+
+        $selectedClassName = $request->class_id
+            ? SchoolClass::where('id', $request->class_id)->value('name')
+            : null;
+
+        return response()->view('students.directory-print', array_merge($this->instituteProfile(), [
+            'groups' => $groups,
+            'totalCount' => $totalCount,
+            'academicYearName' => $academicYearName,
+            'selectedClassName' => $selectedClassName,
+            'statusFilter' => $request->status ? ucfirst($request->status) : 'All',
+            'searchFilter' => $request->search,
+            'generatedAt' => now()->format('d M Y, h:i A'),
+        ]))->header('Content-Type', 'text/html; charset=UTF-8');
+    }
+
+    public function exportExcel(Request $request)
+    {
+        $this->authorize('view_students');
+
+        [$yearId] = $this->resolveAcademicYearFilter($request);
+        [$groups, $totalCount] = $this->groupedStudentsForExport($request, $yearId);
+        $profile = $this->instituteProfile();
+
+        $academicYearName = $yearId
+            ? (AcademicYear::where('id', $yearId)->value('name') ?? 'Selected Session')
+            : 'All Sessions';
+
+        $slugYear = preg_replace('/[^A-Za-z0-9_-]+/', '_', $academicYearName);
+        $filename = "students_{$slugYear}_".now()->format('Y_m_d_His').'.csv';
+
+        return response()->streamDownload(function () use ($groups, $totalCount, $profile, $academicYearName, $request) {
+            $handle = fopen('php://output', 'w');
+            // UTF-8 BOM for proper Bengali/Unicode rendering in Microsoft Excel
+            fprintf($handle, chr(0xEF).chr(0xBB).chr(0xBF));
+
+            fputcsv($handle, [$profile['schoolName']]);
+            if ($profile['schoolAddress']) {
+                fputcsv($handle, [$profile['schoolAddress']]);
+            }
+            fputcsv($handle, ['Student Directory', "Academic Year: {$academicYearName}", "Total Students: {$totalCount}", 'Generated: '.now()->format('d M Y, h:i A')]);
+            if ($request->status) {
+                fputcsv($handle, ['Status Filter: '.ucfirst($request->status)]);
+            }
+            fputcsv($handle, []);
+
+            foreach ($groups as $group) {
+                fputcsv($handle, [
+                    "Class: {$group['class_name']} | Section: {$group['section_name']} | Total: {$group['students']->count()}",
+                ]);
+
+                fputcsv($handle, [
+                    'Sl.',
+                    'Admission No',
+                    'Roll No',
+                    'Student Name',
+                    'Class',
+                    'Section',
+                    'Gender',
+                    'Date of Birth',
+                    "Father's Name",
+                    "Mother's Name",
+                    'Phone',
+                    'Status',
+                ]);
+
+                $sl = 1;
+                foreach ($group['students'] as $student) {
+                    $name = trim(($student->first_name ?? '').' '.($student->last_name ?? '')) ?: ($student->user->name ?? 'N/A');
+                    $dob = $student->date_of_birth ? Carbon::parse($student->date_of_birth)->format('d/m/Y') : '';
+                    $father = $student->father_name ?: ($student->father_name_en ?? '');
+                    $mother = $student->mother_name ?: ($student->mother_name_en ?? '');
+                    $phone = $student->phone ?: ($student->guardian_phone ?: ($student->father_phone ?? ''));
+
+                    fputcsv($handle, [
+                        $sl++,
+                        $student->admission_number ?? '',
+                        $student->roll_number ?? '',
+                        $name,
+                        $group['class_name'],
+                        $group['section_name'],
+                        $student->gender ? ucfirst($student->gender) : '',
+                        $dob,
+                        $father,
+                        $mother,
+                        $phone,
+                        ucfirst($student->status ?? ''),
+                    ]);
+                }
+
+                fputcsv($handle, []);
+            }
+
+            fclose($handle);
+        }, $filename, [
+            'Content-Type' => 'text/csv; charset=UTF-8',
+        ]);
+    }
+
+    private function resolveAcademicYearFilter(Request $request): array
+    {
+        $raw = $request->input('academic_year_id');
+
+        if ($raw === 'all') {
+            return [null, 'all'];
+        }
+
+        if ($raw !== null && $raw !== '') {
+            $yearId = (int) $raw;
+
+            return [$yearId, (string) $yearId];
+        }
+
+        $currentId = AcademicYear::where('is_current', true)->value('id');
+        if ($currentId) {
+            return [(int) $currentId, (string) $currentId];
+        }
+
+        return [null, 'all'];
+    }
+
+    private function buildFilteredStudentsQuery(Request $request, ?int $yearId)
+    {
+        return Student::with(['user', 'academicYear', 'schoolClass', 'section'])
             ->when($request->search, function ($q) use ($request, $yearId) {
                 $term = "%{$request->search}%";
                 $q->where(function ($q) use ($term, $yearId) {
@@ -52,53 +221,120 @@ class StudentController extends Controller
                 $q->when($request->class_id, fn ($q) => $q->where('class_id', $request->class_id))
                     ->when($request->section_id, fn ($q) => $q->where('section_id', $request->section_id));
             })
-            ->when($request->status, fn ($q) => $q->where('status', $request->status))
-            ->latest('admission_date')
-            ->paginate(20)->withQueryString();
+            ->when($request->status, fn ($q) => $q->where('status', $request->status));
+    }
 
-        if ($yearId) {
-            $students->getCollection()->load([
-                'sessions' => fn ($q) => $q->where('academic_year_id', $yearId)->with(['schoolClass', 'section', 'academicYear']),
-            ]);
-
-            $students->through(function (Student $student) {
-                $session = $student->sessions->first();
-                if ($session) {
-                    $student->setRelation('schoolClass', $session->schoolClass);
-                    $student->setRelation('section', $session->section);
-                    $student->setRelation('academicYear', $session->academicYear);
-                    $student->roll_number = $session->roll_number;
-                    $student->setAttribute('session_status', $session->status);
-                }
-                $student->unsetRelation('sessions');
-
-                return $student;
-            });
+    private function hydrateSessionPlacements(Collection $students, ?int $yearId): void
+    {
+        if (! $yearId || $students->isEmpty()) {
+            return;
         }
 
-        $countRow = Student::query()
-            ->when($yearId, fn ($q) => $q->whereHas('sessions', fn ($sq) => $sq->where('academic_year_id', $yearId)))
-            ->selectRaw("
-                COUNT(*) as all_count,
-                SUM(CASE WHEN status = 'active' THEN 1 ELSE 0 END) as active_count,
-                SUM(CASE WHEN status != 'active' THEN 1 ELSE 0 END) as inactive_count
-            ")
-            ->first();
-
-        $statusCounts = [
-            'all' => (int) ($countRow->all_count ?? 0),
-            'active' => (int) ($countRow->active_count ?? 0),
-            'inactive' => (int) ($countRow->inactive_count ?? 0),
-        ];
-
-        return Inertia::render('Students/Index', [
-            'students' => $students,
-            'filters' => $request->only(['search', 'class_id', 'section_id', 'academic_year_id', 'status']),
-            'classes' => SchoolClass::where('status', 'active')->get(),
-            'academicYears' => AcademicYear::all(),
-            'statusCounts' => $statusCounts,
-            'canToggleStatus' => $request->user()->hasAnyRole(['Super Admin', 'Admin', 'Principal']) || $request->user()->can('edit_students'),
+        $students->load([
+            'sessions' => fn ($q) => $q->where('academic_year_id', $yearId)->with(['schoolClass', 'section', 'academicYear']),
         ]);
+
+        $students->transform(function (Student $student) {
+            $session = $student->sessions->first();
+            if ($session) {
+                $student->setRelation('schoolClass', $session->schoolClass);
+                $student->setRelation('section', $session->section);
+                $student->setRelation('academicYear', $session->academicYear);
+                $student->roll_number = $session->roll_number;
+                $student->setAttribute('session_status', $session->status);
+            }
+            $student->unsetRelation('sessions');
+
+            return $student;
+        });
+    }
+
+    private function groupedStudentsForExport(Request $request, ?int $yearId): array
+    {
+        $students = $this->buildFilteredStudentsQuery($request, $yearId)->get();
+        $this->hydrateSessionPlacements($students, $yearId);
+
+        $sorted = $students->sort(function (Student $a, Student $b) {
+            $classOrder = ($a->schoolClass?->numeric_value ?? 9999) <=> ($b->schoolClass?->numeric_value ?? 9999);
+            if ($classOrder !== 0) {
+                return $classOrder;
+            }
+
+            $classNameOrder = strcmp($a->schoolClass?->name ?? 'Unassigned', $b->schoolClass?->name ?? 'Unassigned');
+            if ($classNameOrder !== 0) {
+                return $classNameOrder;
+            }
+
+            $sectionOrder = strcmp($a->section?->name ?? 'Unassigned', $b->section?->name ?? 'Unassigned');
+            if ($sectionOrder !== 0) {
+                return $sectionOrder;
+            }
+
+            $rollA = is_numeric($a->roll_number) ? (int) $a->roll_number : PHP_INT_MAX;
+            $rollB = is_numeric($b->roll_number) ? (int) $b->roll_number : PHP_INT_MAX;
+            if ($rollA !== $rollB) {
+                return $rollA <=> $rollB;
+            }
+
+            $rollStrOrder = strnatcmp((string) ($a->roll_number ?? ''), (string) ($b->roll_number ?? ''));
+            if ($rollStrOrder !== 0) {
+                return $rollStrOrder;
+            }
+
+            return strcmp(
+                trim(($a->first_name ?? '').' '.($a->last_name ?? '')),
+                trim(($b->first_name ?? '').' '.($b->last_name ?? ''))
+            );
+        })->values();
+
+        $groups = $sorted->groupBy(function (Student $student) {
+            $classId = $student->schoolClass?->id ?? 0;
+            $sectionId = $student->section?->id ?? 0;
+
+            return "{$classId}-{$sectionId}";
+        })->map(function (Collection $items) {
+            $first = $items->first();
+
+            return [
+                'class_name' => $first?->schoolClass?->name ?? 'Unassigned Class',
+                'section_name' => $first?->section?->name ?? 'No Section',
+                'students' => $items->values(),
+            ];
+        })->values();
+
+        return [$groups, $sorted->count()];
+    }
+
+    private function instituteProfile(): array
+    {
+        $schoolName = Setting::get('institute_name')
+            ?: Setting::get('school_name', config('app.name', 'Porua School'));
+
+        $logo = Setting::get('school_logo', '');
+        $logoUrl = '';
+        if ($logo) {
+            if (str_starts_with($logo, 'http')) {
+                $logoUrl = $logo;
+            } elseif (file_exists(public_path('storage/'.ltrim($logo, '/')))) {
+                $logoUrl = '/storage/'.ltrim($logo, '/');
+            } elseif (file_exists(storage_path('app/public/'.ltrim($logo, '/')))) {
+                $fullLogoPath = storage_path('app/public/'.ltrim($logo, '/'));
+                $mime = mime_content_type($fullLogoPath) ?: 'image/png';
+                $logoUrl = 'data:'.$mime.';base64,'.base64_encode(file_get_contents($fullLogoPath));
+            }
+        } elseif (file_exists(public_path('logo.png'))) {
+            $logoUrl = '/logo.png';
+        }
+
+        return [
+            'schoolName' => $schoolName,
+            'schoolAddress' => Setting::get('school_address', ''),
+            'schoolPhone' => Setting::get('school_phone', ''),
+            'schoolEmail' => Setting::get('school_email', ''),
+            'schoolCode' => Setting::get('school_code', ''),
+            'establishedYear' => Setting::get('established_year', ''),
+            'schoolLogo' => $logoUrl,
+        ];
     }
 
     public function create()

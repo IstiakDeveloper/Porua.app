@@ -22,6 +22,8 @@ import {
     RotateCcw,
     UserMinus,
     UserCheck,
+    Printer,
+    FileSpreadsheet,
 } from 'lucide-react';
 
 interface Student {
@@ -133,12 +135,22 @@ export default function Index({
         );
     };
 
+    const buildExportUrl = (basePath: string) => {
+        const params = new URLSearchParams();
+        if (searchTerm) params.set('search', searchTerm);
+        if (academicYearId) params.set('academic_year_id', academicYearId);
+        if (classId) params.set('class_id', classId);
+        if (status) params.set('status', status);
+        const query = params.toString();
+        return query ? `${basePath}?${query}` : basePath;
+    };
+
     const handleReset = () => {
         setSearchTerm('');
-        setAcademicYearId('');
+        setAcademicYearId('all');
         setClassId('');
         setStatus('');
-        router.get('/students');
+        router.get('/students', { academic_year_id: 'all' });
     };
 
     const data = students.data ?? [];
@@ -157,6 +169,16 @@ export default function Index({
                     badgeIcon={<Users className="w-3.5 h-3.5 text-emerald-600" />}
                     actionSlot={
                         <div className="flex flex-wrap items-center gap-2">
+                            <a href={buildExportUrl('/students/export/print')} target="_blank" rel="noopener noreferrer">
+                                <Button size="sm" variant="secondary" icon={<Printer className="w-3.5 h-3.5" />}>
+                                    Print / PDF
+                                </Button>
+                            </a>
+                            <a href={buildExportUrl('/students/export/excel')}>
+                                <Button size="sm" variant="secondary" icon={<FileSpreadsheet className="w-3.5 h-3.5" />}>
+                                    Excel
+                                </Button>
+                            </a>
                             {canPromoteStudent && (
                                 <Link href="/student-promotions/create">
                                     <Button size="sm" variant="secondary" icon={<GraduationCap className="w-3.5 h-3.5" />}>
@@ -225,9 +247,9 @@ export default function Index({
 
                         <div className="grid grid-cols-2 sm:flex items-center gap-2">
                             <ComboSelect
-                                value={academicYearId !== undefined && academicYearId !== null ? String(academicYearId) : ''}
+                                value={academicYearId && academicYearId !== 'all' ? String(academicYearId) : ''}
                                 onChange={(val) => {
-                                    const next = val ?? '';
+                                    const next = val || 'all';
                                     setAcademicYearId(next);
                                     applyFilters({ academic_year_id: next });
                                 }}
