@@ -122,13 +122,11 @@ final class AdvanceAdmissionFeeMonthTest extends TestCase
         $method->invoke(app(StudentController::class), $student);
 
         $fee = FeeCollection::where('student_id', $student->id)->firstOrFail();
-        $this->assertSame(1, $fee->month);
-        $this->assertSame(2027, $fee->year);
+        $this->assertNull($fee->month);
+        $this->assertNull($fee->year);
 
         $dueRequest = Request::create('/accounting/reports/due', 'GET', [
             'academic_year_id' => $this->year2027->id,
-            'month_from' => 1,
-            'month_to' => 1,
         ]);
         $dueRequest->setUserResolver(fn () => auth()->user());
 
@@ -139,6 +137,8 @@ final class AdvanceAdmissionFeeMonthTest extends TestCase
         $props = $reflection->getValue($response);
 
         $this->assertSame(1500, (int) $props['summary']['totalRemaining']);
+        $this->assertSame(1500, (int) $props['reportData']['nonMonthly']['total_amount']);
+        $this->assertSame(0, (int) $props['reportData']['monthly'][0]['total_amount']);
     }
 
     public function test_migration_aligns_existing_dec_2026_advance_admission_fees_without_data_loss(): void

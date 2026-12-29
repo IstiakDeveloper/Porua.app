@@ -42,9 +42,9 @@ class DashboardController extends Controller
         $academicYearId = $academicYear?->id;
         $academicYearName = $academicYear?->name;
 
-        // 2. Core Counts (scoped to current academic year when available)
+        // 2. Core Counts (scoped to current academic year via student_sessions when available)
         $totalStudents = Student::where('status', 'active')
-            ->when($academicYearId, fn ($q) => $q->where('academic_year_id', $academicYearId))
+            ->when($academicYearId, fn ($q) => $q->whereHas('sessions', fn ($sq) => $sq->where('academic_year_id', $academicYearId)))
             ->count();
         $totalTeachers = Teacher::where('status', 'active')->count();
         $totalClasses = SchoolClass::where('status', 'active')->count();
@@ -68,7 +68,9 @@ class DashboardController extends Controller
                         $sq->where('academic_year_id', $academicYearId);
                     }
                     if (is_numeric($academicYearName)) {
-                        $sq->orWhere('year', (int) $academicYearName);
+                        $sq->orWhere(function ($yq) use ($academicYearName) {
+                            $yq->whereNull('academic_year_id')->where('year', (int) $academicYearName);
+                        });
                     }
                 });
             });

@@ -522,10 +522,12 @@ class FeeCollectionController extends Controller
                     $feeStructure = FeeStructure::with(['feeType', 'academicYear'])
                         ->findOrFail($feeData['fee_structure_id']);
 
-                    $month = intval($feeData['month']);
-                    $year = intval($feeData['year']);
+                    $frequency = $feeStructure->feeType->frequency ?? '';
+                    $isNonMonthly = in_array($frequency, ['yearly', 'one_time'], true);
+                    $month = $isNonMonthly ? null : intval($feeData['month']);
+                    $year = $isNonMonthly ? null : intval($feeData['year']);
 
-                    $isMonthly = ($feeStructure->feeType->frequency ?? '') === 'monthly';
+                    $isMonthly = $frequency === 'monthly';
                     $feeAmount = ($isMonthly && $student->monthly_fee !== null && (float) $student->monthly_fee > 0)
                         ? floatval($student->monthly_fee)
                         : floatval($feeStructure->amount);
@@ -535,8 +537,10 @@ class FeeCollectionController extends Controller
                         : ($newFeeCount > 0 ? $newDiscountPool / $newFeeCount : 0);
 
                     if ($feeDiscount > $feeAmount) {
-                        $monthName = Carbon::create($year, $month, 1)->format('F Y');
-                        throw new \Exception("Discount cannot exceed fee amount for '{$feeStructure->feeType->name}' ({$monthName}).");
+                        $periodLabel = $isNonMonthly
+                            ? ($feeStructure->academicYear->name ?? 'Session')
+                            : Carbon::create($year, $month, 1)->format('F Y');
+                        throw new \Exception("Discount cannot exceed fee amount for '{$feeStructure->feeType->name}' ({$periodLabel}).");
                     }
 
                     $paidAmount = $feeAmount - $feeDiscount;
@@ -554,8 +558,10 @@ class FeeCollectionController extends Controller
                         feeAmount: $feeAmount
                     );
 
-                    $monthName = Carbon::create($year, $month, 1)->format('M Y');
-                    $feeDescriptions[] = $feeStructure->feeType->name.' ('.$monthName.')';
+                    $periodShort = $isNonMonthly
+                        ? ($feeStructure->academicYear->name ?? 'Session')
+                        : Carbon::create($year, $month, 1)->format('M Y');
+                    $feeDescriptions[] = $feeStructure->feeType->name.' ('.$periodShort.')';
                 }
             }
 
@@ -1471,8 +1477,8 @@ class FeeCollectionController extends Controller
                         'student_id' => $student->id,
                         'fee_type_id' => $ots->fee_type_id,
                         'academic_year_id' => $academicYearId,
-                        'month' => $admissionDate->month,
-                        'year' => $admissionDate->year,
+                        'month' => null,
+                        'year' => null,
                         'amount' => $ots->amount,
                         'late_fee' => 0,
                         'discount' => 0,
@@ -1616,13 +1622,14 @@ class FeeCollectionController extends Controller
     private function settleAdvanceFee(
         int $studentId,
         FeeStructure $feeStructure,
-        int $month,
-        int $year,
+        ?int $month,
+        ?int $year,
         string $receiptNumber,
         array $validated,
         float $feeDiscount,
         ?float $feeAmount = null
     ): FeeCollection {
+        $academicYearId = $feeStructure->academic_year_id ? (int) $feeStructure->academic_year_id : null;
         $promotionFee = FeeCollection::query()
             ->where('student_id', $studentId)
             ->where('fee_type_id', $feeStructure->fee_type_id)
@@ -1640,9 +1647,11 @@ class FeeCollectionController extends Controller
             throw new \Exception($message);
         }
 
-        if (FeeCollection::paidExistsForPeriod($studentId, $feeStructure->fee_type_id, $month, $year)) {
-            $monthName = Carbon::create($year, $month, 1)->format('F Y');
-            throw new \Exception("Fee '{$feeStructure->feeType->name}' for {$monthName} has already been paid.");
+        if (FeeCollection::paidExistsForPeriod($studentId, $feeStructure->fee_type_id, $month, $year, $academicYearId)) {
+            $periodLabel = ($month !== null && $year !== null)
+                ? Carbon::create($year, $month, 1)->format('F Y')
+                : ($feeStructure->academicYear->name ?? 'this session');
+            throw new \Exception("Fee '{$feeStructure->feeType->name}' for {$periodLabel} has already been paid.");
         }
 
         if ($feeAmount === null) {
@@ -1654,8 +1663,10 @@ class FeeCollectionController extends Controller
         }
 
         if ($feeDiscount > $feeAmount) {
-            $monthName = Carbon::create($year, $month, 1)->format('F Y');
-            throw new \Exception("Discount cannot exceed fee amount for '{$feeStructure->feeType->name}' ({$monthName}).");
+            $periodLabel = ($month !== null && $year !== null)
+                ? Carbon::create($year, $month, 1)->format('F Y')
+                : ($feeStructure->academicYear->name ?? 'this session');
+            throw new \Exception("Discount cannot exceed fee amount for '{$feeStructure->feeType->name}' ({$periodLabel}).");
         }
 
         $paidAmount = $feeAmount - $feeDiscount;
@@ -1679,7 +1690,8 @@ class FeeCollectionController extends Controller
             $studentId,
             $feeStructure->fee_type_id,
             $month,
-            $year
+            $year,
+            $academicYearId
         );
 
         if ($existingUnpaid) {
@@ -1696,7 +1708,8 @@ class FeeCollectionController extends Controller
                 $feeStructure->fee_type_id,
                 $month,
                 $year,
-                $existingUnpaid->id
+                $existingUnpaid->id,
+                $academicYearId
             );
 
             return $existingUnpaid->fresh();
@@ -1710,5 +1723,214 @@ class FeeCollectionController extends Controller
             'month' => $month,
             'year' => $year,
         ]);
+    }
+
+    /**
+     * Render printable A4 portrait black-and-white Fee Collection Voucher.
+     */
+    public function voucher(Request $request)
+    {
+        $this->authorize('manage_fees');
+
+        $data = $this->buildVoucherData($request);
+
+        return Inertia::render('Fees/Collections/Voucher', [
+            'rows' => $data['rows'],
+            'totals' => $data['totals'],
+            'filters' => $data['filters'],
+            'classes' => SchoolClass::orderBy('order')->orderBy('name')->get(['id', 'name']),
+            'academicYears' => \App\Models\AcademicYear::orderByDesc('is_current')->orderBy('start_date')->get(['id', 'name', 'is_current']),
+        ]);
+    }
+
+    /**
+     * Export Fee Collection Voucher to Excel-compatible UTF-8 BOM CSV.
+     */
+    public function exportVoucher(Request $request): \Symfony\Component\HttpFoundation\StreamedResponse
+    {
+        $this->authorize('manage_fees');
+
+        $data = $this->buildVoucherData($request);
+        $dateFrom = $data['filters']['date_from'];
+        $dateTo = $data['filters']['date_to'];
+        $filename = $dateFrom === $dateTo
+            ? "collection_voucher_{$dateFrom}.csv"
+            : "collection_voucher_{$dateFrom}_to_{$dateTo}.csv";
+
+        return response()->streamDownload(function () use ($data) {
+            $handle = fopen('php://output', 'w');
+            // UTF-8 BOM for Microsoft Excel compatibility
+            fprintf($handle, chr(0xEF).chr(0xBB).chr(0xBF));
+
+            fputcsv($handle, [
+                'SL',
+                'Date',
+                'Receipt No',
+                'Student Name',
+                'Class',
+                'Section',
+                'Roll',
+                'Session',
+                'Fee Particulars',
+                'Amount',
+                'Discount',
+                'Net Paid',
+                'Method',
+                'Collected By',
+            ]);
+
+            foreach ($data['rows'] as $index => $row) {
+                fputcsv($handle, [
+                    $index + 1,
+                    $row['payment_date_label'],
+                    $row['receipt_number'],
+                    $row['student_name'],
+                    $row['class_name'],
+                    $row['section_name'],
+                    $row['roll_number'],
+                    $row['session_name'],
+                    $row['fee_items'],
+                    $row['amount'],
+                    $row['discount'],
+                    $row['paid_amount'],
+                    ucfirst((string) $row['payment_method']),
+                    $row['collector_name'],
+                ]);
+            }
+
+            fputcsv($handle, [
+                '',
+                '',
+                '',
+                'GRAND TOTAL',
+                '',
+                '',
+                '',
+                '',
+                "Receipts: {$data['totals']['total_receipts']}",
+                $data['totals']['total_amount'],
+                $data['totals']['total_discount'],
+                $data['totals']['total_paid'],
+                '',
+                '',
+            ]);
+
+            fclose($handle);
+        }, $filename, [
+            'Content-Type' => 'text/csv; charset=UTF-8',
+        ]);
+    }
+
+    /**
+     * Build date-ordered collection voucher rows & totals for print/PDF/Excel.
+     */
+    private function buildVoucherData(Request $request): array
+    {
+        $today = Carbon::today()->toDateString();
+        $mode = $request->input('mode');
+        $rawFrom = $request->input('date_from');
+        $rawTo = $request->input('date_to');
+
+        if ($mode === 'today' || (! $rawFrom && ! $rawTo)) {
+            $mode = 'today';
+            $dateFrom = $today;
+            $dateTo = $today;
+        } else {
+            $mode = 'range';
+            $dateFrom = Carbon::parse($rawFrom ?: $rawTo)->toDateString();
+            $dateTo = Carbon::parse($rawTo ?: $rawFrom)->toDateString();
+            if ($dateFrom > $dateTo) {
+                [$dateFrom, $dateTo] = [$dateTo, $dateFrom];
+            }
+        }
+
+        $classId = $request->filled('class_id') && $request->input('class_id') !== 'all'
+            ? (int) $request->input('class_id')
+            : null;
+        $academicYearId = $request->filled('academic_year_id') && $request->input('academic_year_id') !== 'all'
+            ? (int) $request->input('academic_year_id')
+            : null;
+
+        $records = FeeCollection::with([
+            'student.user',
+            'student.schoolClass',
+            'student.section',
+            'student.sessions.schoolClass',
+            'student.sessions.section',
+            'schoolClass',
+            'section',
+            'academicYear',
+            'feeType',
+            'collector',
+        ])
+            ->where('status', 'paid')
+            ->whereNotNull('receipt_number')
+            ->whereHas('student')
+            ->whereDate('payment_date', '>=', $dateFrom)
+            ->whereDate('payment_date', '<=', $dateTo)
+            ->when($classId, fn ($q) => $q->forClass($classId))
+            ->when($academicYearId, fn ($q) => $q->where('academic_year_id', $academicYearId))
+            ->orderBy('payment_date', 'asc')
+            ->orderBy('id', 'asc')
+            ->get();
+
+        $rows = $records->groupBy('receipt_number')->map(function ($group) {
+            $first = $group->sortBy('id')->first();
+            $placement = $first->resolvedPlacement();
+            $paymentDate = $first->payment_date ? Carbon::parse($first->payment_date) : null;
+
+            $feeItems = $group->map(function ($item) {
+                $period = ($item->month && $item->year)
+                    ? Carbon::create($item->year, $item->month, 1)->format('M y')
+                    : null;
+
+                return ($item->feeType->name ?? 'Fee').($period ? " ({$period})" : '');
+            })->unique()->join(', ');
+
+            $grossAmount = (float) $group->sum('amount') + (float) $group->sum('late_fee');
+            $discount = (float) $group->sum('discount');
+            $paidAmount = (float) $group->sum('paid_amount');
+
+            return [
+                'id' => $first->id,
+                'receipt_number' => $first->receipt_number,
+                'payment_date' => $paymentDate ? $paymentDate->toDateString() : '',
+                'payment_date_label' => $paymentDate ? $paymentDate->format('d M Y') : 'N/A',
+                'student_name' => $first->student?->full_name ?: ($first->student?->user?->name ?? 'N/A'),
+                'admission_number' => $first->student?->admission_number ?? '',
+                'class_name' => $placement['class_name'] ?? 'N/A',
+                'section_name' => $placement['section_name'] ?? '',
+                'roll_number' => $placement['roll_number'] ?? 'N/A',
+                'session_name' => $first->academicYear?->name ?? 'N/A',
+                'fee_items' => $feeItems,
+                'amount' => round($grossAmount, 2),
+                'discount' => round($discount, 2),
+                'paid_amount' => round($paidAmount, 2),
+                'payment_method' => $first->payment_method ?? 'cash',
+                'collector_name' => $first->collector?->name ?? 'Cashier',
+            ];
+        })
+            ->sortBy(fn ($row) => [$row['payment_date'], $row['id']])
+            ->values()
+            ->all();
+
+        $totals = [
+            'total_receipts' => count($rows),
+            'total_amount' => round(array_sum(array_column($rows, 'amount')), 2),
+            'total_discount' => round(array_sum(array_column($rows, 'discount')), 2),
+            'total_paid' => round(array_sum(array_column($rows, 'paid_amount')), 2),
+        ];
+
+        return [
+            'rows' => $rows,
+            'totals' => $totals,
+            'filters' => [
+                'mode' => $mode,
+                'date_from' => $dateFrom,
+                'date_to' => $dateTo,
+                'class_id' => $classId ? (string) $classId : 'all',
+                'academic_year_id' => $academicYearId ? (string) $academicYearId : 'all',
+            ],
+        ];
     }
 }

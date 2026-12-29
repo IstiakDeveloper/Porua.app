@@ -734,8 +734,9 @@ class StudentController extends Controller
                     continue;
                 }
 
-                $month = $billingPeriod->month;
-                $year = $billingPeriod->year;
+                $isNonMonthly = in_array($feeStructure->feeType->frequency ?? '', ['yearly', 'one_time'], true);
+                $month = $isNonMonthly ? null : $billingPeriod->month;
+                $year = $isNonMonthly ? null : $billingPeriod->year;
                 $dueDate = $admissionDate;
 
                 FeeCollection::createPendingIfAbsent([

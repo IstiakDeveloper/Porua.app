@@ -212,19 +212,26 @@ class DueReportController extends Controller
             $query->where(function (Builder $q) use ($selectedAcademicYear, $yearName) {
                 $q->where('academic_year_id', $selectedAcademicYear->id);
                 if ($yearName > 0) {
-                    $q->orWhere('year', $yearName);
+                    $q->orWhere(function (Builder $nq) use ($yearName) {
+                        $nq->whereNull('academic_year_id')->where('year', $yearName);
+                    });
                 }
             });
         }
 
         if ($monthFrom !== null && $monthTo !== null) {
             $query->where(function (Builder $q) use ($monthFrom, $monthTo) {
-                $q->whereBetween('month', [$monthFrom, $monthTo])
-                    ->orWhere(function (Builder $oq) use ($monthFrom, $monthTo) {
-                        $oq->whereNull('month')
-                            ->whereMonth('payment_date', '>=', $monthFrom)
-                            ->whereMonth('payment_date', '<=', $monthTo);
-                    });
+                $q->where(function (Builder $mq) use ($monthFrom, $monthTo) {
+                    $mq->whereBetween('month', [$monthFrom, $monthTo])
+                        ->whereHas('feeType', fn (Builder $ft) => $ft->whereNotIn('frequency', ['yearly', 'one_time']));
+                })->orWhere(function (Builder $oq) use ($monthFrom, $monthTo) {
+                    $oq->where(function (Builder $nq) {
+                        $nq->whereNull('month')
+                            ->orWhereHas('feeType', fn (Builder $ft) => $ft->whereIn('frequency', ['yearly', 'one_time']));
+                    })
+                        ->whereMonth('payment_date', '>=', $monthFrom)
+                        ->whereMonth('payment_date', '<=', $monthTo);
+                });
             });
         }
 
@@ -331,8 +338,9 @@ class DueReportController extends Controller
             $studentId = (int) $record->student_id;
 
             $month = $record->month ? (int) $record->month : null;
+            $isNonMonthly = in_array($record->feeType?->frequency, ['yearly', 'one_time'], true);
 
-            if ($month >= $startMonth && $month <= $endMonth) {
+            if (! $isNonMonthly && $month >= $startMonth && $month <= $endMonth) {
                 $monthlyData[$month]['total_amount'] += $total;
                 $monthlyData[$month]['discount_amount'] += $discount;
                 $monthlyData[$month]['paid_amount'] += $paid;
@@ -343,7 +351,7 @@ class DueReportController extends Controller
                 }
 
                 $this->accumulateSummary($summary, $total, $discount, $paid, $due, $studentId);
-            } elseif ($month === null) {
+            } elseif ($isNonMonthly || $month === null) {
                 // One-time or admission fee
                 $pm = $record->payment_date ? (int) $record->payment_date->month : null;
                 if ($monthFrom === null || ($pm >= $startMonth && $pm <= $endMonth)) {
@@ -439,8 +447,9 @@ class DueReportController extends Controller
 
         $startMonth = $monthFrom ?? 1;
         $endMonth = $monthTo ?? 12;
+        $isNonMonthly = in_array($record->feeType?->frequency, ['yearly', 'one_time'], true);
 
-        if ($month >= $startMonth && $month <= $endMonth) {
+        if (! $isNonMonthly && $month >= $startMonth && $month <= $endMonth) {
             $student['months'][$month]['has_fees'] = true;
             $student['months'][$month]['fees'][] = $feeItem;
             $student['months'][$month]['month_total'] += $total;
@@ -464,7 +473,7 @@ class DueReportController extends Controller
             $student['discount_amount'] += $discount;
             $student['paid_amount'] += $paid;
             $student['due_amount'] += $due;
-        } elseif ($month === null) {
+        } elseif ($isNonMonthly || $month === null) {
             // One-time / Admission fee
             $pm = $record->payment_date ? (int) $record->payment_date->month : null;
             if ($monthFrom === null || ($pm >= $startMonth && $pm <= $endMonth)) {

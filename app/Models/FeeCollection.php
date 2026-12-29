@@ -445,16 +445,16 @@ class FeeCollection extends Model
         });
     }
 
-    public static function paidExistsForPeriod(int $studentId, int $feeTypeId, ?int $month = null, ?int $year = null): bool
+    public static function paidExistsForPeriod(int $studentId, int $feeTypeId, ?int $month = null, ?int $year = null, ?int $academicYearId = null): bool
     {
-        return static::periodQuery($studentId, $feeTypeId, $month, $year)
+        return static::periodQuery($studentId, $feeTypeId, $month, $year, $academicYearId)
             ->where('status', 'paid')
             ->exists();
     }
 
-    public static function findUnpaidForPeriod(int $studentId, int $feeTypeId, ?int $month = null, ?int $year = null): ?self
+    public static function findUnpaidForPeriod(int $studentId, int $feeTypeId, ?int $month = null, ?int $year = null, ?int $academicYearId = null): ?self
     {
-        return static::periodQuery($studentId, $feeTypeId, $month, $year)
+        return static::periodQuery($studentId, $feeTypeId, $month, $year, $academicYearId)
             ->unpaid()
             ->orderBy('id')
             ->first();

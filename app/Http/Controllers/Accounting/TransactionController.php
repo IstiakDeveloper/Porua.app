@@ -269,4 +269,196 @@ class TransactionController extends Controller
             return back()->with('error', 'Failed to delete transaction: '.$e->getMessage());
         }
     }
+
+    /**
+     * Render printable A4 portrait black-and-white Transaction Voucher report.
+     */
+    public function voucherReport(Request $request)
+    {
+        $this->authorize('manage_accounting');
+
+        $data = $this->buildVoucherReportData($request);
+
+        return Inertia::render('Accounting/Transactions/VoucherReport', [
+            'rows' => $data['rows'],
+            'totals' => $data['totals'],
+            'filters' => $data['filters'],
+            'accounts' => Account::where('status', 'active')->orderBy('account_name')->get(['id', 'account_name']),
+        ]);
+    }
+
+    /**
+     * Export Transaction Voucher report to Excel-compatible UTF-8 BOM CSV.
+     */
+    public function exportVoucherReport(Request $request): \Symfony\Component\HttpFoundation\StreamedResponse
+    {
+        $this->authorize('manage_accounting');
+
+        $data = $this->buildVoucherReportData($request);
+        $dateFrom = $data['filters']['date_from'];
+        $dateTo = $data['filters']['date_to'];
+        $filename = $dateFrom === $dateTo
+            ? "transaction_voucher_{$dateFrom}.csv"
+            : "transaction_voucher_{$dateFrom}_to_{$dateTo}.csv";
+
+        return response()->streamDownload(function () use ($data) {
+            $handle = fopen('php://output', 'w');
+            fprintf($handle, chr(0xEF).chr(0xBB).chr(0xBF));
+
+            fputcsv($handle, [
+                'SL',
+                'Date',
+                'Txn No',
+                'Type',
+                'Category / Head',
+                'Account',
+                'Description',
+                'Method',
+                'Income (+)',
+                'Expense (-)',
+                'Transfer',
+                'Created By',
+            ]);
+
+            foreach ($data['rows'] as $index => $row) {
+                fputcsv($handle, [
+                    $index + 1,
+                    $row['transaction_date_label'],
+                    $row['transaction_number'],
+                    $row['type_label'],
+                    $row['category_name'],
+                    $row['account_name'],
+                    $row['description'],
+                    ucfirst((string) $row['payment_method']),
+                    $row['income_amount'],
+                    $row['expense_amount'],
+                    $row['transfer_amount'],
+                    $row['creator_name'],
+                ]);
+            }
+
+            fputcsv($handle, [
+                '',
+                '',
+                '',
+                'GRAND TOTAL',
+                '',
+                '',
+                "Transactions: {$data['totals']['total_count']} | Net: {$data['totals']['net_amount']}",
+                '',
+                $data['totals']['total_income'],
+                $data['totals']['total_expense'],
+                $data['totals']['total_transfer'],
+                '',
+            ]);
+
+            fclose($handle);
+        }, $filename, [
+            'Content-Type' => 'text/csv; charset=UTF-8',
+        ]);
+    }
+
+    /**
+     * Build date-ordered transaction voucher rows & totals for print/PDF/Excel.
+     */
+    private function buildVoucherReportData(Request $request): array
+    {
+        $today = \Carbon\Carbon::today()->toDateString();
+        $mode = $request->input('mode');
+        $rawFrom = $request->input('date_from');
+        $rawTo = $request->input('date_to');
+
+        if ($mode === 'today' || (! $rawFrom && ! $rawTo)) {
+            $mode = 'today';
+            $dateFrom = $today;
+            $dateTo = $today;
+        } else {
+            $mode = 'range';
+            $dateFrom = \Carbon\Carbon::parse($rawFrom ?: $rawTo)->toDateString();
+            $dateTo = \Carbon\Carbon::parse($rawTo ?: $rawFrom)->toDateString();
+            if ($dateFrom > $dateTo) {
+                [$dateFrom, $dateTo] = [$dateTo, $dateFrom];
+            }
+        }
+
+        $type = $request->filled('type') && $request->input('type') !== 'all'
+            ? (string) $request->input('type')
+            : '';
+        $accountId = $request->filled('account_id') && $request->input('account_id') !== 'all'
+            ? (int) $request->input('account_id')
+            : null;
+
+        $records = Transaction::with(['account', 'incomeCategory', 'expenseCategory', 'transferToAccount', 'creator'])
+            ->whereDate('transaction_date', '>=', $dateFrom)
+            ->whereDate('transaction_date', '<=', $dateTo)
+            ->when($type !== '', fn ($q) => $q->where('type', $type))
+            ->when($accountId, fn ($q) => $q->where('account_id', $accountId))
+            ->orderBy('transaction_date', 'asc')
+            ->orderBy('id', 'asc')
+            ->get();
+
+        $rows = $records->map(function ($t) {
+            $txnDate = $t->transaction_date ? \Carbon\Carbon::parse($t->transaction_date) : null;
+            $amount = round((float) $t->amount, 2);
+
+            $typeLabel = match ($t->type) {
+                'income' => 'Income',
+                'expense' => 'Expense',
+                'transfer' => 'Transfer',
+                'asset_purchase' => 'Asset',
+                default => ucfirst((string) $t->type),
+            };
+
+            $categoryName = match ($t->type) {
+                'income' => $t->incomeCategory?->name ?? 'General Income',
+                'expense' => $t->expenseCategory?->name ?? 'General Expense',
+                'asset_purchase' => 'Fixed Assets',
+                'transfer' => 'To: '.($t->transferToAccount?->account_name ?? 'Account'),
+                default => '—',
+            };
+
+            $isIncome = $t->type === 'income';
+            $isExpense = in_array($t->type, ['expense', 'asset_purchase'], true);
+            $isTransfer = $t->type === 'transfer';
+
+            return [
+                'id' => $t->id,
+                'transaction_number' => $t->transaction_number,
+                'transaction_date' => $txnDate ? $txnDate->toDateString() : '',
+                'transaction_date_label' => $txnDate ? $txnDate->format('d M Y') : 'N/A',
+                'type' => $t->type,
+                'type_label' => $typeLabel,
+                'category_name' => $categoryName,
+                'account_name' => $t->account?->account_name ?? '—',
+                'description' => $t->description ?: '—',
+                'payment_method' => $t->payment_method ?? 'cash',
+                'income_amount' => $isIncome ? $amount : 0.0,
+                'expense_amount' => $isExpense ? $amount : 0.0,
+                'transfer_amount' => $isTransfer ? $amount : 0.0,
+                'creator_name' => $t->creator?->name ?? 'Accounts',
+            ];
+        })->values()->all();
+
+        $totalIncome = round(array_sum(array_column($rows, 'income_amount')), 2);
+        $totalExpense = round(array_sum(array_column($rows, 'expense_amount')), 2);
+        $totalTransfer = round(array_sum(array_column($rows, 'transfer_amount')), 2);
+
+        return [
+            'rows' => $rows,
+            'totals' => [
+                'total_count' => count($rows),
+                'total_income' => $totalIncome,
+                'total_expense' => $totalExpense,
+                'total_transfer' => $totalTransfer,
+                'net_amount' => round($totalIncome - $totalExpense, 2),
+            ],
+            'filters' => [
+                'mode' => $mode,
+                'date_from' => $dateFrom,
+                'date_to' => $dateTo,
+                'type' => $type ?: 'all',
+                'account_id' => $accountId ? (string) $accountId : 'all',
+            ],
+        ];
+    }
 }

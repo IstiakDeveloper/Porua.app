@@ -1,4 +1,4 @@
-import { bdDateLabel } from '@/utils/datetime';
+import { bdDateLabel, bdToday } from '@/utils/datetime';
 import React, { useState } from 'react';
 import { Head, Link, router } from '@inertiajs/react';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
@@ -20,6 +20,9 @@ import {
     ArrowDownLeft,
     ArrowUpRight,
     ArrowLeftRight,
+    FileText,
+    FileSpreadsheet,
+    X,
 } from 'lucide-react';
 import { formatCurrency } from '@/lib/formatCurrency';
 import { Transaction, Account, TransactionFilters, PaginatedData } from '@/types/accounting';
@@ -75,6 +78,42 @@ export default function Index({ transactions, filters, accounts, stats }: IndexP
     const [accountId, setAccountId] = useState(filters?.account_id?.toString() || '');
     const [dateFrom, setDateFrom] = useState(filters?.date_from || '');
     const [dateTo, setDateTo] = useState(filters?.date_to || '');
+
+    // Transaction Voucher Modal state
+    const [showVoucherModal, setShowVoucherModal] = useState(false);
+    const [voucherMode, setVoucherMode] = useState<'today' | 'range'>('today');
+    const [voucherDateFrom, setVoucherDateFrom] = useState(bdToday());
+    const [voucherDateTo, setVoucherDateTo] = useState(bdToday());
+    const [voucherType, setVoucherType] = useState('all');
+    const [voucherAccountId, setVoucherAccountId] = useState('all');
+
+    const openVoucherModal = () => {
+        const today = bdToday();
+        if (dateFrom || dateTo) {
+            setVoucherMode('range');
+            setVoucherDateFrom(dateFrom || today);
+            setVoucherDateTo(dateTo || dateFrom || today);
+        } else {
+            setVoucherMode('today');
+            setVoucherDateFrom(today);
+            setVoucherDateTo(today);
+        }
+        setVoucherType(type || 'all');
+        setVoucherAccountId(accountId || 'all');
+        setShowVoucherModal(true);
+    };
+
+    const buildVoucherQuery = (autoprint = false) => {
+        const today = bdToday();
+        const params = new URLSearchParams();
+        params.set('mode', voucherMode);
+        params.set('date_from', voucherMode === 'today' ? today : voucherDateFrom || today);
+        params.set('date_to', voucherMode === 'today' ? today : voucherDateTo || voucherDateFrom || today);
+        if (voucherType && voucherType !== 'all') params.set('type', voucherType);
+        if (voucherAccountId && voucherAccountId !== 'all') params.set('account_id', voucherAccountId);
+        if (autoprint) params.set('autoprint', '1');
+        return params.toString();
+    };
 
     const handleFilter = () => {
         router.get(
@@ -141,11 +180,22 @@ export default function Index({ transactions, filters, accounts, stats }: IndexP
                             Income, expense & transfer ledger with printable vouchers
                         </p>
                     </div>
-                    <Link href="/accounting/transactions/create" className="w-full sm:w-auto">
-                        <Button size="sm" icon={<Plus className="w-4 h-4" />} className="w-full justify-center">
-                            New Transaction
-                        </Button>
-                    </Link>
+                    <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+                        <button
+                            type="button"
+                            onClick={openVoucherModal}
+                            className="px-3.5 py-1.5 text-xs font-bold rounded-md border border-gray-300 bg-white hover:bg-gray-50 text-gray-800 inline-flex items-center gap-1.5 shadow-xs transition cursor-pointer"
+                            title="Generate A4 Black & White Transaction Voucher (Print / PDF / Excel)"
+                        >
+                            <FileText className="w-3.5 h-3.5 shrink-0 text-gray-700" />
+                            Voucher
+                        </button>
+                        <Link href="/accounting/transactions/create" className="flex-1 sm:flex-initial">
+                            <Button size="sm" icon={<Plus className="w-4 h-4" />} className="w-full justify-center">
+                                New Transaction
+                            </Button>
+                        </Link>
+                    </div>
                 </div>
 
                 {/* Summary Cards */}
@@ -468,6 +518,173 @@ export default function Index({ transactions, filters, accounts, stats }: IndexP
                     lastPage={transactions.last_page}
                 />
             </div>
+
+            {showVoucherModal && (
+                <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4">
+                    <div className="bg-white rounded-xl border border-slate-200 shadow-xl w-full max-w-md overflow-hidden">
+                        <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between bg-slate-50">
+                            <div className="flex items-center gap-2.5">
+                                <div className="w-8 h-8 rounded-lg bg-slate-900 text-white flex items-center justify-center shrink-0">
+                                    <FileText className="w-4 h-4" />
+                                </div>
+                                <div>
+                                    <h3 className="text-sm font-bold text-slate-900">Transaction Voucher</h3>
+                                    <p className="text-[11px] text-slate-500">
+                                        Word-style Black &amp; White A4 Portrait Voucher
+                                    </p>
+                                </div>
+                            </div>
+                            <button
+                                type="button"
+                                onClick={() => setShowVoucherModal(false)}
+                                className="p-1 rounded-md text-slate-400 hover:text-slate-600 hover:bg-slate-200/70 cursor-pointer"
+                            >
+                                <X className="w-4 h-4" />
+                            </button>
+                        </div>
+
+                        <div className="p-5 space-y-4">
+                            <div>
+                                <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                                    Select Period
+                                </label>
+                                <div className="grid grid-cols-2 gap-2">
+                                    <button
+                                        type="button"
+                                        onClick={() => {
+                                            const today = bdToday();
+                                            setVoucherMode('today');
+                                            setVoucherDateFrom(today);
+                                            setVoucherDateTo(today);
+                                        }}
+                                        className={`px-3 py-2 text-xs font-bold rounded-md border transition cursor-pointer ${
+                                            voucherMode === 'today'
+                                                ? 'bg-slate-900 text-white border-slate-900'
+                                                : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'
+                                        }`}
+                                    >
+                                        Today
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onClick={() => setVoucherMode('range')}
+                                        className={`px-3 py-2 text-xs font-bold rounded-md border transition cursor-pointer ${
+                                            voucherMode === 'range'
+                                                ? 'bg-slate-900 text-white border-slate-900'
+                                                : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'
+                                        }`}
+                                    >
+                                        Date Range
+                                    </button>
+                                </div>
+                            </div>
+
+                            {voucherMode === 'range' && (
+                                <div className="grid grid-cols-2 gap-3">
+                                    <div>
+                                        <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+                                            From Date
+                                        </label>
+                                        <input
+                                            type="date"
+                                            value={voucherDateFrom}
+                                            onChange={(e) => setVoucherDateFrom(e.target.value)}
+                                            className="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-slate-500"
+                                        />
+                                    </div>
+                                    <div>
+                                        <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+                                            To Date
+                                        </label>
+                                        <input
+                                            type="date"
+                                            value={voucherDateTo}
+                                            onChange={(e) => setVoucherDateTo(e.target.value)}
+                                            className="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-slate-500"
+                                        />
+                                    </div>
+                                </div>
+                            )}
+
+                            <div className="grid grid-cols-2 gap-3">
+                                <div>
+                                    <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+                                        Type
+                                    </label>
+                                    <select
+                                        value={voucherType}
+                                        onChange={(e) => setVoucherType(e.target.value)}
+                                        className="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-md bg-white focus:outline-none focus:ring-2 focus:ring-slate-500"
+                                    >
+                                        <option value="all">All Types</option>
+                                        <option value="income">Income</option>
+                                        <option value="expense">Expense</option>
+                                        <option value="transfer">Transfer</option>
+                                        <option value="asset_purchase">Asset Purchase</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+                                        Account
+                                    </label>
+                                    <select
+                                        value={voucherAccountId}
+                                        onChange={(e) => setVoucherAccountId(e.target.value)}
+                                        className="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-md bg-white focus:outline-none focus:ring-2 focus:ring-slate-500"
+                                    >
+                                        <option value="all">All Accounts</option>
+                                        {accounts.map((a) => (
+                                            <option key={a.id} value={String(a.id)}>
+                                                {a.account_name}
+                                            </option>
+                                        ))}
+                                    </select>
+                                </div>
+                            </div>
+
+                            <div className="pt-3 border-t border-slate-200 grid grid-cols-2 gap-2">
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        window.open(`/accounting/transactions/voucher-report?${buildVoucherQuery(true)}`, '_blank');
+                                    }}
+                                    className="px-3 py-2 text-xs font-bold rounded-md bg-slate-900 hover:bg-black text-white inline-flex items-center justify-center gap-1.5 cursor-pointer transition"
+                                >
+                                    <Printer className="w-3.5 h-3.5" />
+                                    Print
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        window.open(`/accounting/transactions/voucher-report?${buildVoucherQuery(true)}`, '_blank');
+                                    }}
+                                    title="Opens A4 Portrait voucher print dialog — choose 'Save as PDF'"
+                                    className="px-3 py-2 text-xs font-bold rounded-md border border-slate-800 bg-white hover:bg-slate-100 text-slate-900 inline-flex items-center justify-center gap-1.5 cursor-pointer transition"
+                                >
+                                    <FileText className="w-3.5 h-3.5" />
+                                    Save PDF
+                                </button>
+                                <a
+                                    href={`/accounting/transactions/voucher-report/export?${buildVoucherQuery(false)}`}
+                                    className="px-3 py-2 text-xs font-bold rounded-md border border-emerald-700 bg-emerald-50 hover:bg-emerald-100 text-emerald-900 inline-flex items-center justify-center gap-1.5 transition"
+                                >
+                                    <FileSpreadsheet className="w-3.5 h-3.5" />
+                                    Excel (CSV)
+                                </a>
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        window.open(`/accounting/transactions/voucher-report?${buildVoucherQuery(false)}`, '_blank');
+                                    }}
+                                    className="px-3 py-2 text-xs font-semibold rounded-md border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 inline-flex items-center justify-center gap-1.5 cursor-pointer transition"
+                                >
+                                    Preview A4
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            )}
         </AuthenticatedLayout>
     );
 }

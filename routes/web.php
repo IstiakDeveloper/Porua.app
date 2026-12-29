@@ -422,6 +422,8 @@ Route::middleware(['auth'])->group(function () {
 
         // Fee collections with auto-generation middleware
         Route::get('fee-collections/create', [FeeCollectionController::class, 'create'])->name('fee-collections.create');
+        Route::get('fee-collections/voucher', [FeeCollectionController::class, 'voucher'])->name('fee-collections.voucher');
+        Route::get('fee-collections/voucher/export', [FeeCollectionController::class, 'exportVoucher'])->name('fee-collections.voucher.export');
         Route::resource('fee-collections', FeeCollectionController::class)
             ->except(['show'])
             ->middleware('auto.fees');
@@ -472,6 +474,11 @@ Route::middleware(['auth'])->group(function () {
             'update' => 'accounting.accounts.update',
             'destroy' => 'accounting.accounts.destroy',
         ]);
+
+        Route::get('transactions/voucher-report', [TransactionController::class, 'voucherReport'])
+            ->name('accounting.transactions.voucher-report');
+        Route::get('transactions/voucher-report/export', [TransactionController::class, 'exportVoucherReport'])
+            ->name('accounting.transactions.voucher-report.export');
 
         Route::get('transactions/{transaction}/voucher', [TransactionController::class, 'voucher'])
             ->name('accounting.transactions.voucher');
