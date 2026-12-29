@@ -383,9 +383,9 @@ class FeeCollection extends Model
             ->when($academicYearId !== null && $month === null && $year === null, fn ($q) => $q->where('academic_year_id', $academicYearId));
     }
 
-    public static function activeExistsForPeriod(int $studentId, int $feeTypeId, ?int $month = null, ?int $year = null): bool
+    public static function activeExistsForPeriod(int $studentId, int $feeTypeId, ?int $month = null, ?int $year = null, ?int $academicYearId = null): bool
     {
-        return static::periodQuery($studentId, $feeTypeId, $month, $year)
+        return static::periodQuery($studentId, $feeTypeId, $month, $year, $academicYearId)
             ->where('status', '!=', 'cancelled')
             ->exists();
     }
@@ -400,11 +400,14 @@ class FeeCollection extends Model
         $feeTypeId = (int) $attributes['fee_type_id'];
         $month = array_key_exists('month', $attributes) ? ($attributes['month'] !== null ? (int) $attributes['month'] : null) : null;
         $year = array_key_exists('year', $attributes) ? ($attributes['year'] !== null ? (int) $attributes['year'] : null) : null;
+        $academicYearId = array_key_exists('academic_year_id', $attributes) && $attributes['academic_year_id'] !== null
+            ? (int) $attributes['academic_year_id']
+            : null;
 
-        return DB::transaction(function () use ($attributes, $studentId, $feeTypeId, $month, $year) {
+        return DB::transaction(function () use ($attributes, $studentId, $feeTypeId, $month, $year, $academicYearId) {
             Student::query()->whereKey($studentId)->lockForUpdate()->first();
 
-            if (static::activeExistsForPeriod($studentId, $feeTypeId, $month, $year)) {
+            if (static::activeExistsForPeriod($studentId, $feeTypeId, $month, $year, $academicYearId)) {
                 return null;
             }
 

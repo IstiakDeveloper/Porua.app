@@ -1413,7 +1413,7 @@ class FeeCollectionController extends Controller
                         STR_PAD_LEFT
                     );
 
-                    FeeCollection::createPendingIfAbsent([
+                    $createdFee = FeeCollection::createPendingIfAbsent([
                         'receipt_number' => $receiptNum,
                         'student_id' => $student->id,
                         'fee_type_id' => $monthlyFeeTypeId,
@@ -1431,8 +1431,10 @@ class FeeCollectionController extends Controller
                         'collected_by' => auth()->id() ?? 1,
                     ]);
 
-                    $createdMonths[] = $currentCursor->format('M Y');
-                    $createdCount++;
+                    if ($createdFee) {
+                        $createdMonths[] = $currentCursor->format('M Y');
+                        $createdCount++;
+                    }
                 }
 
                 $currentCursor->addMonth();
@@ -1450,7 +1452,9 @@ class FeeCollectionController extends Controller
                         ->where(function ($q2) {
                             $q2->where('frequency', 'one_time')
                                 ->orWhereRaw('LOWER(name) LIKE ?', ['%admission%'])
-                                ->orWhereRaw('LOWER(name) LIKE ?', ['%session%']);
+                                ->orWhereRaw('LOWER(name) LIKE ?', ['%session%'])
+                                ->orWhere('name', 'like', '%ভর্তি%')
+                                ->orWhere('name', 'like', '%সেশন%');
                         });
                 })
                 ->with('feeType')
@@ -1459,7 +1463,7 @@ class FeeCollectionController extends Controller
             foreach ($oneTimeStructures as $ots) {
                 $hasRecord = FeeCollection::where('student_id', $student->id)
                     ->where('fee_type_id', $ots->fee_type_id)
-                    ->where('academic_year_id', $academicYearId)
+                    ->when($academicYearId, fn ($q) => $q->where('academic_year_id', $academicYearId))
                     ->where('status', '!=', 'cancelled')
                     ->exists();
 
@@ -1472,7 +1476,7 @@ class FeeCollectionController extends Controller
                         STR_PAD_LEFT
                     );
 
-                    FeeCollection::createPendingIfAbsent([
+                    $createdOneTime = FeeCollection::createPendingIfAbsent([
                         'receipt_number' => $receiptNum,
                         'student_id' => $student->id,
                         'fee_type_id' => $ots->fee_type_id,
@@ -1489,7 +1493,9 @@ class FeeCollectionController extends Controller
                         'remarks' => 'Auto-generated on dues resync (' . ($ots->feeType->name ?? 'One-time fee') . ')',
                         'collected_by' => auth()->id() ?? 1,
                     ]);
-                    $createdOneTimeCount++;
+                    if ($createdOneTime) {
+                        $createdOneTimeCount++;
+                    }
                 }
             }
         }
