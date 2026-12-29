@@ -98,6 +98,7 @@ interface Props {
     stats: StatsProps;
     filters: {
         tab?: string;
+        academic_year_id?: string;
         status?: string;
         search?: string;
         class_id?: number;
@@ -196,6 +197,7 @@ export default function Index({
         );
     };
 
+    const [filterAcademicYear, setFilterAcademicYear] = useState<string>(filters.academic_year_id?.toString() || 'all');
     const [filterClass, setFilterClass] = useState<string>(filters.class_id?.toString() || 'all');
     const [filterSection, setFilterSection] = useState<string>(filters.section_id?.toString() || 'all');
     const [filterFeeType, setFilterFeeType] = useState<string>(filters.fee_type_id?.toString() || 'all');
@@ -205,6 +207,7 @@ export default function Index({
     const [searchTerm, setSearchTerm] = useState(filters.search || '');
 
     useEffect(() => {
+        setFilterAcademicYear(filters.academic_year_id?.toString() || 'all');
         setFilterClass(filters.class_id?.toString() || 'all');
         setFilterSection(filters.section_id?.toString() || 'all');
         setFilterFeeType(filters.fee_type_id?.toString() || 'all');
@@ -219,6 +222,7 @@ export default function Index({
             '/fee-collections',
             {
                 tab: newTab,
+                academic_year_id: filterAcademicYear || undefined,
                 class_id: filterClass !== 'all' ? filterClass : undefined,
                 section_id: filterSection !== 'all' ? filterSection : undefined,
                 fee_type_id: filterFeeType !== 'all' ? filterFeeType : undefined,
@@ -234,6 +238,7 @@ export default function Index({
     const applyFilters = useCallback(
         (
             overrides: Partial<{
+                academic_year_id: string;
                 class_id: string;
                 section_id: string;
                 fee_type_id: string;
@@ -243,6 +248,7 @@ export default function Index({
                 search: string;
             }> = {}
         ) => {
+            const nextYear = overrides.academic_year_id ?? filterAcademicYear;
             const nextClass = overrides.class_id ?? filterClass;
             const nextSection = overrides.section_id ?? filterSection;
             const nextFeeType = overrides.fee_type_id ?? filterFeeType;
@@ -253,6 +259,7 @@ export default function Index({
 
             const params: Record<string, any> = { tab: currentTab };
 
+            if (nextYear) params.academic_year_id = nextYear;
             if (nextClass !== 'all') params.class_id = nextClass;
             if (nextSection !== 'all') params.section_id = nextSection;
             if (nextFeeType !== 'all') params.fee_type_id = nextFeeType;
@@ -266,7 +273,7 @@ export default function Index({
                 preserveScroll: true,
             });
         },
-        [currentTab, dateFrom, dateTo, filterClass, filterFeeType, filterSection, filterStatus, searchTerm]
+        [currentTab, dateFrom, dateTo, filterAcademicYear, filterClass, filterFeeType, filterSection, filterStatus, searchTerm]
     );
 
     const isFirstRender = useRef(true);
@@ -675,6 +682,27 @@ export default function Index({
                                     <X className="w-3 h-3 shrink-0" />
                                 </button>
                             )}
+                        </div>
+
+                        {/* Academic Year Dropdown */}
+                        <div>
+                            <ComboSelect
+                                value={filterAcademicYear || 'all'}
+                                onChange={(val) => {
+                                    const nextYear = val ?? 'all';
+                                    setFilterAcademicYear(nextYear);
+                                    applyFilters({ academic_year_id: nextYear });
+                                }}
+                                items={[
+                                    { value: 'all', label: 'All Sessions' },
+                                    ...academicYears.map((ay) => ({
+                                        value: String(ay.id),
+                                        label: `${ay.name}${ay.is_current ? ' (Current)' : ''}`,
+                                    })),
+                                ]}
+                                clearable={false}
+                                size="sm"
+                            />
                         </div>
 
                         {/* Class Dropdown */}

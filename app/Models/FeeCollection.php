@@ -25,6 +25,7 @@ class FeeCollection extends Model
         'section_id',
         'roll_number',
         'student_promotion_id',
+        'exam_id',
         'account_id',
         'accounting_transaction_id',
         'batch_id',

@@ -15,6 +15,7 @@ use App\Services\ExamPlanService;
 use App\Services\ExamStatusService;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 
@@ -293,13 +294,45 @@ class ExamController extends Controller
             return back()->with('error', 'Cannot delete exam with recorded marks');
         }
 
-        $examName = $exam->name;
-        $exam->delete();
+        $hasExamIdColumn = Schema::hasColumn('fee_collections', 'exam_id');
+        $examFeesQuery = FeeCollection::query()->where(function ($query) use ($exam, $hasExamIdColumn) {
+            if ($hasExamIdColumn) {
+                $query->where('exam_id', $exam->id)
+                    ->orWhere(function ($legacy) use ($exam) {
+                        $legacy->whereNull('exam_id')
+                            ->where('academic_year_id', $exam->academic_year_id)
+                            ->where('remarks', "Auto-generated for exam: {$exam->name}");
+                    });
+            } else {
+                $query->where('academic_year_id', $exam->academic_year_id)
+                    ->where('remarks', "Auto-generated for exam: {$exam->name}");
+            }
+        });
 
-        logActivity('delete', "Deleted exam: {$examName}", Exam::class, $exam->id);
+        $hasCollectedFees = (clone $examFeesQuery)
+            ->where('status', '!=', 'cancelled')
+            ->where(function ($q) {
+                $q->where('paid_amount', '>', 0)
+                    ->orWhereIn('status', ['paid', 'partial']);
+            })
+            ->exists();
+
+        if ($hasCollectedFees) {
+            return back()->with('error', 'Cannot delete exam because fee collection(s) have already been recorded for this exam. Please delete those fee collections first.');
+        }
+
+        $examName = $exam->name;
+        $examId = $exam->id;
+
+        DB::transaction(function () use ($exam, $examFeesQuery, $examName, $examId) {
+            (clone $examFeesQuery)->forceDelete();
+            $exam->delete();
+
+            logActivity('delete', "Deleted exam: {$examName}", Exam::class, $examId);
+        });
 
         return redirect()->route('exams.index')
-            ->with('success', 'Exam deleted successfully');
+            ->with('success', 'Exam and its unpaid auto-generated fees deleted successfully');
     }
 
     /**
@@ -338,7 +371,7 @@ class ExamController extends Controller
                     ->get();
 
                 foreach ($students as $student) {
-                    FeeCollection::createPendingIfAbsent([
+                    $payload = [
                         'receipt_number' => 'FEE-' . date('Ymd') . '-' . str_pad(
                             FeeCollection::whereDate('created_at', today())->count() + 1,
                             6,
@@ -359,7 +392,13 @@ class ExamController extends Controller
                         'status' => 'pending',
                         'remarks' => "Auto-generated for exam: {$exam->name}",
                         'collected_by' => auth()->id() ?? 1,
-                    ]);
+                    ];
+
+                    if (Schema::hasColumn('fee_collections', 'exam_id')) {
+                        $payload['exam_id'] = $exam->id;
+                    }
+
+                    FeeCollection::createPendingIfAbsent($payload);
                 }
 
                 \Log::info("Generated exam fees for " . $students->count() . " students in class ID: {$classId}");

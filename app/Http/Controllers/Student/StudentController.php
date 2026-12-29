@@ -712,6 +712,17 @@ class StudentController extends Controller
                 ? Carbon::parse($student->admission_date)
                 : now();
 
+            $academicYear = AcademicYear::find($student->academic_year_id);
+            $sessionStart = $academicYear?->start_date
+                ? Carbon::parse($academicYear->start_date)
+                : null;
+
+            // If admitted before the session starts (e.g. Dec 2026 for 2027 session),
+            // align billing month/year to the session start (Jan 2027) so it appears in Jan 2027 Due Report.
+            $billingPeriod = ($sessionStart && $admissionDate->lt($sessionStart))
+                ? $sessionStart
+                : $admissionDate;
+
             foreach ($feeStructures as $feeStructure) {
                 $existingFee = FeeCollection::where('student_id', $student->id)
                     ->where('fee_type_id', $feeStructure->fee_type_id)
@@ -723,9 +734,8 @@ class StudentController extends Controller
                     continue;
                 }
 
-                // One-time / admission fees bill against admission date (payment can be taken now as advance)
-                $month = $admissionDate->month;
-                $year = $admissionDate->year;
+                $month = $billingPeriod->month;
+                $year = $billingPeriod->year;
                 $dueDate = $admissionDate;
 
                 FeeCollection::createPendingIfAbsent([

@@ -43,6 +43,8 @@ class FeeCollectionController extends Controller
             $dateTo = Carbon::create($request->year, $request->month, 1)->endOfMonth()->format('Y-m-d');
         }
 
+        [$yearId, $yearFilterValue] = $this->resolveAcademicYearFilter($request);
+
         // Calculate statistics in 3 consolidated queries instead of 8 separate queries
         $todayStr = Carbon::today()->toDateString();
         $monthStart = Carbon::now()->startOfMonth()->toDateString();
@@ -50,6 +52,7 @@ class FeeCollectionController extends Controller
 
         $totalCollected = (float) FeeCollection::where('status', 'paid')
             ->whereHas('student')
+            ->when($yearId, fn ($q) => $q->where('academic_year_id', $yearId))
             ->when($request->fee_type_id, fn ($q, $id) => $q->where('fee_type_id', $id))
             ->when($dateFrom, fn ($q) => $q->whereDate('payment_date', '>=', $dateFrom))
             ->when($dateTo, fn ($q) => $q->whereDate('payment_date', '<=', $dateTo))
@@ -66,6 +69,7 @@ class FeeCollectionController extends Controller
 
         $outstandingStats = FeeCollection::outstanding()
             ->whereHas('student')
+            ->when($yearId, fn ($q) => $q->where('academic_year_id', $yearId))
             ->when($request->fee_type_id, fn ($q, $id) => $q->where('fee_type_id', $id))
             ->selectRaw("
                 COALESCE(SUM(CASE WHEN status = 'pending' THEN total_amount ELSE 0 END), 0) as pending_fees,
@@ -100,6 +104,7 @@ class FeeCollectionController extends Controller
             ])
                 ->whereHas('student')
                 ->outstanding()
+                ->when($yearId, fn ($q) => $q->where('academic_year_id', $yearId))
                 ->when($request->status && in_array($request->status, ['pending', 'overdue'], true), function ($q) use ($request) {
                     $q->where('status', $request->status);
                 })
@@ -159,6 +164,7 @@ class FeeCollectionController extends Controller
                 ->where('status', 'paid')
                 ->whereNotNull('receipt_number')
                 ->whereHas('student')
+                ->when($yearId, fn ($q) => $q->where('academic_year_id', $yearId))
                 ->when($request->fee_type_id, fn ($q, $id) => $q->where('fee_type_id', $id))
                 ->when($dateFrom, fn ($q) => $q->whereDate('payment_date', '>=', $dateFrom))
                 ->when($dateTo, fn ($q) => $q->whereDate('payment_date', '<=', $dateTo))
@@ -231,7 +237,7 @@ class FeeCollectionController extends Controller
 
         $duesByAcademicYear = FeeCollection::query()
             ->whereIn('status', ['pending', 'overdue', 'partial'])
-            ->selectRaw('academic_year_id, COUNT(*) as dues_count, SUM(GREATEST(0, amount + late_fee - paid_amount)) as dues_amount')
+            ->selectRaw('academic_year_id, COUNT(*) as dues_count, SUM(CASE WHEN amount + late_fee - paid_amount > 0 THEN amount + late_fee - paid_amount ELSE 0 END) as dues_amount')
             ->groupBy('academic_year_id')
             ->get()
             ->keyBy('academic_year_id');
@@ -274,8 +280,33 @@ class FeeCollectionController extends Controller
             'filters' => array_merge($request->only([
                 'status', 'search', 'class_id', 'section_id',
                 'fee_type_id', 'date_from', 'date_to', 'month', 'year',
-            ]), ['tab' => $activeTab]),
+            ]), [
+                'tab' => $activeTab,
+                'academic_year_id' => $yearFilterValue,
+            ]),
         ]);
+    }
+
+    private function resolveAcademicYearFilter(Request $request): array
+    {
+        $raw = $request->input('academic_year_id');
+
+        if ($raw === 'all') {
+            return [null, 'all'];
+        }
+
+        if ($raw !== null && $raw !== '') {
+            $yearId = (int) $raw;
+
+            return [$yearId, (string) $yearId];
+        }
+
+        $currentId = \App\Models\AcademicYear::where('is_current', true)->value('id');
+        if ($currentId) {
+            return [(int) $currentId, (string) $currentId];
+        }
+
+        return [null, 'all'];
     }
 
     /**
