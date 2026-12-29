@@ -19,8 +19,18 @@ class StudentParentController extends Controller
         $this->authorize('view_students');
 
         $parents = StudentParent::with(['user', 'students.user'])
-            ->when($request->search, fn ($q) => $q->whereHas('user', fn ($q) => $q->where('name', 'like', "%{$request->search}%")
-                ->orWhere('email', 'like', "%{$request->search}%")))
+            ->when($request->search, fn ($q) => $q->where(function ($sub) use ($request) {
+                $term = "%{$request->search}%";
+                $sub->where('name', 'like', $term)
+                    ->orWhere('phone', 'like', $term)
+                    ->orWhere('email', 'like', $term)
+                    ->orWhere('father_name', 'like', $term)
+                    ->orWhere('father_phone', 'like', $term)
+                    ->orWhere('mother_name', 'like', $term)
+                    ->orWhere('mother_phone', 'like', $term)
+                    ->orWhere('guardian_name', 'like', $term)
+                    ->orWhere('guardian_phone', 'like', $term);
+            }))
             ->latest()
             ->paginate(20)->withQueryString();
 
@@ -48,10 +58,8 @@ class StudentParentController extends Controller
 
         $validated = $request->validate([
             'name' => 'required|string|max:255',
-            'username' => 'nullable|string|max:50|unique:users,username',
-            'email' => 'required|email|unique:users,email',
+            'email' => 'nullable|email|max:255',
             'phone' => 'required|string|max:20',
-            'password' => 'required|string|min:4|confirmed',
             'father_name' => 'nullable|string|max:255',
             'father_phone' => 'nullable|string|max:20',
             'father_occupation' => 'nullable|string|max:255',
@@ -68,37 +76,31 @@ class StudentParentController extends Controller
 
         DB::beginTransaction();
         try {
-            $user = User::create([
+            $parent = StudentParent::create([
+                'user_id' => null,
+                'student_id' => $validated['student_ids'][0] ?? null,
                 'name' => $validated['name'],
-                'username' => $validated['username'] ?? null,
-                'email' => $validated['email'],
                 'phone' => $validated['phone'],
-                'password' => Hash::make($validated['password']),
+                'email' => $validated['email'] ?? null,
+                'father_name' => $validated['father_name'] ?? null,
+                'father_phone' => $validated['father_phone'] ?? null,
+                'father_occupation' => $validated['father_occupation'] ?? null,
+                'mother_name' => $validated['mother_name'] ?? null,
+                'mother_phone' => $validated['mother_phone'] ?? null,
+                'mother_occupation' => $validated['mother_occupation'] ?? null,
+                'guardian_name' => $validated['guardian_name'] ?? null,
+                'guardian_phone' => $validated['guardian_phone'] ?? null,
+                'guardian_relation' => $validated['guardian_relation'] ?? null,
+                'address' => $validated['address'] ?? null,
                 'status' => 'active',
             ]);
 
-            $user->assignRole('Parent');
-
-            $parent = StudentParent::create([
-                'user_id' => $user->id,
-                'student_id' => $validated['student_ids'][0] ?? null,
-                'father_name' => $validated['father_name'],
-                'father_phone' => $validated['father_phone'],
-                'father_occupation' => $validated['father_occupation'],
-                'mother_name' => $validated['mother_name'],
-                'mother_phone' => $validated['mother_phone'],
-                'mother_occupation' => $validated['mother_occupation'],
-                'guardian_name' => $validated['guardian_name'],
-                'guardian_phone' => $validated['guardian_phone'],
-                'guardian_relation' => $validated['guardian_relation'],
-                'address' => $validated['address'],
-            ]);
-
+            Student::whereIn('id', $validated['student_ids'])->update(['parent_id' => $parent->id]);
             $parent->students()->sync($validated['student_ids']);
 
             DB::commit();
 
-            logActivity('create', "Created parent: {$user->name}", StudentParent::class, $parent->id);
+            logActivity('create', "Created parent: {$parent->name}", StudentParent::class, $parent->id);
 
             return redirect()->route('student-parents.index')
                 ->with('success', 'Parent created successfully');
@@ -139,7 +141,7 @@ class StudentParentController extends Controller
 
         $validated = $request->validate([
             'name' => 'required|string|max:255',
-            'email' => 'required|email|unique:users,email,'.$studentParent->user_id,
+            'email' => 'nullable|email|max:255',
             'phone' => 'required|string|max:20',
             'father_name' => 'nullable|string|max:255',
             'father_phone' => 'nullable|string|max:20',
@@ -157,30 +159,27 @@ class StudentParentController extends Controller
 
         DB::beginTransaction();
         try {
-            $studentParent->user->update([
-                'name' => $validated['name'],
-                'email' => $validated['email'],
-                'phone' => $validated['phone'],
-            ]);
-
             $studentParent->update([
-                'father_name' => $validated['father_name'],
-                'father_phone' => $validated['father_phone'],
-                'father_occupation' => $validated['father_occupation'],
-                'mother_name' => $validated['mother_name'],
-                'mother_phone' => $validated['mother_phone'],
-                'mother_occupation' => $validated['mother_occupation'],
-                'guardian_name' => $validated['guardian_name'],
-                'guardian_phone' => $validated['guardian_phone'],
-                'guardian_relation' => $validated['guardian_relation'],
-                'address' => $validated['address'],
+                'name' => $validated['name'],
+                'email' => $validated['email'] ?? null,
+                'phone' => $validated['phone'],
+                'father_name' => $validated['father_name'] ?? null,
+                'father_phone' => $validated['father_phone'] ?? null,
+                'father_occupation' => $validated['father_occupation'] ?? null,
+                'mother_name' => $validated['mother_name'] ?? null,
+                'mother_phone' => $validated['mother_phone'] ?? null,
+                'mother_occupation' => $validated['mother_occupation'] ?? null,
+                'guardian_name' => $validated['guardian_name'] ?? null,
+                'guardian_phone' => $validated['guardian_phone'] ?? null,
+                'guardian_relation' => $validated['guardian_relation'] ?? null,
+                'address' => $validated['address'] ?? null,
             ]);
 
             $studentParent->students()->sync($validated['student_ids']);
 
             DB::commit();
 
-            logActivity('update', "Updated parent: {$studentParent->user->name}", StudentParent::class, $studentParent->id);
+            logActivity('update', "Updated parent: {$studentParent->name}", StudentParent::class, $studentParent->id);
 
             return redirect()->route('student-parents.index')
                 ->with('success', 'Parent updated successfully');
@@ -198,11 +197,13 @@ class StudentParentController extends Controller
 
         DB::beginTransaction();
         try {
-            $parentName = $studentParent->user->name;
+            $parentName = $studentParent->name ?? $studentParent->user?->name ?? 'Parent';
             $userId = $studentParent->user_id;
 
             $studentParent->delete();
-            User::find($userId)?->delete();
+            if ($userId) {
+                User::find($userId)?->delete();
+            }
 
             DB::commit();
 
@@ -294,34 +295,30 @@ class StudentParentController extends Controller
         $phone = trim((string) $request->input('phone'));
         $username = trim((string) $request->input('username'));
 
-        if (! $phone && ! $username) {
+        if (! $phone) {
             return response()->json(['found' => false]);
         }
 
-        $existingUser = User::whereHas('roles', fn ($q) => $q->where('name', 'Parent'))
-            ->where(function ($q) use ($phone, $username) {
-                if ($phone) {
-                    $q->where('phone', $phone);
-                }
-                if ($username) {
-                    $q->orWhere('username', $username);
-                }
+        $parent = StudentParent::query()
+            ->where(function ($q) use ($phone) {
+                $q->where('phone', $phone)
+                    ->orWhere('father_phone', $phone)
+                    ->orWhere('mother_phone', $phone)
+                    ->orWhere('guardian_phone', $phone);
             })
-            ->with(['studentParent.students.schoolClass', 'studentParent.students.section'])
+            ->with(['students.schoolClass', 'students.section'])
             ->first();
 
-        if ($existingUser && $existingUser->studentParent) {
-            $parent = $existingUser->studentParent;
-
+        if ($parent) {
             return response()->json([
                 'found' => true,
                 'parent' => [
                     'id' => $parent->id,
-                    'user_id' => $existingUser->id,
-                    'name' => $existingUser->name,
-                    'phone' => $existingUser->phone,
-                    'username' => $existingUser->username,
-                    'email' => $existingUser->email,
+                    'user_id' => null,
+                    'name' => $parent->name ?? $parent->father_name ?? $parent->mother_name ?? $parent->guardian_name,
+                    'phone' => $parent->phone ?? $phone,
+                    'username' => null,
+                    'email' => $parent->email,
                     'linked_children' => $parent->students->map(fn ($c) => [
                         'id' => $c->id,
                         'full_name' => $c->full_name,
@@ -348,23 +345,21 @@ class StudentParentController extends Controller
             'persona' => 'required|string|in:father,mother,guardian,custom',
             'name' => 'required|string|max:255',
             'phone' => 'nullable|string|max:20',
-            'username' => 'nullable|string|max:50',
             'email' => 'nullable|string|max:255',
-            'password' => 'required|string|min:4',
             'link_existing_parent_id' => 'nullable|exists:student_parents,id',
             'sibling_student_ids' => 'nullable|array',
             'sibling_student_ids.*' => 'exists:students,id',
         ]);
 
-        $student = Student::with(['schoolClass', 'section'])->findOrFail($validated['student_id']);
+        $student = Student::with(['schoolClass', 'section', 'user'])->findOrFail($validated['student_id']);
         $siblingIds = $validated['sibling_student_ids'] ?? [];
         $allStudentIds = array_unique(array_merge([$student->id], $siblingIds));
 
         DB::beginTransaction();
         try {
-            // Case A: Link to existing parent account
+            // Case A: Link to existing parent record (no separate Parent user account)
             if (! empty($validated['link_existing_parent_id'])) {
-                $parent = StudentParent::with('user')->findOrFail($validated['link_existing_parent_id']);
+                $parent = StudentParent::findOrFail($validated['link_existing_parent_id']);
 
                 Student::whereIn('id', $allStudentIds)->update(['parent_id' => $parent->id]);
                 $parent->students()->syncWithoutDetaching($allStudentIds);
@@ -373,64 +368,33 @@ class StudentParentController extends Controller
 
                 return response()->json([
                     'success' => true,
-                    'message' => "Student(s) successfully linked to existing parent {$parent->user->name}.",
+                    'message' => "Student(s) successfully linked to existing parent {$parent->name}.",
                     'credentials' => [
                         'student_name' => $student->full_name,
                         'class_name' => $student->schoolClass?->name,
                         'roll_number' => $student->roll_number,
-                        'parent_name' => $parent->user->name,
+                        'parent_name' => $parent->name ?? $validated['name'],
                         'relation' => ucfirst($validated['persona']),
-                        'username' => $parent->user->username ?? $parent->user->phone ?? $parent->user->email,
-                        'email' => $parent->user->email,
-                        'password' => '(Existing Password)',
+                        'username' => $student->admission_number ?? $student->user?->username,
+                        'phone' => $parent->phone,
+                        'email' => $parent->email,
+                        'password' => '(Use Student Password)',
                         'login_url' => url('/login'),
                         'linked_students_count' => count($allStudentIds),
                     ],
                 ]);
             }
 
-            // Case B: Create fresh parent account
+            // Case B: Create parent record without creating a separate User account
             $phone = trim($validated['phone'] ?? '');
-
-            // Auto-generate username if omitted
-            $username = trim($validated['username'] ?? '');
-            if (! $username) {
-                $username = ! empty($phone) ? $phone : ('p_'.($student->admission_number ?? $student->roll_number ?? $student->id));
-            }
-
-            // Ensure username uniqueness
-            $baseUsername = $username;
-            $counter = 1;
-            while (User::where('username', $username)->exists()) {
-                $username = $baseUsername.'_'.$counter++;
-            }
-
-            // Auto-generate email if omitted
-            $email = trim($validated['email'] ?? '');
-            if (! $email) {
-                $email = $username.'@porua.app';
-            }
-            // Ensure email uniqueness
-            $baseEmail = $email;
-            $counter = 1;
-            while (User::where('email', $email)->exists()) {
-                $parts = explode('@', $baseEmail);
-                $email = $parts[0].'_'.$counter++.'@'.($parts[1] ?? 'porua.app');
-            }
-
-            $user = User::create([
-                'name' => $validated['name'],
-                'username' => $username,
-                'email' => $email,
-                'phone' => $phone ?: null,
-                'password' => Hash::make($validated['password']),
-                'status' => 'active',
-            ]);
-            $user->assignRole('Parent');
+            $email = trim($validated['email'] ?? '') ?: null;
 
             $parent = StudentParent::create([
-                'user_id' => $user->id,
+                'user_id' => null,
                 'student_id' => $student->id,
+                'name' => $validated['name'],
+                'phone' => $phone ?: null,
+                'email' => $email,
                 'father_name' => $validated['persona'] === 'father' ? $validated['name'] : ($student->father_name ?? null),
                 'father_phone' => $validated['persona'] === 'father' ? $phone : ($student->father_phone ?? null),
                 'mother_name' => $validated['persona'] === 'mother' ? $validated['name'] : ($student->mother_name ?? null),
@@ -446,21 +410,21 @@ class StudentParentController extends Controller
 
             DB::commit();
 
-            logActivity('create', "Quick assigned parent: {$user->name} to student: {$student->full_name}", StudentParent::class, $parent->id);
+            logActivity('create', "Quick assigned parent: {$parent->name} to student: {$student->full_name}", StudentParent::class, $parent->id);
 
             return response()->json([
                 'success' => true,
-                'message' => 'Parent account successfully created and linked.',
+                'message' => 'Parent record successfully created and linked. Login uses the Student account (Admission No or Parent Phone).',
                 'credentials' => [
                     'student_name' => $student->full_name,
                     'class_name' => $student->schoolClass?->name,
                     'roll_number' => $student->roll_number,
-                    'parent_name' => $user->name,
+                    'parent_name' => $parent->name,
                     'relation' => ucfirst($validated['persona']),
-                    'username' => $username,
+                    'username' => $student->admission_number ?? $student->user?->username,
                     'phone' => $phone,
                     'email' => $email,
-                    'password' => $validated['password'],
+                    'password' => '(Use Student Password)',
                     'login_url' => url('/login'),
                     'linked_students_count' => count($allStudentIds),
                 ],
@@ -563,7 +527,11 @@ class StudentParentController extends Controller
                 // 1. Check if a parent already exists with this phone
                 $existingParent = null;
                 if (! empty($phone)) {
-                    $existingParent = StudentParent::whereHas('user', fn ($q) => $q->where('phone', $phone))->first();
+                    $existingParent = StudentParent::where('phone', $phone)
+                        ->orWhere('father_phone', $phone)
+                        ->orWhere('mother_phone', $phone)
+                        ->orWhere('guardian_phone', $phone)
+                        ->first();
                 }
 
                 if ($existingParent) {
@@ -575,45 +543,22 @@ class StudentParentController extends Controller
                         'student_name' => $student->full_name,
                         'class_name' => $student->schoolClass?->name ?? 'N/A',
                         'roll_number' => $student->roll_number ?? 'N/A',
-                        'parent_name' => $existingParent->user?->name ?? $guardianName,
+                        'parent_name' => $existingParent->name ?? $guardianName,
                         'relation' => ucfirst($relation),
-                        'username' => $existingParent->user?->username ?? $phone,
-                        'password' => '(Existing Password)',
+                        'username' => $student->admission_number,
+                        'password' => '(Use Student Password)',
                         'note' => 'Sibling Auto-Merged',
                     ];
 
                     continue;
                 }
 
-                // 2. Generate new unique username & email
-                $username = ! empty($phone) ? $phone : ('p_'.($student->admission_number ?? $student->roll_number ?? $student->id));
-                $baseUsername = $username;
-                $c = 1;
-                while (User::where('username', $username)->exists()) {
-                    $username = $baseUsername.'_'.$c++;
-                }
-
-                $email = $username.'@porua.app';
-                $baseEmail = $email;
-                $c = 1;
-                while (User::where('email', $email)->exists()) {
-                    $email = $username.'_'.$c++.'@porua.app';
-                }
-
-                // 3. Create User & Parent
-                $user = User::create([
-                    'name' => $guardianName,
-                    'username' => $username,
-                    'email' => $email,
-                    'phone' => $phone ?: null,
-                    'password' => Hash::make($defaultPassword),
-                    'status' => 'active',
-                ]);
-                $user->assignRole('Parent');
-
+                // 2. Create StudentParent record without a separate User account
                 $parent = StudentParent::create([
-                    'user_id' => $user->id,
+                    'user_id' => null,
                     'student_id' => $student->id,
+                    'name' => $guardianName,
+                    'phone' => $phone ?: null,
                     'father_name' => $relation === 'father' ? $guardianName : $student->father_name,
                     'father_phone' => $relation === 'father' ? $phone : $student->father_phone,
                     'mother_name' => $relation === 'mother' ? $guardianName : $student->mother_name,
@@ -634,9 +579,9 @@ class StudentParentController extends Controller
                     'roll_number' => $student->roll_number ?? 'N/A',
                     'parent_name' => $guardianName,
                     'relation' => ucfirst($relation),
-                    'username' => $username,
-                    'password' => $defaultPassword,
-                    'note' => 'New Account Created',
+                    'username' => $student->admission_number,
+                    'password' => '(Use Student Password)',
+                    'note' => 'Parent Record Linked',
                 ];
             }
 

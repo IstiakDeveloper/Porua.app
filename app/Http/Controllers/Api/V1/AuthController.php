@@ -48,7 +48,23 @@ class AuthController extends Controller
             ->orWhere('phone', $login)
             ->orWhereHas('student', function ($q) use ($login) {
                 $q->where('admission_number', $login)
-                    ->orWhere('student_id', $login);
+                    ->orWhere('student_id', $login)
+                    ->orWhere('phone', $login)
+                    ->orWhere('father_phone', $login)
+                    ->orWhere('mother_phone', $login)
+                    ->orWhere('guardian_phone', $login)
+                    ->orWhereHas('parent', function ($pq) use ($login) {
+                        $pq->where('phone', $login)
+                            ->orWhere('father_phone', $login)
+                            ->orWhere('mother_phone', $login)
+                            ->orWhere('guardian_phone', $login);
+                    })
+                    ->orWhereHas('parents', function ($pq) use ($login) {
+                        $pq->where('phone', $login)
+                            ->orWhere('father_phone', $login)
+                            ->orWhere('mother_phone', $login)
+                            ->orWhere('guardian_phone', $login);
+                    });
             })
             ->get();
 

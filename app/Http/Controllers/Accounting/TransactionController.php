@@ -47,7 +47,7 @@ class TransactionController extends Controller
         ]);
     }
 
-    public function create()
+    public function create(Request $request)
     {
         $this->authorize('manage_accounting');
 
@@ -55,6 +55,10 @@ class TransactionController extends Controller
             'accounts' => Account::where('status', 'active')->get(),
             'incomeCategories' => IncomeCategory::where('status', 'active')->get(),
             'expenseCategories' => ExpenseCategory::where('status', 'active')->get(),
+            'defaults' => [
+                'type' => in_array($request->query('type'), ['income', 'expense', 'transfer']) ? $request->query('type') : 'income',
+                'account_id' => $request->query('account_id'),
+            ],
         ]);
     }
 
@@ -103,6 +107,11 @@ class TransactionController extends Controller
 
             logActivity('create', "Created transaction: {$transaction->transaction_number}", Transaction::class, $transaction->id);
 
+            if ($request->boolean('print_voucher')) {
+                return redirect()->route('accounting.transactions.voucher', ['transaction' => $transaction->id, 'autoprint' => 1])
+                    ->with('success', 'Transaction created successfully');
+            }
+
             return redirect()->route('accounting.transactions.index')
                 ->with('success', 'Transaction created successfully');
 
@@ -120,6 +129,17 @@ class TransactionController extends Controller
         $transaction->load(['account', 'incomeCategory', 'expenseCategory', 'transferToAccount', 'creator']);
 
         return Inertia::render('Accounting/Transactions/Show', [
+            'transaction' => $transaction,
+        ]);
+    }
+
+    public function voucher(Transaction $transaction)
+    {
+        $this->authorize('manage_accounting');
+
+        $transaction->load(['account', 'incomeCategory', 'expenseCategory', 'transferToAccount', 'creator']);
+
+        return Inertia::render('Accounting/Transactions/Voucher', [
             'transaction' => $transaction,
         ]);
     }

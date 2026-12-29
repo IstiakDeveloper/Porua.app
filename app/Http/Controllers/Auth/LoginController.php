@@ -46,13 +46,37 @@ class LoginController extends Controller
         $password = (string) $request->input('password');
         $remember = $request->boolean('remember');
 
-        // Find user by username, email, or phone
-        $user = \App\Models\User::where('username', $input)
+        // Find user by username, email, phone, or student's admission_number / parent phone
+        $matches = \App\Models\User::query()
+            ->where('username', $input)
             ->orWhere('email', $input)
             ->orWhere('phone', $input)
-            ->first();
+            ->orWhereHas('student', function ($q) use ($input) {
+                $q->where('admission_number', $input)
+                    ->orWhere('student_id', $input)
+                    ->orWhere('phone', $input)
+                    ->orWhere('father_phone', $input)
+                    ->orWhere('mother_phone', $input)
+                    ->orWhere('guardian_phone', $input)
+                    ->orWhereHas('parent', function ($pq) use ($input) {
+                        $pq->where('phone', $input)
+                            ->orWhere('father_phone', $input)
+                            ->orWhere('mother_phone', $input)
+                            ->orWhere('guardian_phone', $input);
+                    })
+                    ->orWhereHas('parents', function ($pq) use ($input) {
+                        $pq->where('phone', $input)
+                            ->orWhere('father_phone', $input)
+                            ->orWhere('mother_phone', $input)
+                            ->orWhere('guardian_phone', $input);
+                    });
+            })
+            ->get();
 
-        if (! $user || ! \Illuminate\Support\Facades\Hash::check($password, $user->password)) {
+        // Resolve ambiguity safely if multiple students share a parent phone number
+        $user = $matches->first(fn (\App\Models\User $candidate) => \Illuminate\Support\Facades\Hash::check($password, $candidate->password));
+
+        if (! $user) {
             throw ValidationException::withMessages([
                 'login' => 'The provided credentials do not match our records.',
             ]);

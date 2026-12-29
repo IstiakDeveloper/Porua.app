@@ -46,7 +46,10 @@ interface Student {
 
 interface Parent {
     id: number;
-    user_id: number;
+    user_id: number | null;
+    name?: string | null;
+    phone?: string | null;
+    email?: string | null;
     father_name: string | null;
     mother_name: string | null;
     guardian_name: string | null;
@@ -252,11 +255,11 @@ export default function Index({ parents, students, classes = [], filters }: Inde
                                 <div className="flex items-start justify-between gap-3">
                                     <div className="flex items-center gap-2.5 min-w-0">
                                         <div className="h-9 w-9 rounded-full bg-indigo-50 border border-indigo-100/60 flex items-center justify-center text-xs font-semibold text-indigo-700 shrink-0">
-                                            {parent.user?.name?.charAt(0)?.toUpperCase() || 'P'}
+                                            {(parent.name || parent.user?.name || parent.father_name || 'P').charAt(0).toUpperCase()}
                                         </div>
                                         <div className="min-w-0">
                                             <p className="font-semibold text-xs text-slate-900 truncate">
-                                                {parent.user?.name || parent.father_name || parent.mother_name || 'N/A'}
+                                                {parent.name || parent.user?.name || parent.father_name || parent.mother_name || 'N/A'}
                                             </p>
                                             {parent.user?.username && (
                                                 <span className="inline-flex items-center gap-1 text-[10px] font-mono font-medium text-indigo-700 bg-indigo-50 px-1.5 py-0.2 rounded mt-0.5">
@@ -283,16 +286,16 @@ export default function Index({ parents, students, classes = [], filters }: Inde
                                 </div>
 
                                 <div className="grid grid-cols-2 gap-2 text-[11px] text-slate-600 pt-2 border-t border-slate-100">
-                                    {parent.user?.phone && (
+                                    {(parent.phone || parent.user?.phone) && (
                                         <div className="flex items-center gap-1 truncate">
                                             <Phone className="w-3 h-3 text-slate-400 shrink-0" />
-                                            <span>{parent.user.phone}</span>
+                                            <span>{parent.phone || parent.user?.phone}</span>
                                         </div>
                                     )}
-                                    {parent.user?.email && (
+                                    {(parent.email || parent.user?.email) && (
                                         <div className="flex items-center gap-1 truncate">
                                             <Mail className="w-3 h-3 text-slate-400 shrink-0" />
-                                            <span className="truncate">{parent.user.email}</span>
+                                            <span className="truncate">{parent.email || parent.user?.email}</span>
                                         </div>
                                     )}
                                 </div>
@@ -340,11 +343,11 @@ export default function Index({ parents, students, classes = [], filters }: Inde
                                             <td className="px-4 py-3">
                                                 <div className="flex items-center gap-3">
                                                     <div className="w-8 h-8 rounded-full bg-slate-100 border border-slate-200/80 flex items-center justify-center text-slate-700 font-semibold text-xs shrink-0">
-                                                        {parent.user?.name?.charAt(0)?.toUpperCase() || 'P'}
+                                                        {(parent.name || parent.user?.name || parent.father_name || 'P').charAt(0).toUpperCase()}
                                                     </div>
                                                     <div className="min-w-0">
                                                         <p className="text-xs font-semibold text-slate-900 truncate">
-                                                            {parent.user?.name || 'N/A'}
+                                                            {parent.name || parent.user?.name || parent.father_name || parent.mother_name || 'N/A'}
                                                         </p>
                                                         <div className="text-[11px] text-slate-400 space-x-2">
                                                             {parent.father_name && <span>F: {parent.father_name}</span>}
@@ -364,16 +367,16 @@ export default function Index({ parents, students, classes = [], filters }: Inde
                                                             {parent.user.username}
                                                         </div>
                                                     ) : null}
-                                                    {parent.user?.phone && (
+                                                    {(parent.phone || parent.user?.phone) && (
                                                         <div className="flex items-center gap-1.5 text-xs text-slate-600 font-mono">
                                                             <Phone className="w-3 h-3 text-slate-400" />
-                                                            {parent.user.phone}
+                                                            {parent.phone || parent.user?.phone}
                                                         </div>
                                                     )}
-                                                    {parent.user?.email && (
+                                                    {(parent.email || parent.user?.email) && (
                                                         <div className="flex items-center gap-1.5 text-[11px] text-slate-400">
                                                             <Mail className="w-3 h-3 text-slate-300" />
-                                                            {parent.user.email}
+                                                            {parent.email || parent.user?.email}
                                                         </div>
                                                     )}
                                                 </div>

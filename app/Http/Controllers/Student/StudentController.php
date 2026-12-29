@@ -524,8 +524,8 @@ class StudentController extends Controller
                 }
             }
 
-            // Password fallback: default to '12345678' if empty
-            $password = !empty($validated['password']) ? $validated['password'] : '12345678';
+            // Password fallback: default to '1234' if empty
+            $password = !empty($validated['password']) ? $validated['password'] : '1234';
 
             // Create user
             $user = User::create([

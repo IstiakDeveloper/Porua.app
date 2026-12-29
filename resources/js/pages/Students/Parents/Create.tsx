@@ -158,20 +158,6 @@ export default function Create({ students, classes = [] }: CreateProps) {
 
                                 <div>
                                     <label className="block text-xs font-medium text-slate-700 mb-1">
-                                        Username (Universal Login)
-                                    </label>
-                                    <input
-                                        type="text"
-                                        value={data.username}
-                                        onChange={e => setData('username', e.target.value)}
-                                        className="w-full px-3 py-2 text-xs font-mono border border-slate-200 rounded-lg focus:ring-2 focus:ring-indigo-100 focus:border-indigo-400 bg-white"
-                                        placeholder="e.g. 01712345678 or p_1001"
-                                    />
-                                    {errors.username && <p className="mt-1 text-[11px] text-red-600">{errors.username}</p>}
-                                </div>
-
-                                <div>
-                                    <label className="block text-xs font-medium text-slate-700 mb-1">
                                         Phone Number <span className="text-red-500">*</span>
                                     </label>
                                     <input
@@ -187,58 +173,16 @@ export default function Create({ students, classes = [] }: CreateProps) {
 
                                 <div>
                                     <label className="block text-xs font-medium text-slate-700 mb-1">
-                                        Email Address <span className="text-red-500">*</span>
+                                        Email Address
                                     </label>
                                     <input
                                         type="email"
-                                        required
                                         value={data.email}
                                         onChange={e => setData('email', e.target.value)}
                                         className="w-full px-3 py-2 text-xs border border-slate-200 rounded-lg focus:ring-2 focus:ring-indigo-100 focus:border-indigo-400 bg-white"
-                                        placeholder="parent@example.com"
+                                        placeholder="parent@example.com (optional)"
                                     />
                                     {errors.email && <p className="mt-1 text-[11px] text-red-600">{errors.email}</p>}
-                                </div>
-
-                                <div>
-                                    <div className="flex items-center justify-between mb-1">
-                                        <label className="text-xs font-medium text-slate-700">
-                                            Password / PIN <span className="text-red-500">*</span>
-                                        </label>
-                                        <button
-                                            type="button"
-                                            onClick={() => {
-                                                const pin = Math.floor(1000 + Math.random() * 9000).toString();
-                                                setData(prev => ({ ...prev, password: pin, password_confirmation: pin }));
-                                            }}
-                                            className="text-[11px] text-indigo-600 hover:text-indigo-800 font-medium flex items-center gap-1"
-                                        >
-                                            <RefreshCw className="w-3 h-3" /> Generate 4-Digit PIN
-                                        </button>
-                                    </div>
-                                    <input
-                                        type="password"
-                                        required
-                                        value={data.password}
-                                        onChange={e => setData('password', e.target.value)}
-                                        className="w-full px-3 py-2 text-xs font-mono border border-slate-200 rounded-lg focus:ring-2 focus:ring-indigo-100 focus:border-indigo-400 bg-white"
-                                        placeholder="Min 4 digits (e.g. 1234)"
-                                    />
-                                    {errors.password && <p className="mt-1 text-[11px] text-red-600">{errors.password}</p>}
-                                </div>
-
-                                <div>
-                                    <label className="block text-xs font-medium text-slate-700 mb-1">
-                                        Confirm Password / PIN <span className="text-red-500">*</span>
-                                    </label>
-                                    <input
-                                        type="password"
-                                        required
-                                        value={data.password_confirmation}
-                                        onChange={e => setData('password_confirmation', e.target.value)}
-                                        className="w-full px-3 py-2 text-xs font-mono border border-slate-200 rounded-lg focus:ring-2 focus:ring-indigo-100 focus:border-indigo-400 bg-white"
-                                        placeholder="Re-enter PIN"
-                                    />
                                 </div>
                             </div>
                         </FormCard>

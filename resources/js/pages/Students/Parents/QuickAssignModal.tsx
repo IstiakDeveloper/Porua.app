@@ -894,41 +894,8 @@ Portal URL: ${successCredentials.login_url}
                                             value={email}
                                             onChange={(e) => setEmail(e.target.value)}
                                             className="w-full text-xs py-1.5 px-2.5 rounded-lg border border-slate-200 focus:ring-2 focus:ring-indigo-100 focus:border-indigo-400 bg-white"
-                                            placeholder="username@porua.app"
+                                            placeholder="parent@example.com (optional)"
                                         />
-                                    </div>
-
-                                    <div className="sm:col-span-2">
-                                        <div className="flex items-center justify-between mb-0.5">
-                                            <label className="text-[11px] font-medium text-slate-700">
-                                                Password / 4-Digit PIN <span className="text-red-500">*</span>
-                                            </label>
-                                            <button
-                                                type="button"
-                                                onClick={generateRandomPin}
-                                                className="text-[10px] text-indigo-600 hover:text-indigo-800 font-medium flex items-center gap-1"
-                                            >
-                                                <RefreshCw className="w-2.5 h-2.5" /> Random PIN
-                                            </button>
-                                        </div>
-                                        <div className="relative">
-                                            <input
-                                                type={showPassword ? 'text' : 'password'}
-                                                required
-                                                minLength={4}
-                                                value={password}
-                                                onChange={(e) => setPassword(e.target.value)}
-                                                className="w-full text-xs font-mono tracking-wider py-1.5 pl-2.5 pr-8 rounded-lg border border-slate-200 focus:ring-2 focus:ring-indigo-100 focus:border-indigo-400 bg-white"
-                                                placeholder="Min 4 digits (e.g. 1234)"
-                                            />
-                                            <button
-                                                type="button"
-                                                onClick={() => setShowPassword(!showPassword)}
-                                                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
-                                            >
-                                                {showPassword ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
-                                            </button>
-                                        </div>
                                     </div>
                                 </div>
                             </div>

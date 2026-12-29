@@ -5,7 +5,7 @@ import Button from '@/Components/Button';
 import Input from '@/Components/Input';
 import Card from '@/Components/Card';
 import ComboSelect from '@/Components/ComboSelect';
-import { Save, ArrowLeft } from 'lucide-react';
+import { Save, ArrowLeft, Landmark, Banknote, Smartphone } from 'lucide-react';
 import { Account } from '@/types/accounting';
 
 interface EditProps {
@@ -79,21 +79,40 @@ export default function Edit({ account }: EditProps) {
                                 placeholder="e.g., 1234567890"
                             />
 
-                            <div>
+                            <div className="md:col-span-2">
                                 <label className="block text-sm font-medium text-gray-700 mb-2">
                                     Account Type <span className="text-red-500">*</span>
                                 </label>
-                                <ComboSelect
-                                    value={formData.account_type !== undefined && formData.account_type !== null ? String(formData.account_type) : ''}
-                                    onChange={(val) => setFormData({ ...formData, account_type: (val ?? '') as typeof formData.account_type })}
-                                    required
-                                    clearable={false}
-                                    items={[
-                                        { value: 'bank', label: 'Bank Account' },
-                                        { value: 'cash', label: 'Cash' },
-                                        { value: 'mobile_banking', label: 'Mobile Banking' },
-                                    ]}
-                                />
+                                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                                    {[
+                                        { value: 'bank', label: 'Bank Account', desc: 'Checking, savings, or institutional bank', icon: Landmark },
+                                        { value: 'cash', label: 'Cash in Hand', desc: 'Petty cash & physical cash drawer', icon: Banknote },
+                                        { value: 'mobile_banking', label: 'Mobile Banking', desc: 'bKash, Nagad, Rocket, Upay', icon: Smartphone },
+                                    ].map((opt) => {
+                                        const Icon = opt.icon;
+                                        const active = formData.account_type === opt.value;
+                                        return (
+                                            <button
+                                                key={opt.value}
+                                                type="button"
+                                                onClick={() => setFormData({ ...formData, account_type: opt.value as typeof formData.account_type })}
+                                                className={`text-left p-3 rounded-lg border transition-all cursor-pointer flex items-start gap-2.5 ${
+                                                    active
+                                                        ? 'border-emerald-500 bg-emerald-50/70 ring-1 ring-emerald-500'
+                                                        : 'border-gray-200 hover:border-gray-300 bg-white'
+                                                }`}
+                                            >
+                                                <div className={`p-1.5 rounded-md ${active ? 'bg-emerald-600 text-white' : 'bg-gray-100 text-gray-600'}`}>
+                                                    <Icon className="w-4 h-4" />
+                                                </div>
+                                                <div>
+                                                    <p className={`text-xs font-semibold ${active ? 'text-emerald-900' : 'text-gray-900'}`}>{opt.label}</p>
+                                                    <p className="text-[11px] text-gray-500 mt-0.5">{opt.desc}</p>
+                                                </div>
+                                            </button>
+                                        );
+                                    })}
+                                </div>
                                 {errors.account_type && (
                                     <p className="mt-1 text-sm text-red-600">{errors.account_type}</p>
                                 )}
@@ -157,12 +176,12 @@ export default function Edit({ account }: EditProps) {
                             )}
                         </div>
 
-                        <div className="flex items-center gap-4 pt-4 border-t">
+                        <div className="flex items-center gap-3 pt-4 border-t border-gray-200">
                             <Button
                                 type="submit"
-                                className="bg-gradient-to-r from-green-600 to-blue-600 text-white"
+                                size="sm"
                                 loading={isSubmitting}
-                                icon={<Save className="w-5 h-5" />}
+                                icon={<Save className="w-4 h-4" />}
                             >
                                 Update Account
                             </Button>

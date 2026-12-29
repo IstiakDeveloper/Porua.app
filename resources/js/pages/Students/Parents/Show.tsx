@@ -46,7 +46,10 @@ interface Student {
 
 interface Parent {
     id: number;
-    user_id: number;
+    user_id: number | null;
+    name?: string | null;
+    phone?: string | null;
+    email?: string | null;
     father_name: string | null;
     father_phone: string | null;
     father_occupation: string | null;
@@ -210,18 +213,18 @@ export default function Show({ parent }: ShowProps) {
                         <div className="bg-white rounded-xl border border-slate-200/80 p-4 shadow-2xs">
                             <div className="flex items-center gap-3">
                                 <div className="w-12 h-12 rounded-full bg-indigo-50 border border-indigo-100/80 flex items-center justify-center text-indigo-700 font-bold text-base shrink-0">
-                                    {parent.user?.name?.charAt(0)?.toUpperCase() || 'P'}
+                                    {(parent.name || parent.user?.name || parent.father_name || 'P').charAt(0).toUpperCase()}
                                 </div>
                                 <div className="min-w-0 flex-1">
                                     <div className="flex items-center gap-2">
                                         <h3 className="font-bold text-sm text-slate-900 truncate">
-                                            {parent.user?.name || 'N/A'}
+                                            {parent.name || parent.user?.name || parent.father_name || parent.mother_name || 'N/A'}
                                         </h3>
                                         <Badge
-                                            variant={parent.user?.status === 'active' ? 'success' : 'default'}
+                                            variant={(parent.status || parent.user?.status) === 'active' ? 'success' : 'default'}
                                             className="text-[10px]"
                                         >
-                                            {parent.user?.status || 'Active'}
+                                            {parent.status || parent.user?.status || 'Active'}
                                         </Badge>
                                     </div>
                                     <p className="text-[11px] text-slate-400 mt-0.5">
@@ -244,7 +247,7 @@ export default function Show({ parent }: ShowProps) {
                                     </span>
                                     <div className="flex items-center justify-between mt-0.5 p-2 bg-slate-50 border border-slate-200/80 rounded-lg">
                                         <span className="font-mono text-xs font-bold text-indigo-900 select-all">
-                                            {parent.user?.username || parent.user?.phone || 'Not set'}
+                                            {parent.phone || parent.user?.username || parent.user?.phone || 'Not set'}
                                         </span>
                                         <button
                                             type="button"
@@ -267,9 +270,9 @@ export default function Show({ parent }: ShowProps) {
                                     </span>
                                     <div className="mt-0.5 flex items-center gap-2 text-xs text-slate-700">
                                         <Phone className="w-3.5 h-3.5 text-slate-400" />
-                                        {parent.user?.phone ? (
-                                            <a href={`tel:${parent.user.phone}`} className="font-mono hover:text-indigo-600 hover:underline">
-                                                {parent.user.phone}
+                                        {(parent.phone || parent.user?.phone) ? (
+                                            <a href={`tel:${parent.phone || parent.user?.phone}`} className="font-mono hover:text-indigo-600 hover:underline">
+                                                {parent.phone || parent.user?.phone}
                                             </a>
                                         ) : (
                                             <span className="text-slate-400 italic">No phone registered</span>
@@ -283,9 +286,9 @@ export default function Show({ parent }: ShowProps) {
                                     </span>
                                     <div className="mt-0.5 flex items-center gap-2 text-xs text-slate-700">
                                         <Mail className="w-3.5 h-3.5 text-slate-400" />
-                                        {parent.user?.email ? (
-                                            <a href={`mailto:${parent.user.email}`} className="hover:text-indigo-600 hover:underline truncate">
-                                                {parent.user.email}
+                                        {(parent.email || parent.user?.email) ? (
+                                            <a href={`mailto:${parent.email || parent.user?.email}`} className="hover:text-indigo-600 hover:underline truncate">
+                                                {parent.email || parent.user?.email}
                                             </a>
                                         ) : (
                                             <span className="text-slate-400 italic">No email</span>

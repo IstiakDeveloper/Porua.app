@@ -31,7 +31,10 @@ interface Student {
 
 interface Parent {
     id: number;
-    user_id: number;
+    user_id: number | null;
+    name?: string | null;
+    phone?: string | null;
+    email?: string | null;
     father_name: string | null;
     father_phone: string | null;
     father_occupation: string | null;
@@ -59,12 +62,9 @@ interface EditProps {
 
 export default function Edit({ parent, students }: EditProps) {
     const { data, setData, put, processing, errors } = useForm({
-        name: parent.user?.name || '',
-        username: parent.user?.username || '',
-        email: parent.user?.email || '',
-        phone: parent.user?.phone || '',
-        password: '',
-        password_confirmation: '',
+        name: parent.name || parent.user?.name || '',
+        email: parent.email || parent.user?.email || '',
+        phone: parent.phone || parent.user?.phone || '',
         father_name: parent.father_name || '',
         father_phone: parent.father_phone || '',
         father_occupation: parent.father_occupation || '',
@@ -93,23 +93,23 @@ export default function Edit({ parent, students }: EditProps) {
 
     return (
         <AuthenticatedLayout>
-            <Head title={`Edit Parent - ${parent.user?.name || 'Record'}`} />
+            <Head title={`Edit Parent - ${parent.name || parent.user?.name || 'Record'}`} />
 
             <div className="space-y-4 max-w-5xl">
                 {/* Standard Admin Header */}
                 <FormPageHeader
-                    title="Edit Parent Account"
-                    subtitle="Update contact details, login credentials, and linked children"
+                    title="Edit Parent Record"
+                    subtitle="Update parent contact details and linked children (parents log in via student account)"
                     backUrl="/student-parents"
                     backLabel="Parents"
-                    badgeText={parent.user?.name || 'Parent Record'}
+                    badgeText={parent.name || parent.user?.name || 'Parent Record'}
                 />
 
                 <form onSubmit={handleSubmit} className="space-y-4">
                     {/* Account Information Card */}
                     <FormCard
-                        title="Account & Portal Login"
-                        description="Credentials used by the parent to log in to the portal"
+                        title="Parent Contact Details"
+                        description="Contact details used for guardian records and student portal login by phone"
                         icon={<Shield className="w-4 h-4 text-emerald-600" />}
                     >
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
@@ -130,20 +130,6 @@ export default function Edit({ parent, students }: EditProps) {
 
                             <div>
                                 <label className="block text-xs font-medium text-slate-700 mb-1">
-                                    Username (Universal Login)
-                                </label>
-                                <input
-                                    type="text"
-                                    value={data.username}
-                                    onChange={e => setData('username', e.target.value)}
-                                    className="w-full px-3 py-2 text-xs font-mono border border-slate-200 rounded-lg focus:ring-2 focus:ring-indigo-100 focus:border-indigo-400 bg-white"
-                                    placeholder="Username or Phone"
-                                />
-                                {errors.username && <p className="mt-1 text-[11px] text-red-600">{errors.username}</p>}
-                            </div>
-
-                            <div>
-                                <label className="block text-xs font-medium text-slate-700 mb-1">
                                     Phone Number <span className="text-red-500">*</span>
                                 </label>
                                 <input
@@ -159,44 +145,16 @@ export default function Edit({ parent, students }: EditProps) {
 
                             <div>
                                 <label className="block text-xs font-medium text-slate-700 mb-1">
-                                    Email Address <span className="text-red-500">*</span>
+                                    Email Address
                                 </label>
                                 <input
                                     type="email"
-                                    required
                                     value={data.email}
                                     onChange={e => setData('email', e.target.value)}
                                     className="w-full px-3 py-2 text-xs border border-slate-200 rounded-lg focus:ring-2 focus:ring-indigo-100 focus:border-indigo-400 bg-white"
-                                    placeholder="parent@example.com"
+                                    placeholder="parent@example.com (optional)"
                                 />
                                 {errors.email && <p className="mt-1 text-[11px] text-red-600">{errors.email}</p>}
-                            </div>
-
-                            <div>
-                                <label className="block text-xs font-medium text-slate-700 mb-1">
-                                    Reset Password / PIN <span className="text-slate-400 font-normal">(Leave blank to keep unchanged)</span>
-                                </label>
-                                <input
-                                    type="password"
-                                    value={data.password}
-                                    onChange={e => setData('password', e.target.value)}
-                                    className="w-full px-3 py-2 text-xs font-mono border border-slate-200 rounded-lg focus:ring-2 focus:ring-indigo-100 focus:border-indigo-400 bg-white"
-                                    placeholder="New 4-digit PIN"
-                                />
-                                {errors.password && <p className="mt-1 text-[11px] text-red-600">{errors.password}</p>}
-                            </div>
-
-                            <div>
-                                <label className="block text-xs font-medium text-slate-700 mb-1">
-                                    Confirm New Password / PIN
-                                </label>
-                                <input
-                                    type="password"
-                                    value={data.password_confirmation}
-                                    onChange={e => setData('password_confirmation', e.target.value)}
-                                    className="w-full px-3 py-2 text-xs font-mono border border-slate-200 rounded-lg focus:ring-2 focus:ring-indigo-100 focus:border-indigo-400 bg-white"
-                                    placeholder="Confirm new PIN"
-                                />
                             </div>
                         </div>
                     </FormCard>

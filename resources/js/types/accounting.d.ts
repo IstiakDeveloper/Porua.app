@@ -110,6 +110,9 @@ export interface AccountingStats {
     net_balance?: number;
     total_accounts?: number;
     active_accounts?: number;
+    bank_balance?: number;
+    cash_balance?: number;
+    mobile_balance?: number;
     total_value?: number;
 }
 

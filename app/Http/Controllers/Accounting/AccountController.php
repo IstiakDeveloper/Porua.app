@@ -24,6 +24,9 @@ class AccountController extends Controller
         $totalBalance = Account::where('status', 'active')->sum('current_balance');
         $totalAccounts = Account::count();
         $activeAccounts = Account::where('status', 'active')->count();
+        $bankBalance = Account::where('status', 'active')->where('account_type', 'bank')->sum('current_balance');
+        $cashBalance = Account::where('status', 'active')->where('account_type', 'cash')->sum('current_balance');
+        $mobileBalance = Account::where('status', 'active')->where('account_type', 'mobile_banking')->sum('current_balance');
 
         return Inertia::render('Accounting/Accounts/Index', [
             'accounts' => $accounts,
@@ -32,6 +35,9 @@ class AccountController extends Controller
                 'total_balance' => $totalBalance,
                 'total_accounts' => $totalAccounts,
                 'active_accounts' => $activeAccounts,
+                'bank_balance' => $bankBalance,
+                'cash_balance' => $cashBalance,
+                'mobile_balance' => $mobileBalance,
             ],
         ]);
     }
@@ -72,7 +78,13 @@ class AccountController extends Controller
     {
         $this->authorize('manage_accounting');
 
-        $account->load(['transactions' => fn($q) => $q->latest()->limit(50)]);
+        $account->load([
+            'transactions' => fn ($q) => $q
+                ->with(['incomeCategory', 'expenseCategory', 'transferToAccount'])
+                ->orderByDesc('transaction_date')
+                ->orderByDesc('id')
+                ->limit(50),
+        ]);
 
         $totalIncome = $account->transactions()->where('type', 'income')->sum('amount');
         $totalExpense = $account->transactions()->where('type', 'expense')->sum('amount');

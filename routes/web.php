@@ -473,6 +473,9 @@ Route::middleware(['auth'])->group(function () {
             'destroy' => 'accounting.accounts.destroy',
         ]);
 
+        Route::get('transactions/{transaction}/voucher', [TransactionController::class, 'voucher'])
+            ->name('accounting.transactions.voucher');
+
         Route::resource('transactions', TransactionController::class)->names([
             'index' => 'accounting.transactions.index',
             'create' => 'accounting.transactions.create',

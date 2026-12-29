@@ -83,7 +83,7 @@ export default function Login({ status }: LoginProps) {
                                 htmlFor="login"
                                 className="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5"
                             >
-                                Username / Mobile / Email <span className="text-red-500">*</span>
+                                Admission No / Parent Mobile / Email <span className="text-red-500">*</span>
                             </label>
                             <div className="relative">
                                 <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
@@ -101,7 +101,7 @@ export default function Login({ status }: LoginProps) {
                                     required
                                     autoFocus
                                     autoComplete="username"
-                                    placeholder="e.g. 017xxxxxxxx or username or email"
+                                    placeholder="e.g. Admission No, Parent Phone, or Email"
                                     className={`w-full pl-10 pr-3.5 py-2.5 text-sm bg-white border rounded-xl text-slate-900 placeholder:text-slate-400 transition-all outline-none ${
                                         errors.login || errors.email
                                             ? 'border-red-300 focus:border-red-500 focus:ring-4 focus:ring-red-500/10'

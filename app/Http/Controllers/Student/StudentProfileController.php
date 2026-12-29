@@ -101,11 +101,14 @@ class StudentProfileController extends Controller
         $user = Auth::user();
         $student = Student::where('user_id', $user->id)->firstOrFail();
 
-        // Validate only fields students can update
+        // Validate fields student/parent can update from the student portal
         $validated = $request->validate([
             'phone' => 'nullable|string|max:20',
             'email' => 'nullable|email|max:255',
             'present_address' => 'nullable|string|max:500',
+            'father_phone' => 'nullable|string|max:20',
+            'mother_phone' => 'nullable|string|max:20',
+            'guardian_phone' => 'nullable|string|max:20',
             'medical_conditions' => 'nullable|string|max:1000',
             'allergies' => 'nullable|string|max:500',
         ]);
