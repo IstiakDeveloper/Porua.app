@@ -1,6 +1,6 @@
 import { bdToday, calendarParts, calendarDate, bdDateLabel, bdDateTimeLabel } from '@/utils/datetime';
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
-import { Head, router, Link } from '@inertiajs/react';
+import { Head, router, Link, usePage } from '@inertiajs/react';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import { useCanEditOrDelete } from '@/hooks/useCanEditOrDelete';
 import { useInstitute } from '@/hooks/useInstitute';
@@ -23,6 +23,8 @@ import {
     ChevronRight,
     ArrowRight,
     Sparkles,
+    ShieldAlert,
+    Lock,
 } from 'lucide-react';
 import { formatAmount } from '@/lib/formatCurrency';
 import { formatReceiptNumber } from '@/lib/formatReceipt';
@@ -108,7 +110,44 @@ export default function Index({
 }: Props) {
     const institute = useInstitute();
     const canMutate = useCanEditOrDelete();
+    const { auth } = usePage<any>().props;
+    const isSuperAdmin = auth?.user?.is_super_admin === true;
     const currentTab = filters.tab || activeTab || 'paid';
+    const totalDuesCount = (stats.pending_count ?? 0) + (stats.overdue_count ?? 0);
+    const totalDuesAmount = (stats.pending_fees ?? 0) + (stats.overdue_fees ?? 0);
+
+    const [showClearDuesModal, setShowClearDuesModal] = useState(false);
+    const [clearDuesPin, setClearDuesPin] = useState('');
+    const [clearDuesError, setClearDuesError] = useState('');
+    const [clearingDues, setClearingDues] = useState(false);
+
+    const handleClearAllDues = (e: React.FormEvent) => {
+        e.preventDefault();
+        if (!clearDuesPin.trim()) {
+            setClearDuesError('Please enter the security PIN.');
+            return;
+        }
+        setClearDuesError('');
+        setClearingDues(true);
+        router.post(
+            '/fee-collections/clear-all-dues',
+            { pin: clearDuesPin },
+            {
+                preserveScroll: true,
+                onSuccess: () => {
+                    setShowClearDuesModal(false);
+                    setClearDuesPin('');
+                    setClearDuesError('');
+                },
+                onError: (errors) => {
+                    setClearDuesError(errors.pin || 'Failed to clear dues. Please check the PIN and try again.');
+                },
+                onFinish: () => {
+                    setClearingDues(false);
+                },
+            }
+        );
+    };
 
     const [filterClass, setFilterClass] = useState<string>(filters.class_id?.toString() || 'all');
     const [filterSection, setFilterSection] = useState<string>(filters.section_id?.toString() || 'all');
@@ -309,6 +348,20 @@ export default function Index({
                     </div>
 
                     <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+                        {isSuperAdmin && totalDuesCount > 0 && (
+                            <button
+                                type="button"
+                                onClick={() => {
+                                    setClearDuesPin('');
+                                    setClearDuesError('');
+                                    setShowClearDuesModal(true);
+                                }}
+                                className="px-3.5 py-1.5 text-xs font-bold rounded-md bg-rose-600 hover:bg-rose-700 text-white inline-flex items-center gap-1.5 shadow-xs transition cursor-pointer"
+                            >
+                                <Lock className="w-3.5 h-3.5 shrink-0" />
+                                Clear All Dues (Discount)
+                            </button>
+                        )}
                         <Link
                             href="/fee-collections/create"
                             className="px-3.5 py-1.5 text-xs font-bold rounded-md bg-indigo-600 hover:bg-indigo-700 text-white inline-flex items-center gap-1.5 shadow-xs transition cursor-pointer"
@@ -1123,6 +1176,83 @@ export default function Index({
                     )}
                 </div>
             </div>
+
+            {showClearDuesModal && (
+                <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4">
+                    <div className="bg-white rounded-xl border border-slate-200 shadow-xl w-full max-w-md overflow-hidden">
+                        <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between bg-rose-50/70">
+                            <div className="flex items-center gap-2">
+                                <div className="w-8 h-8 rounded-lg bg-rose-100 text-rose-600 flex items-center justify-center shrink-0">
+                                    <ShieldAlert className="w-4 h-4" />
+                                </div>
+                                <div>
+                                    <h3 className="text-sm font-bold text-slate-900">Clear All Dues with Discount</h3>
+                                    <p className="text-[11px] text-slate-500">Super Admin Authorization Required</p>
+                                </div>
+                            </div>
+                            <button
+                                type="button"
+                                onClick={() => !clearingDues && setShowClearDuesModal(false)}
+                                className="p-1 rounded-md text-slate-400 hover:text-slate-600 hover:bg-slate-100 cursor-pointer"
+                            >
+                                <X className="w-4 h-4" />
+                            </button>
+                        </div>
+
+                        <form onSubmit={handleClearAllDues} className="p-5 space-y-4">
+                            <div className="rounded-lg bg-amber-50 border border-amber-200 p-3 text-xs text-amber-900 space-y-1">
+                                <p className="font-semibold">
+                                    Total Pending & Overdue Dues: <span className="font-mono">{totalDuesCount}</span> items (৳{formatAmount(totalDuesAmount)})
+                                </p>
+                                <p className="text-[11px] text-amber-800">
+                                    All pending and overdue dues (active & inactive students) will be covered 100% by discount and marked as paid. <strong>No amount (৳0) will be added to any account.</strong>
+                                </p>
+                            </div>
+
+                            <div>
+                                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                                    Security PIN
+                                </label>
+                                <input
+                                    type="password"
+                                    inputMode="numeric"
+                                    value={clearDuesPin}
+                                    onChange={(e) => {
+                                        setClearDuesPin(e.target.value);
+                                        if (clearDuesError) setClearDuesError('');
+                                    }}
+                                    placeholder="Enter Super Admin PIN"
+                                    autoFocus
+                                    disabled={clearingDues}
+                                    className="w-full px-3 py-2 text-sm border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-rose-500 focus:border-rose-500 font-mono"
+                                />
+                                {clearDuesError && (
+                                    <p className="mt-1.5 text-xs text-rose-600 font-medium">{clearDuesError}</p>
+                                )}
+                            </div>
+
+                            <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+                                <button
+                                    type="button"
+                                    disabled={clearingDues}
+                                    onClick={() => setShowClearDuesModal(false)}
+                                    className="px-3.5 py-2 text-xs font-semibold rounded-md border border-slate-200 text-slate-700 hover:bg-slate-50 cursor-pointer disabled:opacity-50"
+                                >
+                                    Cancel
+                                </button>
+                                <button
+                                    type="submit"
+                                    disabled={clearingDues}
+                                    className="px-4 py-2 text-xs font-bold rounded-md bg-rose-600 hover:bg-rose-700 text-white inline-flex items-center gap-1.5 shadow-xs cursor-pointer disabled:opacity-50"
+                                >
+                                    <Lock className="w-3.5 h-3.5" />
+                                    {clearingDues ? 'Clearing Dues...' : 'Confirm & Clear All Dues'}
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            )}
         </AuthenticatedLayout>
     );
 }

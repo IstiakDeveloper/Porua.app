@@ -426,6 +426,7 @@ Route::middleware(['auth'])->group(function () {
 
         // Custom fee collection routes
         Route::get('fee-collections/student-fees', [FeeCollectionController::class, 'create'])->name('fee-collections.student-fees');
+        Route::post('fee-collections/clear-all-dues', [FeeCollectionController::class, 'clearAllDuesWithDiscount'])->name('fee-collections.clear-all-dues');
         Route::get('fee-collections/{fee_collection}/receipt', [FeeCollectionController::class, 'receipt'])->name('fee-collections.receipt');
         Route::get('students/{student}/fees', [FeeCollectionController::class, 'studentFees'])->name('students.fees');
 

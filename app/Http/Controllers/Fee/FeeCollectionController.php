@@ -207,7 +207,7 @@ class FeeCollectionController extends Controller
                     'paid_amount' => (float) $group->sum('paid_amount'),
                     'payment_date' => $first->payment_date ? Carbon::parse($first->payment_date)->format('d M Y') : 'N/A',
                     'payment_method' => $first->payment_method ?? 'cash',
-                    'account_name' => $first->account->account_name ?? 'Cash Account',
+                    'account_name' => $first->account?->account_name ?? ((float) $group->sum('paid_amount') === 0.0 && (float) $group->sum('discount') > 0 ? 'Discount Waiver (No Account)' : 'Cash Account'),
                     'collector_name' => $first->collector->name ?? 'Cashier',
                     'status' => 'paid',
                 ];
@@ -625,6 +625,88 @@ class FeeCollectionController extends Controller
                 ->withInput()
                 ->with('error', 'Failed to collect fees: '.$e->getMessage());
         }
+    }
+
+    /**
+     * Super Admin only: Clear all pending/overdue/partial dues via 100% discount
+     * without creating accounting transactions or adding balance to any account.
+     */
+    public function clearAllDuesWithDiscount(Request $request)
+    {
+        if (! $request->user()?->isSuperAdmin()) {
+            abort(403, 'Only Super Admin can clear all dues.');
+        }
+
+        $validated = $request->validate([
+            'pin' => ['required', 'string'],
+        ]);
+
+        if (! hash_equals('8934', (string) $validated['pin'])) {
+            return redirect()->back()->withErrors([
+                'pin' => 'Invalid security PIN. Please enter the correct PIN.',
+            ]);
+        }
+
+        $today = Carbon::today(config('app.timezone'))->toDateString();
+        $userId = $request->user()->id;
+        $clearedCount = 0;
+        $totalDiscountAmount = 0.0;
+
+        DB::transaction(function () use ($today, $userId, &$clearedCount, &$totalDiscountAmount) {
+            FeeCollection::cancelAllOrphanUnpaidDuplicates();
+
+            FeeCollection::query()
+                ->whereIn('status', ['pending', 'overdue', 'partial'])
+                ->orderBy('id')
+                ->chunkById(200, function ($fees) use ($today, $userId, &$clearedCount, &$totalDiscountAmount) {
+                    $now = now();
+
+                    foreach ($fees as $fee) {
+                        $gross = round((float) $fee->amount + (float) $fee->late_fee, 2);
+                        $paid = round((float) $fee->paid_amount, 2);
+                        $waiverDiscount = max(0.0, round($gross - $paid, 2));
+
+                        $updateData = [
+                            'discount' => $waiverDiscount,
+                            'total_amount' => $paid,
+                            'status' => 'paid',
+                            'account_id' => null,
+                            'accounting_transaction_id' => null,
+                            'payment_date' => $today,
+                            'collected_by' => $userId,
+                            'remarks' => trim(($fee->remarks ? $fee->remarks.' | ' : '').'Cleared via 100% discount (Super Admin)'),
+                            'updated_at' => $now,
+                        ];
+
+                        if ($fee->class_id === null) {
+                            $updateData += FeeCollection::resolvePlacementSnapshot(
+                                (int) $fee->student_id,
+                                $fee->academic_year_id ? (int) $fee->academic_year_id : null
+                            );
+                        }
+
+                        DB::table('fee_collections')
+                            ->where('id', $fee->id)
+                            ->update($updateData);
+
+                        $clearedCount++;
+                        $totalDiscountAmount += $waiverDiscount;
+                    }
+                });
+        });
+
+        logActivity(
+            'update',
+            "Cleared {$clearedCount} dues (total discount: ".number_format($totalDiscountAmount, 2).') without adding amount to any account',
+            FeeCollection::class
+        );
+
+        return redirect()->back()->with(
+            'success',
+            $clearedCount > 0
+                ? "All {$clearedCount} dues have been cleared with discount (৳".number_format($totalDiscountAmount, 2).'). No amount was added to any account.'
+                : 'No pending or overdue dues found to clear.'
+        );
     }
 
     /**
