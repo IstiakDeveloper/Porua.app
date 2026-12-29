@@ -828,10 +828,14 @@ class FeeCollectionController extends Controller
             'payment_date' => $first->payment_date->format('Y-m-d'),
             'payment_method' => $first->payment_method,
             'account_id' => $first->account_id,
+            'academic_year_id' => $first->academic_year_id,
             'remarks' => $first->remarks ?? '',
             'lines' => $lines,
             'accounts' => Account::where('status', 'active')
                 ->get(['id', 'account_name', 'current_balance']),
+            'academicYears' => \App\Models\AcademicYear::orderByDesc('is_current')
+                ->orderBy('start_date')
+                ->get(['id', 'name', 'is_current']),
             'fee_collection_id' => $feeCollection->id,
         ]);
     }
@@ -862,6 +866,7 @@ class FeeCollectionController extends Controller
 
         $validated = $request->validate([
             'account_id' => 'required|exists:accounts,id',
+            'academic_year_id' => 'nullable|exists:academic_years,id',
             'payment_method' => 'required|in:cash,bank_transfer,cheque,mobile_banking,online',
             'payment_date' => FinancialPostingDate::rules($request->user()),
             'remarks' => 'nullable|string|max:500',
@@ -912,6 +917,7 @@ class FeeCollectionController extends Controller
 
                 $fee->update([
                     'account_id' => $validated['account_id'],
+                    'academic_year_id' => $validated['academic_year_id'] ?? $fee->academic_year_id,
                     'amount' => $amount,
                     'late_fee' => $lateFee,
                     'discount' => $discount,

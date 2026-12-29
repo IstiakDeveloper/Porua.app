@@ -39,6 +39,10 @@ interface Collection {
     };
     installment_title?: string;
     fee_type: FeeType;
+    academic_year?: {
+        id: number;
+        name: string;
+    };
     amount: number;
     late_fee: number;
     discount: number;
@@ -185,6 +189,12 @@ export default function Receipt({ collection, placement, relatedCollections, tot
                     <span className="info-label">Payment Method:</span>
                     <span className="info-value">{getPaymentMethodLabel(collection.payment_method)}</span>
                 </div>
+                {collection.academic_year?.name && (
+                    <div className="info-item">
+                        <span className="info-label">Session / Year:</span>
+                        <span className="info-value font-semibold">{collection.academic_year.name}</span>
+                    </div>
+                )}
             </div>
 
             {/* Fee Table */}

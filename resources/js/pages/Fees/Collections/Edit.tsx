@@ -36,15 +36,23 @@ interface Account {
     current_balance: number;
 }
 
+interface AcademicYearOption {
+    id: number;
+    name: string;
+    is_current: boolean;
+}
+
 interface Props {
     receipt_number: string;
     student: StudentInfo;
     payment_date: string;
     payment_method: string;
     account_id: number | null;
+    academic_year_id?: number | null;
     remarks: string;
     lines: LineRow[];
     accounts: Account[];
+    academicYears?: AcademicYearOption[];
     fee_collection_id: number;
 }
 
@@ -65,9 +73,11 @@ export default function Edit({
     payment_date,
     payment_method,
     account_id,
+    academic_year_id,
     remarks,
     lines: initialLines,
     accounts,
+    academicYears = [],
     fee_collection_id,
 }: Props) {
     const postingDate = useFinancialPostingDate();
@@ -75,6 +85,7 @@ export default function Edit({
         payment_date,
         payment_method,
         account_id: account_id != null ? String(account_id) : accounts[0]?.id?.toString() ?? '',
+        academic_year_id: academic_year_id != null ? String(academic_year_id) : '',
         remarks,
         lines: initialLines.map((row) => ({
             id: row.id,
@@ -109,6 +120,7 @@ export default function Edit({
             payment_date: data.payment_date,
             payment_method: data.payment_method,
             account_id: data.account_id,
+            academic_year_id: data.academic_year_id ? Number(data.academic_year_id) : null,
             remarks: data.remarks,
             lines: data.lines.map(({ id, amount, late_fee, discount }) => ({
                 id,
@@ -303,6 +315,25 @@ export default function Edit({
                                     <p className="text-red-600 text-xs mt-1">{form.errors.payment_date}</p>
                                 )}
                             </div>
+                            {academicYears.length > 0 && (
+                                <div>
+                                    <label className="block text-sm font-medium text-gray-700 mb-1">
+                                        Session / Academic Year
+                                    </label>
+                                    <ComboSelect
+                                        value={form.data.academic_year_id ? String(form.data.academic_year_id) : ''}
+                                        onChange={(val) => form.setData('academic_year_id', val ?? '')}
+                                        clearable={false}
+                                        items={academicYears.map((ay) => ({
+                                            value: String(ay.id),
+                                            label: `${ay.name}${ay.is_current ? ' (Current)' : ''}`,
+                                        }))}
+                                    />
+                                    {form.errors.academic_year_id && (
+                                        <p className="text-red-600 text-xs mt-1">{form.errors.academic_year_id}</p>
+                                    )}
+                                </div>
+                            )}
                             <div className="sm:col-span-2">
                                 <label className="block text-sm font-medium text-gray-700 mb-1">Remarks</label>
                                 <textarea
