@@ -470,7 +470,7 @@ export default function Voucher({ rows, totals, filters, classes, academicYears 
                                     Discount
                                 </th>
                                 <th className="border border-black px-1.5 py-1 text-right font-bold w-px whitespace-nowrap">
-                                    Net Paid
+                                    Paid Amount
                                 </th>
                             </tr>
                         </thead>
@@ -572,7 +572,7 @@ export default function Voucher({ rows, totals, filters, classes, academicYears 
 
                 {/* Amount in Words & Summary */}
                 <div className="mt-3 border border-black px-3 py-2 text-[11px]">
-                    <span className="font-bold">Net Amount in Words:</span> {amountInWords(totals.total_paid)}
+                    <span className="font-bold">Paid Amount in Words:</span> {amountInWords(totals.total_paid)}
                 </div>
 
                 {/* Signature Footer */}

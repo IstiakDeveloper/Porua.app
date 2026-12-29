@@ -1774,7 +1774,7 @@ class FeeCollectionController extends Controller
                 'Fee Particulars',
                 'Amount',
                 'Discount',
-                'Net Paid',
+                'Paid Amount',
                 'Method',
                 'Collected By',
             ]);
