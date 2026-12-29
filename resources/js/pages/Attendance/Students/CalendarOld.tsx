@@ -4,6 +4,7 @@ import { Head, Link, router } from '@inertiajs/react';
 import AttendanceCalendar from '@/Components/AttendanceCalendar';
 import { ArrowLeft, List, BookOpen, GraduationCap } from 'lucide-react';
 import Button from '@/Components/Button';
+import ComboSelect from '@/Components/ComboSelect';
 
 interface SchoolClass {
     id: number;
@@ -90,18 +91,15 @@ export default function Calendar({ attendanceData, year, month, classes, section
                                 <BookOpen className="inline h-4 w-4 mr-1 text-blue-600" />
                                 Class
                             </label>
-                            <select
-                                value={selectedClass}
-                                onChange={(e) => setSelectedClass(e.target.value)}
-                                className="w-full px-4 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-                            >
-                                <option value="">All Classes</option>
-                                {classes.map((cls) => (
-                                    <option key={cls.id} value={cls.id}>
-                                        Class {cls.name}
-                                    </option>
-                                ))}
-                            </select>
+                            <ComboSelect
+                                value={selectedClass !== undefined && selectedClass !== null ? String(selectedClass) : ''}
+                                onChange={(val) => setSelectedClass(val ?? '')}
+                                placeholder="All Classes"
+                                items={classes.map((cls) => ({
+                                    value: String(cls.id),
+                                    label: `Class ${cls.name}`,
+                                }))}
+                            />
                         </div>
 
                         <div>
@@ -109,19 +107,16 @@ export default function Calendar({ attendanceData, year, month, classes, section
                                 <GraduationCap className="inline h-4 w-4 mr-1 text-blue-600" />
                                 Section
                             </label>
-                            <select
-                                value={selectedSection}
-                                onChange={(e) => setSelectedSection(e.target.value)}
+                            <ComboSelect
+                                value={selectedSection !== undefined && selectedSection !== null ? String(selectedSection) : ''}
+                                onChange={(val) => setSelectedSection(val ?? '')}
                                 disabled={!selectedClass}
-                                className="w-full px-4 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 disabled:bg-gray-100 disabled:cursor-not-allowed"
-                            >
-                                <option value="">All Sections</option>
-                                {filteredSections.map((section) => (
-                                    <option key={section.id} value={section.id}>
-                                        Section {section.name}
-                                    </option>
-                                ))}
-                            </select>
+                                placeholder="All Sections"
+                                items={filteredSections.map((section) => ({
+                                    value: String(section.id),
+                                    label: `Section ${section.name}`,
+                                }))}
+                            />
                         </div>
 
                         <div className="flex items-end">

@@ -4,6 +4,7 @@ import { Head, Link, router } from '@inertiajs/react';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import Button from '@/Components/Button';
 import Badge from '@/Components/Badge';
+import ComboSelect from '@/Components/ComboSelect';
 import { Plus, Calendar, Users, Search, Filter, Trash2, Eye } from 'lucide-react';
 
 interface SchoolClass {
@@ -184,30 +185,24 @@ export default function Index({ attendances, filters, classes, sections }: Index
                             onChange={(e) => setDate(e.target.value)}
                             className="px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                         />
-                        <select
-                            value={classId}
-                            onChange={(e) => setClassId(e.target.value)}
-                            className="px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                        >
-                            <option value="">All Classes</option>
-                            {classes.map((cls) => (
-                                <option key={cls.id} value={cls.id}>
-                                    {cls.name}
-                                </option>
-                            ))}
-                        </select>
-                        <select
-                            value={sectionId}
-                            onChange={(e) => setSectionId(e.target.value)}
-                            className="px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                        >
-                            <option value="">All Sections</option>
-                            {sections.map((section) => (
-                                <option key={section.id} value={section.id}>
-                                    {section.name}
-                                </option>
-                            ))}
-                        </select>
+                        <ComboSelect
+                            value={classId !== undefined && classId !== null ? String(classId) : ''}
+                            onChange={(val) => setClassId(val ?? '')}
+                            placeholder="All Classes"
+                            items={classes.map((cls) => ({
+                                value: String(cls.id),
+                                label: cls.name,
+                            }))}
+                        />
+                        <ComboSelect
+                            value={sectionId !== undefined && sectionId !== null ? String(sectionId) : ''}
+                            onChange={(val) => setSectionId(val ?? '')}
+                            placeholder="All Sections"
+                            items={sections.map((section) => ({
+                                value: String(section.id),
+                                label: section.name,
+                            }))}
+                        />
                         <Button onClick={handleSearch} icon={<Search className="w-4 h-4" />}>
                             Search
                         </Button>

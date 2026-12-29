@@ -4,6 +4,7 @@ import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import Button from '@/Components/Button';
 import Badge from '@/Components/Badge';
 import DeleteModal from '@/Components/DeleteModal';
+import ComboSelect from '@/Components/ComboSelect';
 import {
     Plus, Edit, Trash2, Eye, BookOpen, Search,
     Filter, Grid3x3, List, Package, CheckCircle2,
@@ -182,27 +183,30 @@ export default function Index({ books, filters }: IndexProps) {
                             />
                         </div>
 
-                        <select
-                            value={category}
-                            onChange={(e) => setCategory(e.target.value)}
-                            className="px-3 py-2 text-sm bg-slate-50/70 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition-all text-slate-800"
-                        >
-                            <option value="">All Categories</option>
-                            {categories.map(cat => (
-                                <option key={cat} value={cat}>{cat}</option>
-                            ))}
-                        </select>
+                        <ComboSelect
+                            value={category !== undefined && category !== null ? String(category) : ''}
+                            onChange={(val) => setCategory(val ?? '')}
+                            placeholder="All Categories"
+                            size="sm"
+                            className="w-44"
+                            items={categories.map((cat) => ({
+                                value: String(cat),
+                                label: cat,
+                            }))}
+                        />
 
-                        <select
-                            value={status}
-                            onChange={(e) => setStatus(e.target.value)}
-                            className="px-3 py-2 text-sm bg-slate-50/70 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition-all text-slate-800"
-                        >
-                            <option value="">All Status</option>
-                            <option value="available">Available</option>
-                            <option value="unavailable">Unavailable</option>
-                            <option value="damaged">Damaged</option>
-                        </select>
+                        <ComboSelect
+                            value={status !== undefined && status !== null ? String(status) : ''}
+                            onChange={(val) => setStatus(val ?? '')}
+                            placeholder="All Status"
+                            size="sm"
+                            className="w-40"
+                            items={[
+                                { value: 'available', label: 'Available' },
+                                { value: 'unavailable', label: 'Unavailable' },
+                                { value: 'damaged', label: 'Damaged' },
+                            ]}
+                        />
                     </div>
 
                     <div className="flex items-center gap-2 self-end sm:self-auto">

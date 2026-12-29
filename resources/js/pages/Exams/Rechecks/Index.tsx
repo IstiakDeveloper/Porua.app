@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Head, router } from '@inertiajs/react';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import Button from '@/Components/Button';
+import ComboSelect from '@/Components/ComboSelect';
 
 interface Recheck {
     id: number;
@@ -40,16 +41,17 @@ export default function Index({ rechecks, filters }: Props) {
                         <h1 className="text-2xl font-bold text-slate-900">Mark rechecks</h1>
                         <p className="text-sm text-slate-500">Approve a request to unlock that subject, then generate the result again.</p>
                     </div>
-                    <select
-                        value={filters.status || ''}
-                        onChange={(event) => router.get('/mark-rechecks', { status: event.target.value }, { preserveState: true })}
-                        className="rounded-lg border border-slate-200 px-3 py-2 text-sm"
-                    >
-                        <option value="">All</option>
-                        <option value="pending">Pending</option>
-                        <option value="approved">Approved</option>
-                        <option value="rejected">Rejected</option>
-                    </select>
+                    <ComboSelect
+                        value={filters.status !== undefined && filters.status !== null ? String(filters.status) : ''}
+                        onChange={(val) => router.get('/mark-rechecks', { status: val ?? '' }, { preserveState: true })}
+                        items={[
+                            { value: 'pending', label: 'Pending' },
+                            { value: 'approved', label: 'Approved' },
+                            { value: 'rejected', label: 'Rejected' },
+                        ]}
+                        placeholder="All"
+                        className="w-44"
+                    />
                 </div>
 
                 <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">

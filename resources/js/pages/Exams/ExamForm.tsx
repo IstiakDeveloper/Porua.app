@@ -2,6 +2,7 @@ import { addCalendarDays } from '@/utils/datetime';
 import React, { FormEvent, useMemo, useState } from 'react';
 import { router } from '@inertiajs/react';
 import Button from '@/Components/Button';
+import ComboSelect from '@/Components/ComboSelect';
 import Input from '@/Components/Input';
 import FormPageHeader from '@/Components/FormPageHeader';
 import FormCard from '@/Components/FormCard';
@@ -230,19 +231,16 @@ export default function ExamForm({ mode, exam, academicYears, classes }: ExamFor
                                     <label className="block text-sm font-medium text-slate-700 mb-1">
                                         Academic Year <span className="text-red-500">*</span>
                                     </label>
-                                    <select
-                                        value={formData.academic_year_id}
-                                        onChange={(e) => handleYearChange(e.target.value)}
-                                        className="w-full px-3.5 py-2 text-sm bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition-all text-slate-900"
+                                    <ComboSelect
+                                        value={formData.academic_year_id !== undefined && formData.academic_year_id !== null ? String(formData.academic_year_id) : ''}
+                                        onChange={(val) => handleYearChange(val ?? '')}
+                                        items={academicYears.map((year) => ({
+                                            value: String(year.id),
+                                            label: year.name,
+                                        }))}
+                                        placeholder="Select Academic Year"
                                         required
-                                    >
-                                        <option value="">Select Academic Year</option>
-                                        {academicYears.map((year) => (
-                                            <option key={year.id} value={year.id}>
-                                                {year.name}
-                                            </option>
-                                        ))}
-                                    </select>
+                                    />
                                     {errors.academic_year_id && (
                                         <p className="text-xs text-red-600 mt-1">{errors.academic_year_id}</p>
                                     )}

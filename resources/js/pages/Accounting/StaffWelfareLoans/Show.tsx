@@ -5,6 +5,7 @@ import React, { useState } from 'react';
 import { formatAmount } from '@/lib/formatCurrency';
 import { Head, Link, router, useForm } from '@inertiajs/react';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
+import ComboSelect from '@/Components/ComboSelect';
 import { ArrowLeft, Calendar, CreditCard, DollarSign, User, FileText, CheckCircle, Clock, AlertCircle, Ban } from 'lucide-react';
 
 // Route helper function
@@ -442,17 +443,18 @@ export default function Show({ loan, welfareFundAccount }: Props) {
                                 <label className="block text-sm font-medium text-gray-700 mb-2">
                                     Payment Method <span className="text-red-500">*</span>
                                 </label>
-                                <select
-                                    value={paymentForm.data.payment_method}
-                                    onChange={(e) => paymentForm.setData('payment_method', e.target.value)}
-                                    className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500"
+                                <ComboSelect
+                                    value={paymentForm.data.payment_method !== undefined && paymentForm.data.payment_method !== null ? String(paymentForm.data.payment_method) : ''}
+                                    onChange={(val) => paymentForm.setData('payment_method', val ?? '')}
+                                    items={[
+                                        { value: 'cash', label: 'Cash' },
+                                        { value: 'bank_transfer', label: 'Bank Transfer' },
+                                        { value: 'cheque', label: 'Cheque' },
+                                        { value: 'mobile_banking', label: 'Mobile Banking' },
+                                    ]}
                                     required
-                                >
-                                    <option value="cash">Cash</option>
-                                    <option value="bank_transfer">Bank Transfer</option>
-                                    <option value="cheque">Cheque</option>
-                                    <option value="mobile_banking">Mobile Banking</option>
-                                </select>
+                                    clearable={false}
+                                />
                             </div>
 
                             <div>

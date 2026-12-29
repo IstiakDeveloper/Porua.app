@@ -6,6 +6,7 @@ import Input from '@/Components/Input';
 import Modal from '@/Components/Modal';
 import DeleteModal from '@/Components/DeleteModal';
 import IndexPagination from '@/Components/IndexPagination';
+import ComboSelect from '@/Components/ComboSelect';
 import {
     LayoutGrid,
     Plus,
@@ -301,37 +302,35 @@ export default function Index({
                         />
                     </div>
                     <div className="flex flex-wrap items-center gap-2">
-                        <select
-                            value={examId}
-                            onChange={(e) => {
-                                setExamId(e.target.value);
-                                handleFilter(e.target.value, hallId);
+                        <ComboSelect
+                            className="w-48"
+                            value={examId !== undefined && examId !== null ? String(examId) : ''}
+                            onChange={(val) => {
+                                const next = val ?? '';
+                                setExamId(next);
+                                handleFilter(next, hallId);
                             }}
-                            className="px-3 py-2 text-sm bg-slate-50/70 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition-all text-slate-800"
-                        >
-                            <option value="">Select Exam</option>
-                            {exams.map((exam) => (
-                                <option key={exam.id} value={exam.id}>
-                                    {exam.name}
-                                </option>
-                            ))}
-                        </select>
+                            items={exams.map((exam) => ({
+                                value: String(exam.id),
+                                label: exam.name,
+                            }))}
+                            placeholder="Select Exam"
+                        />
 
-                        <select
-                            value={hallId}
-                            onChange={(e) => {
-                                setHallId(e.target.value);
-                                handleFilter(examId, e.target.value);
+                        <ComboSelect
+                            className="w-48"
+                            value={hallId !== undefined && hallId !== null ? String(hallId) : ''}
+                            onChange={(val) => {
+                                const next = val ?? '';
+                                setHallId(next);
+                                handleFilter(examId, next);
                             }}
-                            className="px-3 py-2 text-sm bg-slate-50/70 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition-all text-slate-800"
-                        >
-                            <option value="">All Halls</option>
-                            {halls.map((hall) => (
-                                <option key={hall.id} value={hall.id}>
-                                    {hall.name} ({hall.capacity} seats)
-                                </option>
-                            ))}
-                        </select>
+                            items={halls.map((hall) => ({
+                                value: String(hall.id),
+                                label: `${hall.name} (${hall.capacity} seats)`,
+                            }))}
+                            placeholder="All Halls"
+                        />
 
                         <div className="inline-flex rounded-xl border border-slate-200 bg-slate-50/70 p-1 text-xs font-medium text-slate-600">
                             <button
@@ -507,21 +506,18 @@ export default function Index({
                         <label className="block text-sm font-medium text-slate-700 mb-1">
                             Examination <span className="text-red-500">*</span>
                         </label>
-                        <select
-                            value={generateForm.exam_id}
-                            onChange={(e) =>
-                                setGenerateForm({ ...generateForm, exam_id: e.target.value })
+                        <ComboSelect
+                            value={generateForm.exam_id !== undefined && generateForm.exam_id !== null ? String(generateForm.exam_id) : ''}
+                            onChange={(val) =>
+                                setGenerateForm({ ...generateForm, exam_id: val ?? '' })
                             }
+                            items={exams.map((exam) => ({
+                                value: String(exam.id),
+                                label: exam.name,
+                            }))}
+                            placeholder="Select Exam"
                             required
-                            className="w-full px-3.5 py-2.5 text-sm bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition-all text-slate-900"
-                        >
-                            <option value="">Select Exam</option>
-                            {exams.map((exam) => (
-                                <option key={exam.id} value={exam.id}>
-                                    {exam.name}
-                                </option>
-                            ))}
-                        </select>
+                        />
                         {generateErrors.exam_id && (
                             <p className="text-xs text-red-600 mt-1">{generateErrors.exam_id}</p>
                         )}
@@ -531,21 +527,18 @@ export default function Index({
                         <label className="block text-sm font-medium text-slate-700 mb-1">
                             Target Class <span className="text-red-500">*</span>
                         </label>
-                        <select
-                            value={generateForm.class_id}
-                            onChange={(e) =>
-                                setGenerateForm({ ...generateForm, class_id: e.target.value })
+                        <ComboSelect
+                            value={generateForm.class_id !== undefined && generateForm.class_id !== null ? String(generateForm.class_id) : ''}
+                            onChange={(val) =>
+                                setGenerateForm({ ...generateForm, class_id: val ?? '' })
                             }
+                            items={classes.map((cls) => ({
+                                value: String(cls.id),
+                                label: cls.name,
+                            }))}
+                            placeholder="Select Class"
                             required
-                            className="w-full px-3.5 py-2.5 text-sm bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition-all text-slate-900"
-                        >
-                            <option value="">Select Class</option>
-                            {classes.map((cls) => (
-                                <option key={cls.id} value={cls.id}>
-                                    {cls.name}
-                                </option>
-                            ))}
-                        </select>
+                        />
                         {generateErrors.class_id && (
                             <p className="text-xs text-red-600 mt-1">{generateErrors.class_id}</p>
                         )}
@@ -555,21 +548,18 @@ export default function Index({
                         <label className="block text-sm font-medium text-slate-700 mb-1">
                             Exam Hall / Room <span className="text-red-500">*</span>
                         </label>
-                        <select
-                            value={generateForm.hall_id}
-                            onChange={(e) =>
-                                setGenerateForm({ ...generateForm, hall_id: e.target.value })
+                        <ComboSelect
+                            value={generateForm.hall_id !== undefined && generateForm.hall_id !== null ? String(generateForm.hall_id) : ''}
+                            onChange={(val) =>
+                                setGenerateForm({ ...generateForm, hall_id: val ?? '' })
                             }
+                            items={halls.map((hall) => ({
+                                value: String(hall.id),
+                                label: `${hall.name} (${hall.capacity} capacity)`,
+                            }))}
+                            placeholder="Select Hall"
                             required
-                            className="w-full px-3.5 py-2.5 text-sm bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition-all text-slate-900"
-                        >
-                            <option value="">Select Hall</option>
-                            {halls.map((hall) => (
-                                <option key={hall.id} value={hall.id}>
-                                    {hall.name} ({hall.capacity} capacity)
-                                </option>
-                            ))}
-                        </select>
+                        />
                         {generateErrors.hall_id && (
                             <p className="text-xs text-red-600 mt-1">{generateErrors.hall_id}</p>
                         )}

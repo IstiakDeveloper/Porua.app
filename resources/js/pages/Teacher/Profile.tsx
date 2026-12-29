@@ -3,6 +3,7 @@ import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import { Head, Link, router, useForm } from '@inertiajs/react';
 import Modal from '@/Components/Modal';
 import Button from '@/Components/Button';
+import ComboSelect from '@/Components/ComboSelect';
 import {
     User,
     Mail,
@@ -609,18 +610,16 @@ export default function Profile({
                                 <label className="block text-xs font-semibold text-slate-700 mb-1">
                                     Leave Type <span className="text-rose-500">*</span>
                                 </label>
-                                <select
-                                    value={leaveForm.data.leave_type_id}
-                                    onChange={(e) => leaveForm.setData('leave_type_id', e.target.value)}
-                                    className="w-full text-xs rounded-xl border border-slate-200 px-3 py-2 outline-none focus:border-emerald-500"
+                                <ComboSelect
+                                    value={leaveForm.data.leave_type_id !== undefined && leaveForm.data.leave_type_id !== null ? String(leaveForm.data.leave_type_id) : ''}
+                                    onChange={(val) => leaveForm.setData('leave_type_id', val ?? '')}
                                     required
-                                >
-                                    {leaveTypes.map((t) => (
-                                        <option key={t.id} value={t.id}>
-                                            {t.name} ({t.code})
-                                        </option>
-                                    ))}
-                                </select>
+                                    clearable={false}
+                                    items={leaveTypes.map((t) => ({
+                                        value: String(t.id),
+                                        label: `${t.name} (${t.code})`,
+                                    }))}
+                                />
                             </div>
 
                             <div className="grid grid-cols-2 gap-3">

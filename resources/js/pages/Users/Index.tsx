@@ -6,6 +6,7 @@ import Badge from '@/Components/Badge';
 import StatusToggle from '@/Components/StatusToggle';
 import IndexPagination from '@/Components/IndexPagination';
 import DeleteModal from '@/Components/DeleteModal';
+import ComboSelect from '@/Components/ComboSelect';
 import { useCanEditOrDelete } from '@/hooks/useCanEditOrDelete';
 import {
     Plus,
@@ -259,32 +260,33 @@ export default function Index({ users, filters = {}, roles = [], stats }: UsersI
                         <div className="grid grid-cols-2 sm:flex items-center gap-2">
                             <div>
                                 <label className="block text-[11px] font-medium text-gray-500 mb-1">Role</label>
-                                <select
-                                    value={selectedRole}
-                                    onChange={(e) => setSelectedRole(e.target.value)}
-                                    className="w-full text-xs px-2.5 py-2 border border-gray-200 rounded-lg sm:w-40 focus:ring-2 focus:ring-emerald-200 focus:border-emerald-500 bg-white"
-                                >
-                                    <option value="">All Roles ({roles.length})</option>
-                                    {roles.map((r) => (
-                                        <option key={r.id} value={r.slug || r.name}>
-                                            {r.name} {r.users_count !== undefined ? `(${r.users_count})` : ''}
-                                        </option>
-                                    ))}
-                                </select>
+                                <ComboSelect
+                                    value={selectedRole !== undefined && selectedRole !== null ? String(selectedRole) : ''}
+                                    onChange={(val) => setSelectedRole(val ?? '')}
+                                    placeholder={`All Roles (${roles.length})`}
+                                    size="sm"
+                                    className="w-full sm:w-40"
+                                    items={roles.map((r) => ({
+                                        value: String(r.slug || r.name),
+                                        label: `${r.name}${r.users_count !== undefined ? ` (${r.users_count})` : ''}`,
+                                    }))}
+                                />
                             </div>
 
                             <div>
                                 <label className="block text-[11px] font-medium text-gray-500 mb-1">Status</label>
-                                <select
-                                    value={selectedStatus}
-                                    onChange={(e) => setSelectedStatus(e.target.value)}
-                                    className="w-full text-xs px-2.5 py-2 border border-gray-200 rounded-lg sm:w-36 focus:ring-2 focus:ring-emerald-200 focus:border-emerald-500 bg-white"
-                                >
-                                    <option value="">All Statuses</option>
-                                    <option value="active">Active</option>
-                                    <option value="inactive">Inactive</option>
-                                    <option value="suspended">Suspended</option>
-                                </select>
+                                <ComboSelect
+                                    value={selectedStatus !== undefined && selectedStatus !== null ? String(selectedStatus) : ''}
+                                    onChange={(val) => setSelectedStatus(val ?? '')}
+                                    placeholder="All Statuses"
+                                    size="sm"
+                                    className="w-full sm:w-36"
+                                    items={[
+                                        { value: 'active', label: 'Active' },
+                                        { value: 'inactive', label: 'Inactive' },
+                                        { value: 'suspended', label: 'Suspended' },
+                                    ]}
+                                />
                             </div>
                         </div>
 

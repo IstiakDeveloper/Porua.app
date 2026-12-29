@@ -4,6 +4,7 @@ import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import Card from '@/Components/Card';
 import Button from '@/Components/Button';
 import IndexPagination from '@/Components/IndexPagination';
+import ComboSelect from '@/Components/ComboSelect';
 import { Plus, Filter, Eye, Edit, Trash2, Pin, AlertCircle } from 'lucide-react';
 
 interface Notice {
@@ -93,32 +94,32 @@ export default function Index({ notices, filters }: Props) {
                                 <Filter className="h-3.5 w-3.5 inline mr-1 text-slate-400" />
                                 Type
                             </label>
-                            <select
-                                value={filters.type || ''}
-                                onChange={(e) => handleFilter('type', e.target.value)}
-                                className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent bg-white"
-                            >
-                                <option value="">All Types</option>
-                                <option value="general">General</option>
-                                <option value="academic">Academic</option>
-                                <option value="event">Event</option>
-                                <option value="holiday">Holiday</option>
-                                <option value="urgent">Urgent</option>
-                            </select>
+                            <ComboSelect
+                                value={filters.type !== undefined && filters.type !== null ? String(filters.type) : ''}
+                                onChange={(val) => handleFilter('type', val ?? '')}
+                                placeholder="All Types"
+                                items={[
+                                    { value: 'general', label: 'General' },
+                                    { value: 'academic', label: 'Academic' },
+                                    { value: 'event', label: 'Event' },
+                                    { value: 'holiday', label: 'Holiday' },
+                                    { value: 'urgent', label: 'Urgent' },
+                                ]}
+                            />
                         </div>
                         <div>
                             <label className="block text-xs font-semibold uppercase tracking-wider text-gray-500 mb-1.5">
                                 Status
                             </label>
-                            <select
-                                value={filters.is_published?.toString() || ''}
-                                onChange={(e) => handleFilter('is_published', e.target.value)}
-                                className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent bg-white"
-                            >
-                                <option value="">All Status</option>
-                                <option value="1">Published</option>
-                                <option value="0">Draft</option>
-                            </select>
+                            <ComboSelect
+                                value={filters.is_published !== undefined && filters.is_published !== null ? String(filters.is_published) : ''}
+                                onChange={(val) => handleFilter('is_published', val ?? '')}
+                                placeholder="All Status"
+                                items={[
+                                    { value: '1', label: 'Published' },
+                                    { value: '0', label: 'Draft' },
+                                ]}
+                            />
                         </div>
                     </div>
 

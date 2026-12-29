@@ -7,6 +7,7 @@ import Button from '@/Components/Button';
 import Badge from '@/Components/Badge';
 import Modal from '@/Components/Modal';
 import Input from '@/Components/Input';
+import ComboSelect from '@/Components/ComboSelect';
 import { ArrowLeft, Edit, Calendar, TrendingDown, Plus, Package } from 'lucide-react';
 import { formatCurrency } from '@/lib/formatCurrency';
 import { Account, FixedAsset } from '@/types/accounting';
@@ -298,19 +299,16 @@ export default function Show({ asset, accounts }: ShowProps) {
                         <label className="block text-sm font-medium text-gray-700 mb-1">
                             Payment Account <span className="text-red-500">*</span>
                         </label>
-                        <select
-                            value={addForm.account_id}
-                            onChange={(e) => setAddForm({ ...addForm, account_id: e.target.value })}
-                            className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 text-sm"
+                        <ComboSelect
+                            value={addForm.account_id !== undefined && addForm.account_id !== null ? String(addForm.account_id) : ''}
+                            onChange={(val) => setAddForm({ ...addForm, account_id: val ?? '' })}
+                            items={accounts.map((account) => ({
+                                value: String(account.id),
+                                label: `${account.account_name} (৳${formatCurrency(account.current_balance)})`,
+                            }))}
+                            placeholder="Select Account"
                             required
-                        >
-                            <option value="">Select Account</option>
-                            {accounts.map((account) => (
-                                <option key={account.id} value={account.id}>
-                                    {account.account_name} (৳{formatCurrency(account.current_balance)})
-                                </option>
-                            ))}
-                        </select>
+                        />
                         {errors.account_id && (
                             <p className="mt-1 text-xs text-red-600">{errors.account_id}</p>
                         )}

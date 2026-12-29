@@ -5,6 +5,7 @@ import { useInstitute } from '@/hooks/useInstitute';
 import { formatAmount } from '@/lib/formatCurrency';
 import IndexPagination from '@/Components/IndexPagination';
 import Modal from '@/Components/Modal';
+import ComboSelect from '@/Components/ComboSelect';
 import {
     AlertCircle,
     Clock,
@@ -589,82 +590,90 @@ export default function Index({
 
                         {/* Class Dropdown */}
                         <div>
-                            <select
-                                value={filterClass}
-                                onChange={(e) => handleClassChange(e.target.value)}
-                                className="w-full py-1.5 px-2.5 text-xs bg-slate-50/70 border border-slate-200 rounded-md focus:bg-white focus:outline-none focus:ring-1 focus:ring-indigo-500 focus:border-indigo-500 text-slate-700 cursor-pointer"
-                            >
-                                <option value="all">All Classes</option>
-                                {classes.map((cls) => (
-                                    <option key={cls.id} value={cls.id.toString()}>
-                                        {cls.name}
-                                    </option>
-                                ))}
-                            </select>
+                            <ComboSelect
+                                size="sm"
+                                value={filterClass !== undefined && filterClass !== null ? String(filterClass) : 'all'}
+                                onChange={(val) => handleClassChange(val ?? 'all')}
+                                items={[
+                                    { value: 'all', label: 'All Classes' },
+                                    ...classes.map((cls) => ({
+                                        value: cls.id.toString(),
+                                        label: cls.name,
+                                    })),
+                                ]}
+                                clearable={false}
+                            />
                         </div>
 
                         {/* Section Dropdown */}
                         <div>
-                            <select
-                                value={filterSection}
-                                onChange={(e) => {
-                                    setFilterSection(e.target.value);
+                            <ComboSelect
+                                size="sm"
+                                value={filterSection !== undefined && filterSection !== null ? String(filterSection) : 'all'}
+                                onChange={(val) => {
+                                    const next = val ?? 'all';
+                                    setFilterSection(next);
                                     applyFilters({
-                                        section_id: e.target.value !== 'all' ? e.target.value : undefined,
+                                        section_id: next !== 'all' ? next : undefined,
                                     });
                                 }}
                                 disabled={availableSections.length === 0}
-                                className="w-full py-1.5 px-2.5 text-xs bg-slate-50/70 border border-slate-200 rounded-md focus:bg-white focus:outline-none focus:ring-1 focus:ring-indigo-500 focus:border-indigo-500 text-slate-700 disabled:opacity-50 cursor-pointer"
-                            >
-                                <option value="all">All Sections</option>
-                                {availableSections.map((sec) => (
-                                    <option key={sec.id} value={sec.id.toString()}>
-                                        {sec.name}
-                                    </option>
-                                ))}
-                            </select>
+                                items={[
+                                    { value: 'all', label: 'All Sections' },
+                                    ...availableSections.map((sec) => ({
+                                        value: sec.id.toString(),
+                                        label: sec.name,
+                                    })),
+                                ]}
+                                clearable={false}
+                            />
                         </div>
 
                         {/* Fee Type Dropdown */}
                         <div>
-                            <select
-                                value={filterFeeType}
-                                onChange={(e) => {
-                                    setFilterFeeType(e.target.value);
+                            <ComboSelect
+                                size="sm"
+                                value={filterFeeType !== undefined && filterFeeType !== null ? String(filterFeeType) : 'all'}
+                                onChange={(val) => {
+                                    const next = val ?? 'all';
+                                    setFilterFeeType(next);
                                     applyFilters({
-                                        fee_type_id: e.target.value !== 'all' ? e.target.value : undefined,
+                                        fee_type_id: next !== 'all' ? next : undefined,
                                     });
                                 }}
-                                className="w-full py-1.5 px-2.5 text-xs bg-slate-50/70 border border-slate-200 rounded-md focus:bg-white focus:outline-none focus:ring-1 focus:ring-indigo-500 focus:border-indigo-500 text-slate-700 cursor-pointer"
-                            >
-                                <option value="all">All Fee Types</option>
-                                {feeTypes.map((ft) => (
-                                    <option key={ft.id} value={ft.id.toString()}>
-                                        {ft.name}
-                                    </option>
-                                ))}
-                            </select>
+                                items={[
+                                    { value: 'all', label: 'All Fee Types' },
+                                    ...feeTypes.map((ft) => ({
+                                        value: ft.id.toString(),
+                                        label: ft.name,
+                                    })),
+                                ]}
+                                clearable={false}
+                            />
                         </div>
 
                         {/* Overdue Age / Severity */}
                         <div>
-                            <select
-                                value={filterDays}
-                                onChange={(e) => {
-                                    setFilterDays(e.target.value);
+                            <ComboSelect
+                                size="sm"
+                                value={filterDays !== undefined && filterDays !== null ? String(filterDays) : 'all'}
+                                onChange={(val) => {
+                                    const next = val ?? 'all';
+                                    setFilterDays(next);
                                     applyFilters({
-                                        days_filter: e.target.value !== 'all' ? e.target.value : undefined,
+                                        days_filter: next !== 'all' ? next : undefined,
                                     });
                                 }}
-                                className="w-full py-1.5 px-2.5 text-xs bg-slate-50/70 border border-slate-200 rounded-md focus:bg-white focus:outline-none focus:ring-1 focus:ring-indigo-500 focus:border-indigo-500 text-slate-700 cursor-pointer font-medium"
-                            >
-                                <option value="all">All Overdue Days</option>
-                                <option value="recent">&lt; 7 Days Overdue</option>
-                                <option value="7">7+ Days Overdue</option>
-                                <option value="15">15+ Days Overdue</option>
-                                <option value="30">30+ Days (Critical)</option>
-                                <option value="60">60+ Days (Severe)</option>
-                            </select>
+                                items={[
+                                    { value: 'all', label: 'All Overdue Days' },
+                                    { value: 'recent', label: '< 7 Days Overdue' },
+                                    { value: '7', label: '7+ Days Overdue' },
+                                    { value: '15', label: '15+ Days Overdue' },
+                                    { value: '30', label: '30+ Days (Critical)' },
+                                    { value: '60', label: '60+ Days (Severe)' },
+                                ]}
+                                clearable={false}
+                            />
                         </div>
                     </div>
 
@@ -675,40 +684,48 @@ export default function Index({
                             <div className="flex items-center gap-1.5 text-slate-500">
                                 <ArrowUpDown className="w-3.5 h-3.5" />
                                 <span className="text-[11px] font-medium">Sort:</span>
-                                <select
-                                    value={sortBy}
-                                    onChange={(e) => {
-                                        setSortBy(e.target.value);
-                                        applyFilters({ sort_by: e.target.value });
+                                <ComboSelect
+                                    size="sm"
+                                    className="w-60"
+                                    value={sortBy !== undefined && sortBy !== null ? String(sortBy) : ''}
+                                    onChange={(val) => {
+                                        const next = val ?? 'days_desc';
+                                        setSortBy(next);
+                                        applyFilters({ sort_by: next });
                                     }}
-                                    className="py-1 px-2 text-[11px] bg-slate-50 border border-slate-200 rounded text-slate-700 focus:outline-none focus:ring-1 focus:ring-indigo-500"
-                                >
-                                    <option value="days_desc">Overdue: Oldest First (Highest Days)</option>
-                                    <option value="days_asc">Overdue: Most Recent First</option>
-                                    <option value="amount_desc">Amount: High to Low</option>
-                                    <option value="amount_asc">Amount: Low to High</option>
-                                    <option value="due_date_asc">Due Date: Earliest First</option>
-                                    <option value="due_date_desc">Due Date: Latest First</option>
-                                </select>
+                                    items={[
+                                        { value: 'days_desc', label: 'Overdue: Oldest First (Highest Days)' },
+                                        { value: 'days_asc', label: 'Overdue: Most Recent First' },
+                                        { value: 'amount_desc', label: 'Amount: High to Low' },
+                                        { value: 'amount_asc', label: 'Amount: Low to High' },
+                                        { value: 'due_date_asc', label: 'Due Date: Earliest First' },
+                                        { value: 'due_date_desc', label: 'Due Date: Latest First' },
+                                    ]}
+                                    clearable={false}
+                                />
                             </div>
 
                             {/* Per Page Selector */}
                             <div className="flex items-center gap-1.5 text-slate-500">
                                 <span className="text-[11px] font-medium">Show:</span>
-                                <select
-                                    value={perPage}
-                                    onChange={(e) => {
-                                        setPerPage(e.target.value);
-                                        applyFilters({ per_page: e.target.value });
+                                <ComboSelect
+                                    size="sm"
+                                    className="w-28"
+                                    value={perPage !== undefined && perPage !== null ? String(perPage) : ''}
+                                    onChange={(val) => {
+                                        const next = val ?? '15';
+                                        setPerPage(next);
+                                        applyFilters({ per_page: next });
                                     }}
-                                    className="py-1 px-2 text-[11px] bg-slate-50 border border-slate-200 rounded text-slate-700 focus:outline-none focus:ring-1 focus:ring-indigo-500"
-                                >
-                                    <option value="15">15 rows</option>
-                                    <option value="20">20 rows</option>
-                                    <option value="25">25 rows</option>
-                                    <option value="50">50 rows</option>
-                                    <option value="100">100 rows</option>
-                                </select>
+                                    items={[
+                                        { value: '15', label: '15 rows' },
+                                        { value: '20', label: '20 rows' },
+                                        { value: '25', label: '25 rows' },
+                                        { value: '50', label: '50 rows' },
+                                        { value: '100', label: '100 rows' },
+                                    ]}
+                                    clearable={false}
+                                />
                             </div>
 
                             {/* Reset Button */}

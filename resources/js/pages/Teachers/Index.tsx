@@ -6,6 +6,7 @@ import IndexPagination from '@/Components/IndexPagination';
 import DeleteModal from '@/Components/DeleteModal';
 import FormPageHeader from '@/Components/FormPageHeader';
 import StatusChangeModal, { StatusTarget } from '@/Components/StatusChangeModal';
+import ComboSelect from '@/Components/ComboSelect';
 import {
     Plus,
     Edit,
@@ -199,20 +200,23 @@ export default function Index({
                             />
                         </div>
 
-                        <select
-                            value={statusFilter}
-                            onChange={(e) => {
-                                setStatusFilter(e.target.value);
-                                applyFilters(searchTerm, e.target.value);
+                        <ComboSelect
+                            size="sm"
+                            value={statusFilter !== undefined && statusFilter !== null ? String(statusFilter) : ''}
+                            onChange={(val) => {
+                                const next = val ?? '';
+                                setStatusFilter(next);
+                                applyFilters(searchTerm, next);
                             }}
-                            className="text-xs sm:text-sm py-2 px-3 border border-slate-200 rounded-xl bg-slate-50 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500"
-                        >
-                            <option value="">All Status</option>
-                            <option value="active">Active</option>
-                            <option value="resigned">Resigned</option>
-                            <option value="retired">Retired</option>
-                            <option value="inactive">Inactive</option>
-                        </select>
+                            placeholder="All Status"
+                            className="w-full sm:w-40"
+                            items={[
+                                { value: 'active', label: 'Active' },
+                                { value: 'resigned', label: 'Resigned' },
+                                { value: 'retired', label: 'Retired' },
+                                { value: 'inactive', label: 'Inactive' },
+                            ]}
+                        />
 
                         <Button
                             size="sm"

@@ -22,19 +22,19 @@ class AutoGenerateMonthlyFees
      */
     public function handle(Request $request, Closure $next): Response
     {
-        // Run fee generation in background (non-blocking)
-        // Check only once per hour to avoid multiple calls
+        // Only trigger once per hour, and run AFTER the HTTP response is sent
+        // so user navigation is never blocked by fee generation.
         $cacheKey = 'fee_generation_check_' . now()->format('Y-m-d-H');
 
-        if (!Cache::has($cacheKey)) {
-            Cache::put($cacheKey, true, now()->addHour());
-
-            try {
-                $this->generateMonthlyFees();
-                $this->updateOverdueFees();
-            } catch (\Exception $e) {
-                Log::error('Auto fee generation failed: ' . $e->getMessage());
-            }
+        if (Cache::add($cacheKey, true, now()->addHour())) {
+            dispatch(function () {
+                try {
+                    $this->generateMonthlyFees();
+                    $this->updateOverdueFees();
+                } catch (\Throwable $e) {
+                    Log::error('Auto fee generation failed: ' . $e->getMessage());
+                }
+            })->afterResponse();
         }
 
         return $next($request);

@@ -4,6 +4,7 @@ import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import Button from '@/Components/Button';
 import Input from '@/Components/Input';
 import Card from '@/Components/Card';
+import ComboSelect from '@/Components/ComboSelect';
 import { Save, ArrowLeft } from 'lucide-react';
 import { Account } from '@/types/accounting';
 
@@ -82,16 +83,17 @@ export default function Edit({ account }: EditProps) {
                                 <label className="block text-sm font-medium text-gray-700 mb-2">
                                     Account Type <span className="text-red-500">*</span>
                                 </label>
-                                <select
-                                    value={formData.account_type}
-                                    onChange={(e) => setFormData({ ...formData, account_type: e.target.value })}
-                                    className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                                <ComboSelect
+                                    value={formData.account_type !== undefined && formData.account_type !== null ? String(formData.account_type) : ''}
+                                    onChange={(val) => setFormData({ ...formData, account_type: (val ?? '') as typeof formData.account_type })}
                                     required
-                                >
-                                    <option value="bank">Bank Account</option>
-                                    <option value="cash">Cash</option>
-                                    <option value="mobile_banking">Mobile Banking</option>
-                                </select>
+                                    clearable={false}
+                                    items={[
+                                        { value: 'bank', label: 'Bank Account' },
+                                        { value: 'cash', label: 'Cash' },
+                                        { value: 'mobile_banking', label: 'Mobile Banking' },
+                                    ]}
+                                />
                                 {errors.account_type && (
                                     <p className="mt-1 text-sm text-red-600">{errors.account_type}</p>
                                 )}
@@ -101,15 +103,16 @@ export default function Edit({ account }: EditProps) {
                                 <label className="block text-sm font-medium text-gray-700 mb-2">
                                     Status <span className="text-red-500">*</span>
                                 </label>
-                                <select
-                                    value={formData.status}
-                                    onChange={(e) => setFormData({ ...formData, status: e.target.value })}
-                                    className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                                <ComboSelect
+                                    value={formData.status !== undefined && formData.status !== null ? String(formData.status) : ''}
+                                    onChange={(val) => setFormData({ ...formData, status: (val ?? '') as typeof formData.status })}
                                     required
-                                >
-                                    <option value="active">Active</option>
-                                    <option value="inactive">Inactive</option>
-                                </select>
+                                    clearable={false}
+                                    items={[
+                                        { value: 'active', label: 'Active' },
+                                        { value: 'inactive', label: 'Inactive' },
+                                    ]}
+                                />
                                 {errors.status && (
                                     <p className="mt-1 text-sm text-red-600">{errors.status}</p>
                                 )}

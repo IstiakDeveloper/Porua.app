@@ -50,8 +50,18 @@ class DashboardController extends Controller
         $totalClasses = SchoolClass::where('status', 'active')->count();
         $liquidBalance = (float) Account::where('status', 'active')->sum('current_balance');
 
-        // 3. Accurate Financial Metrics for Active Session
-        $feesQuery = FeeCollection::where('status', '!=', 'cancelled')
+        // 3. Accurate Financial Metrics for Active Session (computed in SQL, not PHP loops)
+        $now = now();
+        $todayStr = $now->toDateString();
+        $monthStart = $now->copy()->startOfMonth()->toDateString();
+        $monthEnd = $now->copy()->endOfMonth()->toDateString();
+        $isSqlite = \Illuminate\Support\Facades\DB::connection()->getDriverName() === 'sqlite';
+        $monthExpr = $isSqlite
+            ? "CAST(strftime('%m', payment_date) AS INTEGER)"
+            : 'MONTH(payment_date)';
+
+        $feesBaseQuery = FeeCollection::query()
+            ->where('status', '!=', 'cancelled')
             ->when($academicYear, function ($q) use ($academicYearId, $academicYearName) {
                 $q->where(function ($sq) use ($academicYearId, $academicYearName) {
                     if ($academicYearId) {
@@ -63,15 +73,26 @@ class DashboardController extends Controller
                 });
             });
 
-        $feeRecords = $feesQuery->get(['id', 'month', 'year', 'amount', 'late_fee', 'discount', 'paid_amount', 'payment_date']);
+        $feeTotals = (clone $feesBaseQuery)
+            ->selectRaw('
+                COALESCE(SUM(amount + late_fee), 0) as total_gross,
+                COALESCE(SUM(discount), 0) as total_discount,
+                COALESCE(SUM(paid_amount), 0) as total_paid,
+                COALESCE(SUM(CASE WHEN DATE(payment_date) = ? THEN paid_amount ELSE 0 END), 0) as today_collection,
+                COALESCE(SUM(CASE WHEN DATE(payment_date) >= ? AND DATE(payment_date) <= ? THEN paid_amount ELSE 0 END), 0) as this_month_collection
+            ', [$todayStr, $monthStart, $monthEnd])
+            ->first();
 
-        $totalGross = 0.0;
-        $totalDiscount = 0.0;
-        $totalPaid = 0.0;
-        $totalDue = 0.0;
-        $todayCollection = 0.0;
-        $thisMonthCollection = 0.0;
-        $now = now();
+        $totalGross = round((float) ($feeTotals->total_gross ?? 0));
+        $totalDiscount = round((float) ($feeTotals->total_discount ?? 0));
+        $totalNet = max($totalGross - $totalDiscount, 0);
+        $totalPaid = round((float) ($feeTotals->total_paid ?? 0));
+        $totalDue = max($totalNet - $totalPaid, 0);
+        $todayCollection = (float) ($feeTotals->today_collection ?? 0);
+        $thisMonthCollection = (float) ($feeTotals->this_month_collection ?? 0);
+        $collectionRate = $totalNet > 0 ? round(($totalPaid / $totalNet) * 100, 1) : 0;
+        $discountRate = $totalGross > 0 ? round(($totalDiscount / $totalGross) * 100, 1) : 0;
+        $dueRate = $totalNet > 0 ? round(($totalDue / $totalNet) * 100, 1) : 0;
 
         $monthNames = [
             1 => 'Jan', 2 => 'Feb', 3 => 'Mar', 4 => 'Apr', 5 => 'May', 6 => 'Jun',
@@ -91,78 +112,65 @@ class DashboardController extends Controller
             ];
         }
 
-        foreach ($feeRecords as $fee) {
-            $gross = (float) $fee->amount + (float) $fee->late_fee;
-            $discount = (float) $fee->discount;
-            $net = max($gross - $discount, 0);
-            $paid = (float) $fee->paid_amount;
+        $monthlyRows = (clone $feesBaseQuery)
+            ->selectRaw("
+                COALESCE(month, {$monthExpr}) as m,
+                COALESCE(SUM(amount + late_fee), 0) as gross,
+                COALESCE(SUM(discount), 0) as discount,
+                COALESCE(SUM(paid_amount), 0) as paid
+            ")
+            ->groupByRaw("COALESCE(month, {$monthExpr})")
+            ->get();
 
-            $totalGross += $gross;
-            $totalDiscount += $discount;
-            $totalPaid += $paid;
-
-            $m = $fee->month ? (int) $fee->month : ($fee->payment_date ? (int) $fee->payment_date->month : null);
-            if ($m && isset($monthlyTrends[$m])) {
-                $monthlyTrends[$m]['gross'] += $gross;
-                $monthlyTrends[$m]['discount'] += $discount;
-                $monthlyTrends[$m]['billed'] += $net;
-                $monthlyTrends[$m]['paid'] += $paid;
-            }
-
-            if ($fee->payment_date) {
-                if ($fee->payment_date->isToday()) {
-                    $todayCollection += $paid;
-                }
-                if ($fee->payment_date->month === $now->month && $fee->payment_date->year === $now->year) {
-                    $thisMonthCollection += $paid;
-                }
+        foreach ($monthlyRows as $row) {
+            $m = (int) $row->m;
+            if ($m >= 1 && $m <= 12 && isset($monthlyTrends[$m])) {
+                $gross = round((float) $row->gross);
+                $discount = round((float) $row->discount);
+                $billed = max($gross - $discount, 0);
+                $paid = round((float) $row->paid);
+                $monthlyTrends[$m]['gross'] = $gross;
+                $monthlyTrends[$m]['discount'] = $discount;
+                $monthlyTrends[$m]['billed'] = $billed;
+                $monthlyTrends[$m]['paid'] = $paid;
+                $monthlyTrends[$m]['due'] = max($billed - $paid, 0);
             }
         }
 
-        foreach ($monthlyTrends as &$mt) {
-            $mt['gross'] = round($mt['gross']);
-            $mt['discount'] = round($mt['discount']);
-            $mt['billed'] = max($mt['gross'] - $mt['discount'], 0);
-            $mt['paid'] = round($mt['paid']);
-            $mt['due'] = max($mt['billed'] - $mt['paid'], 0);
-        }
-        unset($mt);
-
-        $totalGross = round($totalGross);
-        $totalDiscount = round($totalDiscount);
-        $totalNet = max($totalGross - $totalDiscount, 0);
-        $totalPaid = round($totalPaid);
-        $totalDue = max($totalNet - $totalPaid, 0);
-        $collectionRate = $totalNet > 0 ? round(($totalPaid / $totalNet) * 100, 1) : 0;
-        $discountRate = $totalGross > 0 ? round(($totalDiscount / $totalGross) * 100, 1) : 0;
-        $dueRate = $totalNet > 0 ? round(($totalDue / $totalNet) * 100, 1) : 0;
-
-        // 4. Attendance Statistics (Smart Fallback if Today is not recorded yet)
-        $todayStr = now()->toDateString();
+        // 4. Attendance Statistics (Smart Fallback if Today is not recorded yet — single GROUP BY query)
         $isToday = true;
-        $studentTotal = StudentAttendance::where('date', $todayStr)->count();
+        $attendanceDate = $todayStr;
+        $studentCounts = StudentAttendance::where('date', $todayStr)
+            ->selectRaw('status, COUNT(*) as cnt')
+            ->groupBy('status')
+            ->pluck('cnt', 'status');
 
-        if ($studentTotal === 0) {
+        if ($studentCounts->isEmpty()) {
             $latestDate = StudentAttendance::max('date');
             if ($latestDate) {
                 $attendanceDate = $latestDate;
                 $isToday = false;
-                $studentTotal = StudentAttendance::where('date', $attendanceDate)->count();
-            } else {
-                $attendanceDate = $todayStr;
+                $studentCounts = StudentAttendance::where('date', $attendanceDate)
+                    ->selectRaw('status, COUNT(*) as cnt')
+                    ->groupBy('status')
+                    ->pluck('cnt', 'status');
             }
-        } else {
-            $attendanceDate = $todayStr;
         }
 
-        $studentPresent = StudentAttendance::where('date', $attendanceDate)->where('status', 'present')->count();
-        $studentAbsent = StudentAttendance::where('date', $attendanceDate)->where('status', 'absent')->count();
-        $studentLate = StudentAttendance::where('date', $attendanceDate)->where('status', 'late')->count();
+        $studentPresent = (int) ($studentCounts['present'] ?? 0);
+        $studentAbsent = (int) ($studentCounts['absent'] ?? 0);
+        $studentLate = (int) ($studentCounts['late'] ?? 0);
+        $studentTotal = (int) $studentCounts->sum();
         $studentRate = $studentTotal > 0 ? round(($studentPresent / $studentTotal) * 100, 1) : 0;
 
-        $teacherTotal = TeacherAttendance::where('date', $attendanceDate)->count();
-        $teacherPresent = TeacherAttendance::where('date', $attendanceDate)->whereIn('status', ['present', 'late', 'early_leave'])->count();
-        $teacherAbsent = TeacherAttendance::where('date', $attendanceDate)->where('status', 'absent')->count();
+        $teacherCounts = TeacherAttendance::where('date', $attendanceDate)
+            ->selectRaw('status, COUNT(*) as cnt')
+            ->groupBy('status')
+            ->pluck('cnt', 'status');
+
+        $teacherPresent = (int) (($teacherCounts['present'] ?? 0) + ($teacherCounts['late'] ?? 0) + ($teacherCounts['early_leave'] ?? 0));
+        $teacherAbsent = (int) ($teacherCounts['absent'] ?? 0);
+        $teacherTotal = (int) $teacherCounts->sum();
         $teacherRate = $teacherTotal > 0 ? round(($teacherPresent / $teacherTotal) * 100, 1) : 0;
 
         // 5. Recent Live Paid Collections
@@ -193,56 +201,60 @@ class DashboardController extends Controller
                 ];
             });
 
-        // 6. Class-Wise Snapshot
-        $classesSnapshot = SchoolClass::withCount(['students' => function ($q) {
+        // 6. Class-Wise Snapshot (single aggregated query across all 6 classes)
+        $topClasses = SchoolClass::withCount(['students' => function ($q) {
             $q->where('status', 'active');
         }])
             ->active()
             ->ordered()
             ->limit(6)
+            ->get();
+
+        $classIds = $topClasses->pluck('id')->all();
+        $classFeeStats = empty($classIds) ? collect() : FeeCollection::query()
+            ->join('students', 'students.id', '=', 'fee_collections.student_id')
+            ->whereNull('students.deleted_at')
+            ->whereIn('students.class_id', $classIds)
+            ->where('fee_collections.status', '!=', 'cancelled')
+            ->when($academicYearId, function ($q) use ($academicYearId, $academicYearName) {
+                $q->where(function ($sq) use ($academicYearId, $academicYearName) {
+                    $sq->where('fee_collections.academic_year_id', $academicYearId);
+                    if (is_numeric($academicYearName)) {
+                        $sq->orWhere('fee_collections.year', (int) $academicYearName);
+                    }
+                });
+            })
+            ->selectRaw('
+                students.class_id as class_id,
+                COALESCE(SUM(fee_collections.amount + fee_collections.late_fee), 0) as gross,
+                COALESCE(SUM(fee_collections.discount), 0) as discount,
+                COALESCE(SUM(fee_collections.paid_amount), 0) as paid
+            ')
+            ->groupBy('students.class_id')
             ->get()
-            ->map(function ($cls) use ($academicYearId, $academicYearName) {
-                $fees = FeeCollection::whereHas('student', function ($sq) use ($cls) {
-                    $sq->where('class_id', $cls->id);
-                })
-                    ->where('status', '!=', 'cancelled')
-                    ->when($academicYearId, function ($q) use ($academicYearId, $academicYearName) {
-                        $q->where(function ($sq) use ($academicYearId, $academicYearName) {
-                            $sq->where('academic_year_id', $academicYearId);
-                            if (is_numeric($academicYearName)) {
-                                $sq->orWhere('year', (int) $academicYearName);
-                            }
-                        });
-                    })
-                    ->get(['amount', 'late_fee', 'discount', 'paid_amount']);
+            ->keyBy('class_id');
 
-                $gross = 0.0;
-                $discount = 0.0;
-                $paid = 0.0;
-                foreach ($fees as $f) {
-                    $gross += (float) $f->amount + (float) $f->late_fee;
-                    $discount += (float) $f->discount;
-                    $paid += (float) $f->paid_amount;
-                }
-                $gross = round($gross);
-                $discount = round($discount);
-                $net = max($gross - $discount, 0);
-                $paid = round($paid);
-                $due = max($net - $paid, 0);
-                $rate = $net > 0 ? round(($paid / $net) * 100, 1) : 0;
+        $classesSnapshot = $topClasses->map(function ($cls) use ($classFeeStats) {
+            $row = $classFeeStats->get($cls->id);
+            $gross = round((float) ($row->gross ?? 0));
+            $discount = round((float) ($row->discount ?? 0));
+            $net = max($gross - $discount, 0);
+            $paid = round((float) ($row->paid ?? 0));
+            $due = max($net - $paid, 0);
+            $rate = $net > 0 ? round(($paid / $net) * 100, 1) : 0;
 
-                return [
-                    'id' => $cls->id,
-                    'name' => $cls->name,
-                    'student_count' => $cls->students_count,
-                    'billed' => $gross,
-                    'discount' => $discount,
-                    'net' => $net,
-                    'paid' => $paid,
-                    'due' => $due,
-                    'collection_rate' => $rate,
-                ];
-            });
+            return [
+                'id' => $cls->id,
+                'name' => $cls->name,
+                'student_count' => $cls->students_count,
+                'billed' => $gross,
+                'discount' => $discount,
+                'net' => $net,
+                'paid' => $paid,
+                'due' => $due,
+                'collection_rate' => $rate,
+            ];
+        });
 
         // 7. Upcoming Exams, Notices, Events
         $upcomingExams = Exam::where('start_date', '>=', $todayStr)

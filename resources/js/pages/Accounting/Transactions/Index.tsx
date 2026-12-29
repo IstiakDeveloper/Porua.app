@@ -4,6 +4,7 @@ import { Head, Link, router } from '@inertiajs/react';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import Button from '@/Components/Button';
 import IndexPagination from '@/Components/IndexPagination';
+import ComboSelect from '@/Components/ComboSelect';
 import { Plus, Search, Eye, Trash2, TrendingUp, TrendingDown, DollarSign, Calendar, RefreshCw, Pencil } from 'lucide-react';
 import { formatCurrency } from '@/lib/formatCurrency';
 import { Transaction, Account, TransactionFilters, PaginatedData } from '@/types/accounting';
@@ -129,26 +130,29 @@ export default function Index({ transactions, filters, accounts, stats }: IndexP
                             onChange={(e) => setSearch(e.target.value)}
                             className="col-span-2 sm:col-span-1 text-xs sm:text-sm sm:max-w-[160px] w-full px-2.5 py-1.5 border border-gray-300 rounded focus:ring-1 focus:ring-emerald-500"
                         />
-                        <select
-                            value={type}
-                            onChange={(e) => setType(e.target.value)}
-                            className="text-xs sm:text-sm sm:max-w-[120px] w-full px-2.5 py-1.5 border border-gray-300 rounded focus:ring-1 focus:ring-emerald-500"
-                        >
-                            <option value="">All Types</option>
-                            <option value="income">Income</option>
-                            <option value="expense">Expense</option>
-                            <option value="transfer">Transfer</option>
-                        </select>
-                        <select
-                            value={accountId}
-                            onChange={(e) => setAccountId(e.target.value)}
-                            className="text-xs sm:text-sm sm:max-w-[160px] w-full px-2.5 py-1.5 border border-gray-300 rounded focus:ring-1 focus:ring-emerald-500"
-                        >
-                            <option value="">All Accounts</option>
-                            {accounts.map((acc) => (
-                                <option key={acc.id} value={acc.id}>{acc.account_name}</option>
-                            ))}
-                        </select>
+                        <ComboSelect
+                            size="sm"
+                            className="w-full sm:max-w-[130px]"
+                            value={type !== undefined && type !== null ? String(type) : ''}
+                            onChange={(val) => setType(val ?? '')}
+                            placeholder="All Types"
+                            items={[
+                                { value: 'income', label: 'Income' },
+                                { value: 'expense', label: 'Expense' },
+                                { value: 'transfer', label: 'Transfer' },
+                            ]}
+                        />
+                        <ComboSelect
+                            size="sm"
+                            className="w-full sm:max-w-[160px]"
+                            value={accountId !== undefined && accountId !== null ? String(accountId) : ''}
+                            onChange={(val) => setAccountId(val ?? '')}
+                            placeholder="All Accounts"
+                            items={accounts.map((acc) => ({
+                                value: String(acc.id),
+                                label: acc.account_name,
+                            }))}
+                        />
                         <div className="col-span-2 sm:col-span-1 flex gap-2 pt-1 sm:pt-0">
                             <button
                                 type="button"

@@ -2,6 +2,7 @@ import React, { useState, FormEventHandler } from 'react';
 import { Head, Link, useForm, router } from '@inertiajs/react';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import Button from '@/Components/Button';
+import ComboSelect from '@/Components/ComboSelect';
 import { AttendancePageHeader } from '@/Components/TeacherAttendanceNav';
 import { Save, Users, Check, X } from 'lucide-react';
 
@@ -183,19 +184,16 @@ export default function Create({ classes, sections, date }: CreateProps) {
                                 <label className="block text-[11px] font-semibold uppercase tracking-wide text-slate-500 mb-1.5">
                                     Class <span className="text-rose-500">*</span>
                                 </label>
-                                <select
-                                    value={selectedClass}
-                                    onChange={(e) => handleClassChange(e.target.value)}
-                                    className="h-9 w-full rounded-xl border border-slate-200/80 bg-white px-3 text-sm text-slate-800 shadow-sm outline-none transition-all focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/15"
+                                <ComboSelect
+                                    value={selectedClass !== undefined && selectedClass !== null ? String(selectedClass) : ''}
+                                    onChange={(val) => handleClassChange(val ?? '')}
+                                    placeholder="Select Class"
                                     required
-                                >
-                                    <option value="">Select Class</option>
-                                    {classes.map((cls) => (
-                                        <option key={cls.id} value={cls.id}>
-                                            {cls.name}
-                                        </option>
-                                    ))}
-                                </select>
+                                    items={classes.map((cls) => ({
+                                        value: String(cls.id),
+                                        label: cls.name,
+                                    }))}
+                                />
                                 {errors.class_id && <p className="mt-1 text-xs text-rose-600">{errors.class_id}</p>}
                             </div>
 
@@ -203,20 +201,17 @@ export default function Create({ classes, sections, date }: CreateProps) {
                                 <label className="block text-[11px] font-semibold uppercase tracking-wide text-slate-500 mb-1.5">
                                     Section <span className="text-rose-500">*</span>
                                 </label>
-                                <select
-                                    value={selectedSection}
-                                    onChange={(e) => handleSectionChange(e.target.value)}
-                                    className="h-9 w-full rounded-xl border border-slate-200/80 bg-white px-3 text-sm text-slate-800 shadow-sm outline-none transition-all focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/15 disabled:bg-slate-50"
+                                <ComboSelect
+                                    value={selectedSection !== undefined && selectedSection !== null ? String(selectedSection) : ''}
+                                    onChange={(val) => handleSectionChange(val ?? '')}
+                                    placeholder="Select Section"
                                     required
                                     disabled={!selectedClass}
-                                >
-                                    <option value="">Select Section</option>
-                                    {filteredSections.map((section) => (
-                                        <option key={section.id} value={section.id}>
-                                            {section.name}
-                                        </option>
-                                    ))}
-                                </select>
+                                    items={filteredSections.map((section) => ({
+                                        value: String(section.id),
+                                        label: section.name,
+                                    }))}
+                                />
                                 {errors.section_id && <p className="mt-1 text-xs text-rose-600">{errors.section_id}</p>}
                             </div>
                         </div>

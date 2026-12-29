@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { router } from '@inertiajs/react';
 import Button from '@/Components/Button';
+import ComboSelect from '@/Components/ComboSelect';
 import {
     Sparkles,
     Save,
@@ -292,22 +293,21 @@ export default function RoutineBuilder({ exam, allSubjects }: RoutineBuilderProp
                     {classesWithSchedules.length > 0 && (
                         <div className="inline-flex items-center gap-1.5">
                             <Copy className="w-3.5 h-3.5 text-slate-400" />
-                            <select
-                                defaultValue=""
-                                onChange={(e) => {
-                                    const id = Number(e.target.value);
+                            <ComboSelect
+                                value=""
+                                onChange={(val) => {
+                                    const id = Number(val);
                                     if (id) handleCopyFromClass(id);
-                                    e.target.value = '';
                                 }}
-                                className="px-2.5 py-1.5 text-xs bg-white border border-slate-200 rounded-lg text-slate-700"
-                            >
-                                <option value="">Copy dates from class...</option>
-                                {classesWithSchedules.map((c) => (
-                                    <option key={c.id} value={c.id}>
-                                        {c.name} ({scheduledCountByClass.get(c.id)} papers)
-                                    </option>
-                                ))}
-                            </select>
+                                items={classesWithSchedules.map((c) => ({
+                                    value: String(c.id),
+                                    label: `${c.name} (${scheduledCountByClass.get(c.id)} papers)`,
+                                }))}
+                                placeholder="Copy dates from class..."
+                                size="sm"
+                                clearable={false}
+                                className="w-56"
+                            />
                         </div>
                     )}
 

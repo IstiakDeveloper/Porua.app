@@ -3,6 +3,7 @@ import React from 'react';
 import { formatAmount } from '@/lib/formatCurrency';
 import { Head, Link, router } from '@inertiajs/react';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
+import ComboSelect from '@/Components/ComboSelect';
 import { UserPlus, Users, Briefcase, Search, Filter } from 'lucide-react';
 
 function route(name: string, params?: any): string {
@@ -159,29 +160,29 @@ export default function Index({ investors, filters, stats }: Props) {
                             </div>
                             <div>
                                 <label className="block text-sm font-medium text-gray-700 mb-2">Investor Type</label>
-                                <select
-                                    value={investorType}
-                                    onChange={(e) => setInvestorType(e.target.value)}
-                                    className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500"
-                                >
-                                    <option value="">All Types</option>
-                                    <option value="individual">Individual</option>
-                                    <option value="organization">Organization</option>
-                                    <option value="institution">Institution</option>
-                                    <option value="government">Government</option>
-                                </select>
+                                <ComboSelect
+                                    value={investorType !== undefined && investorType !== null ? String(investorType) : ''}
+                                    onChange={(val) => setInvestorType(val ?? '')}
+                                    placeholder="All Types"
+                                    items={[
+                                        { value: 'individual', label: 'Individual' },
+                                        { value: 'organization', label: 'Organization' },
+                                        { value: 'institution', label: 'Institution' },
+                                        { value: 'government', label: 'Government' },
+                                    ]}
+                                />
                             </div>
                             <div>
                                 <label className="block text-sm font-medium text-gray-700 mb-2">Status</label>
-                                <select
-                                    value={status}
-                                    onChange={(e) => setStatus(e.target.value)}
-                                    className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500"
-                                >
-                                    <option value="">All Status</option>
-                                    <option value="active">Active</option>
-                                    <option value="inactive">Inactive</option>
-                                </select>
+                                <ComboSelect
+                                    value={status !== undefined && status !== null ? String(status) : ''}
+                                    onChange={(val) => setStatus(val ?? '')}
+                                    placeholder="All Status"
+                                    items={[
+                                        { value: 'active', label: 'Active' },
+                                        { value: 'inactive', label: 'Inactive' },
+                                    ]}
+                                />
                             </div>
                             <div className="flex items-end gap-2">
                                 <button

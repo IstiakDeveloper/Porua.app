@@ -4,6 +4,7 @@ namespace App\Http\Middleware;
 
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Inertia\Inertia;
 use Inertia\Middleware;
 
@@ -116,7 +117,11 @@ class HandleInertiaRequests extends Middleware
                     'name' => $user->name,
                     'email' => $user->email,
                     'user_type' => $user->user_type,
-                    'roles' => $user->roles,
+                    'roles' => $user->roles->map(fn ($role) => [
+                        'id' => $role->id,
+                        'name' => $role->name,
+                        'slug' => $role->slug,
+                    ])->values(),
                     'is_super_admin' => $user->isSuperAdmin(),
                 ] : null,
                 'permissions' => $user ? $user->getPermissionSlugs() : [],
@@ -128,42 +133,37 @@ class HandleInertiaRequests extends Middleware
                 'warning' => $request->session()->get('warning'),
                 'info' => $request->session()->get('info'),
             ],
-            'parentNav' => function () use ($request) {
-                $user = $request->user();
+            'parentNav' => function () use ($user) {
                 if (! $user) {
                     return null;
                 }
 
-                $user->loadMissing('roles');
                 $isParent = $user->roles->contains(fn ($role) => $role->name === 'Parent');
                 if (! $isParent) {
                     return null;
                 }
 
-                $urgentNotices = \App\Models\Notice::query()
-                    ->where('is_published', true)
-                    ->whereIn('priority', ['urgent', 'high'])
-                    ->where(function ($query) {
-                        $query->whereJsonContains('target_audience', 'Parent')
-                            ->orWhereJsonContains('target_audience', 'All')
-                            ->orWhereJsonContains('target_audience', 'all');
-                    })
-                    ->count();
+                return Cache::remember("parent_nav_counts_{$user->id}", 60, function () use ($user) {
+                    $urgentNotices = \App\Models\Notice::query()
+                        ->where('is_published', true)
+                        ->whereIn('priority', ['urgent', 'high'])
+                        ->where(function ($query) {
+                            $query->whereJsonContains('target_audience', 'Parent')
+                                ->orWhereJsonContains('target_audience', 'All')
+                                ->orWhereJsonContains('target_audience', 'all');
+                        })
+                        ->count();
 
-                $unreadMessages = \App\Models\Message::query()
-                    ->where('receiver_id', $user->id)
-                    ->whereNull('read_at')
-                    ->count();
+                    $unreadMessages = \App\Models\Message::query()
+                        ->where('receiver_id', $user->id)
+                        ->whereNull('read_at')
+                        ->count();
 
-                $user = $request->user();
-        if ($user) {
-            $user->loadMissing('roles.permissions');
-        }
-
-        return [
-                    'urgentNotices' => $urgentNotices,
-                    'unreadMessages' => $unreadMessages,
-                ];
+                    return [
+                        'urgentNotices' => $urgentNotices,
+                        'unreadMessages' => $unreadMessages,
+                    ];
+                });
             },
         ];
     }

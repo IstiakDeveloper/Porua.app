@@ -23,6 +23,7 @@ import {
 } from 'lucide-react';
 import FormPageHeader from '@/Components/FormPageHeader';
 import DeleteModal from '@/Components/DeleteModal';
+import ComboSelect from '@/Components/ComboSelect';
 
 interface Subject {
     id: number;
@@ -335,50 +336,43 @@ export default function Edit({ teacher }: EditProps) {
                                     <label className="block text-xs font-semibold text-slate-700 mb-1">
                                         Gender <span className="text-rose-500">*</span>
                                     </label>
-                                    <select
-                                        value={data.gender}
-                                        onChange={(e) => setData({ ...data, gender: e.target.value })}
-                                        className="w-full text-xs px-3 py-2 border border-slate-200 rounded-lg focus:ring-2 focus:ring-indigo-100 focus:border-indigo-400 bg-white"
-                                    >
-                                        <option value="male">Male</option>
-                                        <option value="female">Female</option>
-                                        <option value="other">Other</option>
-                                    </select>
+                                    <ComboSelect
+                                        value={data.gender !== undefined && data.gender !== null ? String(data.gender) : ''}
+                                        onChange={(val) => setData({ ...data, gender: val ?? 'male' })}
+                                        items={[
+                                            { value: 'male', label: 'Male' },
+                                            { value: 'female', label: 'Female' },
+                                            { value: 'other', label: 'Other' },
+                                        ]}
+                                        clearable={false}
+                                    />
                                     {errors.gender && <p className="text-[11px] text-rose-500 mt-1">{errors.gender}</p>}
                                 </div>
 
                                 <div>
                                     <label className="block text-xs font-semibold text-slate-700 mb-1">Blood Group</label>
-                                    <select
-                                        value={data.blood_group}
-                                        onChange={(e) => setData({ ...data, blood_group: e.target.value })}
-                                        className="w-full text-xs px-3 py-2 border border-slate-200 rounded-lg focus:ring-2 focus:ring-indigo-100 focus:border-indigo-400 bg-white"
-                                    >
-                                        <option value="">Not Specified</option>
-                                        <option value="A+">A+</option>
-                                        <option value="A-">A-</option>
-                                        <option value="B+">B+</option>
-                                        <option value="B-">B-</option>
-                                        <option value="O+">O+</option>
-                                        <option value="O-">O-</option>
-                                        <option value="AB+">AB+</option>
-                                        <option value="AB-">AB-</option>
-                                    </select>
+                                    <ComboSelect
+                                        value={data.blood_group !== undefined && data.blood_group !== null ? String(data.blood_group) : ''}
+                                        onChange={(val) => setData({ ...data, blood_group: val ?? '' })}
+                                        items={['A+', 'A-', 'B+', 'B-', 'O+', 'O-', 'AB+', 'AB-'].map(bg => ({ value: bg, label: bg }))}
+                                        placeholder="Not Specified"
+                                    />
                                 </div>
 
                                 <div>
                                     <label className="block text-xs font-semibold text-slate-700 mb-1">Religion</label>
-                                    <select
-                                        value={data.religion}
-                                        onChange={(e) => setData({ ...data, religion: e.target.value })}
-                                        className="w-full text-xs px-3 py-2 border border-slate-200 rounded-lg focus:ring-2 focus:ring-indigo-100 focus:border-indigo-400 bg-white"
-                                    >
-                                        <option value="Islam">Islam</option>
-                                        <option value="Hinduism">Hinduism</option>
-                                        <option value="Buddhism">Buddhism</option>
-                                        <option value="Christianity">Christianity</option>
-                                        <option value="Other">Other</option>
-                                    </select>
+                                    <ComboSelect
+                                        value={data.religion !== undefined && data.religion !== null ? String(data.religion) : ''}
+                                        onChange={(val) => setData({ ...data, religion: val ?? 'Islam' })}
+                                        items={[
+                                            { value: 'Islam', label: 'Islam' },
+                                            { value: 'Hinduism', label: 'Hinduism' },
+                                            { value: 'Buddhism', label: 'Buddhism' },
+                                            { value: 'Christianity', label: 'Christianity' },
+                                            { value: 'Other', label: 'Other' },
+                                        ]}
+                                        clearable={false}
+                                    />
                                 </div>
 
                                 <div>
@@ -544,56 +538,57 @@ export default function Edit({ teacher }: EditProps) {
                                     <label className="block text-xs font-semibold text-slate-700 mb-1">
                                         Designation <span className="text-rose-500">*</span>
                                     </label>
-                                    <select
-                                        value={data.designation}
-                                        onChange={(e) => setData({ ...data, designation: e.target.value })}
-                                        className="w-full text-xs px-3 py-2 border border-slate-200 rounded-lg focus:ring-2 focus:ring-indigo-100 focus:border-indigo-400 bg-white"
-                                    >
-                                        <option value="">Select Designation...</option>
-                                        <option value="Head Teacher">Head Teacher</option>
-                                        <option value="Assistant Head Teacher">Assistant Head Teacher</option>
-                                        <option value="Senior Teacher">Senior Teacher</option>
-                                        <option value="Assistant Teacher">Assistant Teacher</option>
-                                        <option value="Junior Teacher">Junior Teacher</option>
-                                        <option value="Guest Lecturer">Guest Lecturer</option>
-                                        <option value="Physical Education Teacher">Physical Education Teacher</option>
-                                        <option value="Computer Teacher">Computer Teacher</option>
-                                    </select>
+                                    <ComboSelect
+                                        value={data.designation !== undefined && data.designation !== null ? String(data.designation) : ''}
+                                        onChange={(val) => setData({ ...data, designation: val ?? '' })}
+                                        items={[
+                                            { value: 'Head Teacher', label: 'Head Teacher' },
+                                            { value: 'Assistant Head Teacher', label: 'Assistant Head Teacher' },
+                                            { value: 'Senior Teacher', label: 'Senior Teacher' },
+                                            { value: 'Assistant Teacher', label: 'Assistant Teacher' },
+                                            { value: 'Junior Teacher', label: 'Junior Teacher' },
+                                            { value: 'Guest Lecturer', label: 'Guest Lecturer' },
+                                            { value: 'Physical Education Teacher', label: 'Physical Education Teacher' },
+                                            { value: 'Computer Teacher', label: 'Computer Teacher' },
+                                        ]}
+                                        placeholder="Select Designation..."
+                                    />
                                     {errors.designation && <p className="text-[11px] text-rose-500 mt-1">{errors.designation}</p>}
                                 </div>
 
                                 <div>
                                     <label className="block text-xs font-semibold text-slate-700 mb-1">Department</label>
-                                    <select
-                                        value={data.department}
-                                        onChange={(e) => setData({ ...data, department: e.target.value })}
-                                        className="w-full text-xs px-3 py-2 border border-slate-200 rounded-lg focus:ring-2 focus:ring-indigo-100 focus:border-indigo-400 bg-white"
-                                    >
-                                        <option value="">Select Department...</option>
-                                        <option value="Science">Science</option>
-                                        <option value="Commerce">Commerce</option>
-                                        <option value="Arts">Arts</option>
-                                        <option value="Mathematics">Mathematics</option>
-                                        <option value="English">English</option>
-                                        <option value="Bangla">Bangla</option>
-                                        <option value="Social Science">Social Science</option>
-                                        <option value="Information Technology">Information Technology</option>
-                                        <option value="Physical Education">Physical Education</option>
-                                    </select>
+                                    <ComboSelect
+                                        value={data.department !== undefined && data.department !== null ? String(data.department) : ''}
+                                        onChange={(val) => setData({ ...data, department: val ?? '' })}
+                                        items={[
+                                            { value: 'Science', label: 'Science' },
+                                            { value: 'Commerce', label: 'Commerce' },
+                                            { value: 'Arts', label: 'Arts' },
+                                            { value: 'Mathematics', label: 'Mathematics' },
+                                            { value: 'English', label: 'English' },
+                                            { value: 'Bangla', label: 'Bangla' },
+                                            { value: 'Social Science', label: 'Social Science' },
+                                            { value: 'Information Technology', label: 'Information Technology' },
+                                            { value: 'Physical Education', label: 'Physical Education' },
+                                        ]}
+                                        placeholder="Select Department..."
+                                    />
                                 </div>
 
                                 <div>
                                     <label className="block text-xs font-semibold text-slate-700 mb-1">Employment Type</label>
-                                    <select
-                                        value={data.employment_type}
-                                        onChange={(e) => setData({ ...data, employment_type: e.target.value })}
-                                        className="w-full text-xs px-3 py-2 border border-slate-200 rounded-lg focus:ring-2 focus:ring-indigo-100 focus:border-indigo-400 bg-white"
-                                    >
-                                        <option value="permanent">Permanent / Regular</option>
-                                        <option value="contract">Contractual</option>
-                                        <option value="part_time">Part-time</option>
-                                        <option value="probation">Probationary</option>
-                                    </select>
+                                    <ComboSelect
+                                        value={data.employment_type !== undefined && data.employment_type !== null ? String(data.employment_type) : ''}
+                                        onChange={(val) => setData({ ...data, employment_type: val ?? 'permanent' })}
+                                        items={[
+                                            { value: 'permanent', label: 'Permanent / Regular' },
+                                            { value: 'contract', label: 'Contractual' },
+                                            { value: 'part_time', label: 'Part-time' },
+                                            { value: 'probation', label: 'Probationary' },
+                                        ]}
+                                        clearable={false}
+                                    />
                                 </div>
 
                                 <div>
@@ -622,16 +617,17 @@ export default function Edit({ teacher }: EditProps) {
 
                                 <div>
                                     <label className="block text-xs font-semibold text-slate-700 mb-1">Employment Status</label>
-                                    <select
-                                        value={data.status}
-                                        onChange={(e) => setData({ ...data, status: e.target.value })}
-                                        className="w-full text-xs px-3 py-2 border border-slate-200 rounded-lg focus:ring-2 focus:ring-indigo-100 focus:border-indigo-400 bg-white"
-                                    >
-                                        <option value="active">Active Duty</option>
-                                        <option value="inactive">Inactive / On Leave</option>
-                                        <option value="resigned">Resigned</option>
-                                        <option value="retired">Retired</option>
-                                    </select>
+                                    <ComboSelect
+                                        value={data.status !== undefined && data.status !== null ? String(data.status) : ''}
+                                        onChange={(val) => setData({ ...data, status: val ?? 'active' })}
+                                        items={[
+                                            { value: 'active', label: 'Active Duty' },
+                                            { value: 'inactive', label: 'Inactive / On Leave' },
+                                            { value: 'resigned', label: 'Resigned' },
+                                            { value: 'retired', label: 'Retired' },
+                                        ]}
+                                        clearable={false}
+                                    />
                                 </div>
 
                                 <div>

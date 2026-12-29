@@ -3,6 +3,7 @@ import { Head, useForm, router, usePage } from '@inertiajs/react';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import Card from '@/Components/Card';
 import Button from '@/Components/Button';
+import ComboSelect from '@/Components/ComboSelect';
 import { useState } from 'react';
 import { Calendar, Clock, Save, Wifi, WifiOff, Plus, Trash2, Edit, CheckCircle2, XCircle, Server, Users, GraduationCap, Settings as SettingsIcon } from 'lucide-react';
 
@@ -695,15 +696,16 @@ export default function DeviceSettings({ settings, holidays }: Props) {
                                                 <label className="block text-sm font-medium text-gray-700 mb-2">
                                                     Type
                                                 </label>
-                                                <select
-                                                    value={holidayForm.data.type}
-                                                    onChange={(e) => holidayForm.setData('type', e.target.value as 'public' | 'optional' | 'school')}
-                                                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                                                >
-                                                    <option value="public">Public Holiday</option>
-                                                    <option value="school">School Holiday</option>
-                                                    <option value="optional">Optional Holiday</option>
-                                                </select>
+                                                <ComboSelect
+                                                    value={holidayForm.data.type !== undefined && holidayForm.data.type !== null ? String(holidayForm.data.type) : ''}
+                                                    onChange={(val) => holidayForm.setData('type', (val ?? 'public') as 'public' | 'optional' | 'school')}
+                                                    items={[
+                                                        { value: 'public', label: 'Public Holiday' },
+                                                        { value: 'school', label: 'School Holiday' },
+                                                        { value: 'optional', label: 'Optional Holiday' },
+                                                    ]}
+                                                    clearable={false}
+                                                />
                                             </div>
 
                                             <div>

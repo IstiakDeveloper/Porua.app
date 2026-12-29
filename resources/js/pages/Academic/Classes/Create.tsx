@@ -6,6 +6,7 @@ import Input from '@/Components/Input';
 import FormPageHeader from '@/Components/FormPageHeader';
 import FormCard from '@/Components/FormCard';
 import PresetPills from '@/Components/PresetPills';
+import ComboSelect from '@/Components/ComboSelect';
 import {
     Save,
     BookOpen,
@@ -287,16 +288,17 @@ export default function Create({
                                     <label className="block text-sm font-medium text-slate-700 mb-1">
                                         Status <span className="text-red-500">*</span>
                                     </label>
-                                    <select
-                                        value={data.status}
-                                        onChange={(e) =>
-                                            setData({ ...data, status: e.target.value })
+                                    <ComboSelect
+                                        value={data.status !== undefined && data.status !== null ? String(data.status) : ''}
+                                        onChange={(val) =>
+                                            setData({ ...data, status: val ?? 'active' })
                                         }
-                                        className="w-full px-3.5 py-2 text-sm bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition-all text-slate-900"
-                                    >
-                                        <option value="active">Active</option>
-                                        <option value="inactive">Inactive</option>
-                                    </select>
+                                        items={[
+                                            { value: 'active', label: 'Active' },
+                                            { value: 'inactive', label: 'Inactive' },
+                                        ]}
+                                        clearable={false}
+                                    />
                                 </div>
                             </div>
 
@@ -419,44 +421,40 @@ export default function Create({
                                             <label className="block text-xs font-medium text-slate-600 mb-1">
                                                 Fee Type
                                             </label>
-                                            <select
-                                                value={fee.fee_type_id}
-                                                onChange={(e) =>
-                                                    updateFeeStructure(index, 'fee_type_id', e.target.value)
+                                            <ComboSelect
+                                                value={fee.fee_type_id !== undefined && fee.fee_type_id !== null ? String(fee.fee_type_id) : ''}
+                                                onChange={(val) =>
+                                                    updateFeeStructure(index, 'fee_type_id', val ?? '')
                                                 }
-                                                className="w-full px-3 py-1.5 text-xs bg-white border border-slate-200 rounded-lg focus:ring-1 focus:ring-emerald-500 focus:border-emerald-500 text-slate-900"
-                                            >
-                                                <option value="">Select Fee Type</option>
-                                                {feeTypes.map((ft) => (
-                                                    <option key={ft.id} value={ft.id}>
-                                                        {ft.name} ({ft.frequency})
-                                                    </option>
-                                                ))}
-                                            </select>
+                                                items={feeTypes.map((ft) => ({
+                                                    value: String(ft.id),
+                                                    label: `${ft.name} (${ft.frequency})`,
+                                                }))}
+                                                placeholder="Select Fee Type"
+                                                size="sm"
+                                            />
                                         </div>
 
                                         <div className="sm:col-span-4">
                                             <label className="block text-xs font-medium text-slate-600 mb-1">
                                                 Academic Year
                                             </label>
-                                            <select
-                                                value={fee.academic_year_id}
-                                                onChange={(e) =>
+                                            <ComboSelect
+                                                value={fee.academic_year_id !== undefined && fee.academic_year_id !== null ? String(fee.academic_year_id) : ''}
+                                                onChange={(val) =>
                                                     updateFeeStructure(
                                                         index,
                                                         'academic_year_id',
-                                                        e.target.value
+                                                        val ?? ''
                                                     )
                                                 }
-                                                className="w-full px-3 py-1.5 text-xs bg-white border border-slate-200 rounded-lg focus:ring-1 focus:ring-emerald-500 focus:border-emerald-500 text-slate-900"
-                                            >
-                                                <option value="">Select Academic Year</option>
-                                                {academicYears.map((ay) => (
-                                                    <option key={ay.id} value={ay.id}>
-                                                        {ay.name || ay.year}
-                                                    </option>
-                                                ))}
-                                            </select>
+                                                items={academicYears.map((ay) => ({
+                                                    value: String(ay.id),
+                                                    label: String(ay.name || ay.year),
+                                                }))}
+                                                placeholder="Select Academic Year"
+                                                size="sm"
+                                            />
                                         </div>
 
                                         <div className="sm:col-span-3">

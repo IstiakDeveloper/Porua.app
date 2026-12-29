@@ -12,6 +12,7 @@ import {
     FileSpreadsheet
 } from 'lucide-react';
 import FormPageHeader from '@/Components/FormPageHeader';
+import ComboSelect from '@/Components/ComboSelect';
 import { useInstitute } from '@/hooks/useInstitute';
 import { formatWhen } from '@/utils/datetime';
 
@@ -223,18 +224,19 @@ export default function ResultDetail({ student, result, marks = [], pending_subj
                     >
                         <p className="text-xs font-semibold text-slate-800">Ask for a recheck</p>
                         <div className="flex flex-col sm:flex-row gap-2">
-                            <select
-                                value={subjectId}
-                                onChange={(event) => setSubjectId(event.target.value)}
-                                className="rounded-lg border border-slate-200 px-3 py-2 text-xs"
-                            >
-                                {marks.filter((mark) => mark.subject_id).map((mark) => (
-                                    <option key={mark.id} value={mark.subject_id}>
-                                        {mark.subject_name}
-                                        {pending_subject_ids.includes(Number(mark.subject_id)) ? ' (pending)' : ''}
-                                    </option>
-                                ))}
-                            </select>
+                            <ComboSelect
+                                size="sm"
+                                value={subjectId !== undefined && subjectId !== null ? String(subjectId) : ''}
+                                onChange={(val) => setSubjectId(val ?? '')}
+                                clearable={false}
+                                className="sm:w-56"
+                                items={marks
+                                    .filter((mark) => mark.subject_id)
+                                    .map((mark) => ({
+                                        value: String(mark.subject_id),
+                                        label: `${mark.subject_name}${pending_subject_ids.includes(Number(mark.subject_id)) ? ' (pending)' : ''}`,
+                                    }))}
+                            />
                             <input
                                 required
                                 minLength={10}

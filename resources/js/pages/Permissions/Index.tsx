@@ -6,6 +6,7 @@ import Badge from '@/Components/Badge';
 import Modal from '@/Components/Modal';
 import DeleteModal from '@/Components/DeleteModal';
 import Input from '@/Components/Input';
+import ComboSelect from '@/Components/ComboSelect';
 import {
     RefreshCw,
     Trash2,
@@ -272,17 +273,17 @@ export default function Index({ permissions = [] }: PermissionsIndexProps) {
                         </div>
 
                         <div className="flex items-center gap-2">
-                            <select
-                                value={selectedModule}
-                                onChange={(e) => setSelectedModule(e.target.value)}
-                                className="text-xs px-3 py-2 border border-gray-200 rounded-lg bg-white focus:ring-2 focus:ring-emerald-200 focus:border-emerald-500"
-                            >
-                                {modules.map((mod) => (
-                                    <option key={mod} value={mod}>
-                                        {mod === 'all' ? 'All Functional Modules' : mod}
-                                    </option>
-                                ))}
-                            </select>
+                            <ComboSelect
+                                value={selectedModule !== undefined && selectedModule !== null ? String(selectedModule) : ''}
+                                onChange={(val) => setSelectedModule(val ?? 'all')}
+                                items={modules.map((mod) => ({
+                                    value: String(mod),
+                                    label: mod === 'all' ? 'All Functional Modules' : mod,
+                                }))}
+                                size="sm"
+                                clearable={false}
+                                className="w-52"
+                            />
 
                             {(searchTerm || selectedModule !== 'all') && (
                                 <button

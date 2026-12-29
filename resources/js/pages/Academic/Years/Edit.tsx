@@ -3,6 +3,7 @@ import { Head, router } from '@inertiajs/react';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import Button from '@/Components/Button';
 import Input from '@/Components/Input';
+import ComboSelect from '@/Components/ComboSelect';
 import { ArrowLeft, Save, Calendar, Trash2 } from 'lucide-react';
 
 interface AcademicYear {
@@ -133,15 +134,16 @@ export default function Edit({ year }: EditProps) {
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                             <div>
                                 <label className="block text-sm font-medium text-gray-700 mb-2">Status</label>
-                                <select
-                                    value={data.status}
-                                    onChange={(e) => setData({ ...data, status: e.target.value })}
-                                    className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                                >
-                                    <option value="upcoming">Upcoming</option>
-                                    <option value="active">Active</option>
-                                    <option value="completed">Completed</option>
-                                </select>
+                                <ComboSelect
+                                    value={data.status !== undefined && data.status !== null ? String(data.status) : ''}
+                                    onChange={(val) => setData({ ...data, status: val ?? '' })}
+                                    clearable={false}
+                                    items={[
+                                        { value: 'upcoming', label: 'Upcoming' },
+                                        { value: 'active', label: 'Active' },
+                                        { value: 'completed', label: 'Completed' },
+                                    ]}
+                                />
                             </div>
 
                             <div className="flex items-center pt-7">

@@ -2,6 +2,7 @@ import { Head, useForm, usePage } from '@inertiajs/react';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import Card from '@/Components/Card';
 import Button from '@/Components/Button';
+import ComboSelect from '@/Components/ComboSelect';
 import { Save, GraduationCap, Clock, Calendar, AlertCircle } from 'lucide-react';
 
 interface Props {
@@ -94,17 +95,18 @@ export default function Academic({ settings }: Props) {
                                     <Calendar className="h-4 w-4" />
                                     Academic Year Start Month
                                 </label>
-                                <select
-                                    value={getSetting('academic_year_start_month')}
-                                    onChange={(e) => updateSetting('academic_year_start_month', e.target.value)}
-                                    className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                                >
-                                    {months.map(month => (
-                                        <option key={month.value} value={month.value}>
-                                            {month.label}
-                                        </option>
-                                    ))}
-                                </select>
+                                <ComboSelect
+                                    value={(() => {
+                                        const val = getSetting('academic_year_start_month');
+                                        return val !== undefined && val !== null ? String(val) : '';
+                                    })()}
+                                    onChange={(val) => updateSetting('academic_year_start_month', val ?? '')}
+                                    items={months.map(month => ({
+                                        value: String(month.value),
+                                        label: month.label,
+                                    }))}
+                                    clearable={false}
+                                />
                                 <p className="text-sm text-gray-500 mt-1">The month when the academic year begins</p>
                                 {errors['settings.0.value'] && (
                                     <p className="text-red-500 text-sm mt-1">{errors['settings.0.value']}</p>

@@ -5,6 +5,7 @@ import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import Button from '@/Components/Button';
 import FormPageHeader from '@/Components/FormPageHeader';
 import FormCard from '@/Components/FormCard';
+import ComboSelect from '@/Components/ComboSelect';
 import {
     ArrowLeft,
     Save,
@@ -493,17 +494,13 @@ export default function Edit({ student, academicYears, classes, sections: initia
                                         <label className="block text-xs font-medium text-slate-700 mb-1">
                                             Academic Year <span className="text-red-500">*</span>
                                         </label>
-                                        <select
-                                            value={data.academic_year_id}
-                                            onChange={(e) => setData({ ...data, academic_year_id: e.target.value })}
-                                            className="w-full text-xs py-2 px-3 border border-slate-200 rounded-lg focus:ring-2 focus:ring-indigo-100 focus:border-indigo-400 bg-white"
+                                        <ComboSelect
+                                            value={data.academic_year_id !== undefined && data.academic_year_id !== null ? String(data.academic_year_id) : ''}
+                                            onChange={(val) => setData({ ...data, academic_year_id: val ?? '' })}
+                                            items={academicYears.map(year => ({ value: String(year.id), label: year.name }))}
+                                            placeholder="Select Year"
                                             required
-                                        >
-                                            <option value="">Select Year</option>
-                                            {academicYears.map(year => (
-                                                <option key={year.id} value={year.id}>{year.name}</option>
-                                            ))}
-                                        </select>
+                                        />
                                         {errors.academic_year_id && <p className="text-red-600 text-[11px] mt-0.5">{errors.academic_year_id}</p>}
                                     </div>
 
@@ -511,17 +508,13 @@ export default function Edit({ student, academicYears, classes, sections: initia
                                         <label className="block text-xs font-medium text-slate-700 mb-1">
                                             Class <span className="text-red-500">*</span>
                                         </label>
-                                        <select
-                                            value={data.class_id}
-                                            onChange={(e) => setData({ ...data, class_id: e.target.value, section_id: '' })}
-                                            className="w-full text-xs py-2 px-3 border border-slate-200 rounded-lg focus:ring-2 focus:ring-indigo-100 focus:border-indigo-400 bg-white"
+                                        <ComboSelect
+                                            value={data.class_id !== undefined && data.class_id !== null ? String(data.class_id) : ''}
+                                            onChange={(val) => setData({ ...data, class_id: val ?? '', section_id: '' })}
+                                            items={classes.map(cls => ({ value: String(cls.id), label: cls.name }))}
+                                            placeholder="Select Class"
                                             required
-                                        >
-                                            <option value="">Select Class</option>
-                                            {classes.map(cls => (
-                                                <option key={cls.id} value={cls.id}>{cls.name}</option>
-                                            ))}
-                                        </select>
+                                        />
                                         {errors.class_id && <p className="text-red-600 text-[11px] mt-0.5">{errors.class_id}</p>}
                                     </div>
 
@@ -529,17 +522,13 @@ export default function Edit({ student, academicYears, classes, sections: initia
                                         <label className="block text-xs font-medium text-slate-700 mb-1">
                                             Section <span className="text-red-500">*</span>
                                         </label>
-                                        <select
-                                            value={data.section_id}
-                                            onChange={(e) => setData({ ...data, section_id: e.target.value })}
-                                            className="w-full text-xs py-2 px-3 border border-slate-200 rounded-lg focus:ring-2 focus:ring-indigo-100 focus:border-indigo-400 bg-white"
+                                        <ComboSelect
+                                            value={data.section_id !== undefined && data.section_id !== null ? String(data.section_id) : ''}
+                                            onChange={(val) => setData({ ...data, section_id: val ?? '' })}
+                                            items={sections.map(section => ({ value: String(section.id), label: section.name }))}
+                                            placeholder="Select Section"
                                             required
-                                        >
-                                            <option value="">Select Section</option>
-                                            {sections.map(section => (
-                                                <option key={section.id} value={section.id}>{section.name}</option>
-                                            ))}
-                                        </select>
+                                        />
                                         {errors.section_id && <p className="text-red-600 text-[11px] mt-0.5">{errors.section_id}</p>}
                                     </div>
 
@@ -547,17 +536,18 @@ export default function Edit({ student, academicYears, classes, sections: initia
                                         <label className="block text-xs font-medium text-slate-700 mb-1">
                                             Student Status <span className="text-red-500">*</span>
                                         </label>
-                                        <select
-                                            value={data.status}
-                                            onChange={(e) => setData({ ...data, status: e.target.value })}
-                                            className="w-full text-xs py-2 px-3 border border-slate-200 rounded-lg focus:ring-2 focus:ring-indigo-100 focus:border-indigo-400 bg-white"
-                                        >
-                                            <option value="active">Active</option>
-                                            <option value="passed">Passed</option>
-                                            <option value="transferred">Transferred</option>
-                                            <option value="dropped">Dropped</option>
-                                            <option value="suspended">Suspended</option>
-                                        </select>
+                                        <ComboSelect
+                                            value={data.status !== undefined && data.status !== null ? String(data.status) : ''}
+                                            onChange={(val) => setData({ ...data, status: val ?? 'active' })}
+                                            items={[
+                                                { value: 'active', label: 'Active' },
+                                                { value: 'passed', label: 'Passed' },
+                                                { value: 'transferred', label: 'Transferred' },
+                                                { value: 'dropped', label: 'Dropped' },
+                                                { value: 'suspended', label: 'Suspended' },
+                                            ]}
+                                            clearable={false}
+                                        />
                                     </div>
                                 </div>
                             </FormCard>
@@ -676,29 +666,26 @@ export default function Edit({ student, academicYears, classes, sections: initia
 
                                     <div>
                                         <label className="block text-xs font-medium text-slate-700 mb-1">Gender</label>
-                                        <select
-                                            value={data.gender}
-                                            onChange={(e) => setData({ ...data, gender: e.target.value })}
-                                            className="w-full text-xs py-2 px-3 border border-slate-200 rounded-lg focus:ring-2 focus:ring-indigo-100 focus:border-indigo-400 bg-white"
-                                        >
-                                            <option value="male">Male</option>
-                                            <option value="female">Female</option>
-                                            <option value="other">Other</option>
-                                        </select>
+                                        <ComboSelect
+                                            value={data.gender !== undefined && data.gender !== null ? String(data.gender) : ''}
+                                            onChange={(val) => setData({ ...data, gender: val ?? 'male' })}
+                                            items={[
+                                                { value: 'male', label: 'Male' },
+                                                { value: 'female', label: 'Female' },
+                                                { value: 'other', label: 'Other' },
+                                            ]}
+                                            clearable={false}
+                                        />
                                     </div>
 
                                     <div>
                                         <label className="block text-xs font-medium text-slate-700 mb-1">Blood Group</label>
-                                        <select
-                                            value={data.blood_group}
-                                            onChange={(e) => setData({ ...data, blood_group: e.target.value })}
-                                            className="w-full text-xs py-2 px-3 border border-slate-200 rounded-lg focus:ring-2 focus:ring-indigo-100 focus:border-indigo-400 bg-white"
-                                        >
-                                            <option value="">Select Blood Group</option>
-                                            {['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'].map(bg => (
-                                                <option key={bg} value={bg}>{bg}</option>
-                                            ))}
-                                        </select>
+                                        <ComboSelect
+                                            value={data.blood_group !== undefined && data.blood_group !== null ? String(data.blood_group) : ''}
+                                            onChange={(val) => setData({ ...data, blood_group: val ?? '' })}
+                                            items={['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'].map(bg => ({ value: bg, label: bg }))}
+                                            placeholder="Select Blood Group"
+                                        />
                                     </div>
 
                                     <div>
@@ -713,17 +700,18 @@ export default function Edit({ student, academicYears, classes, sections: initia
 
                                     <div>
                                         <label className="block text-xs font-medium text-slate-700 mb-1">Religion</label>
-                                        <select
-                                            value={data.religion}
-                                            onChange={(e) => setData({ ...data, religion: e.target.value })}
-                                            className="w-full text-xs py-2 px-3 border border-slate-200 rounded-lg focus:ring-2 focus:ring-indigo-100 focus:border-indigo-400 bg-white"
-                                        >
-                                            <option value="Islam">Islam</option>
-                                            <option value="Hinduism">Hinduism</option>
-                                            <option value="Buddhism">Buddhism</option>
-                                            <option value="Christianity">Christianity</option>
-                                            <option value="Other">Other</option>
-                                        </select>
+                                        <ComboSelect
+                                            value={data.religion !== undefined && data.religion !== null ? String(data.religion) : ''}
+                                            onChange={(val) => setData({ ...data, religion: val ?? 'Islam' })}
+                                            items={[
+                                                { value: 'Islam', label: 'Islam' },
+                                                { value: 'Hinduism', label: 'Hinduism' },
+                                                { value: 'Buddhism', label: 'Buddhism' },
+                                                { value: 'Christianity', label: 'Christianity' },
+                                                { value: 'Other', label: 'Other' },
+                                            ]}
+                                            clearable={false}
+                                        />
                                     </div>
 
                                     <div>
@@ -802,35 +790,32 @@ export default function Edit({ student, academicYears, classes, sections: initia
                                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
                                     <div>
                                         <label className="block text-xs font-medium text-slate-700 mb-1">Division</label>
-                                        <select
-                                            value={data.present_address_division}
-                                            onChange={(e) => setData({ ...data, present_address_division: e.target.value })}
-                                            className="w-full text-xs py-2 px-3 border border-slate-200 rounded-lg focus:ring-2 focus:ring-indigo-100 focus:border-indigo-400 bg-white"
-                                        >
-                                            {addressData.divisions.map(div => <option key={div} value={div}>{div}</option>)}
-                                        </select>
+                                        <ComboSelect
+                                            value={data.present_address_division !== undefined && data.present_address_division !== null ? String(data.present_address_division) : ''}
+                                            onChange={(val) => setData({ ...data, present_address_division: val ?? '' })}
+                                            items={addressData.divisions.map(div => ({ value: div, label: div }))}
+                                            clearable={false}
+                                        />
                                     </div>
 
                                     <div>
                                         <label className="block text-xs font-medium text-slate-700 mb-1">District</label>
-                                        <select
-                                            value={data.present_address_district}
-                                            onChange={(e) => setData({ ...data, present_address_district: e.target.value })}
-                                            className="w-full text-xs py-2 px-3 border border-slate-200 rounded-lg focus:ring-2 focus:ring-indigo-100 focus:border-indigo-400 bg-white"
-                                        >
-                                            {presentDistricts.map(dist => <option key={dist} value={dist}>{dist}</option>)}
-                                        </select>
+                                        <ComboSelect
+                                            value={data.present_address_district !== undefined && data.present_address_district !== null ? String(data.present_address_district) : ''}
+                                            onChange={(val) => setData({ ...data, present_address_district: val ?? '' })}
+                                            items={presentDistricts.map(dist => ({ value: dist, label: dist }))}
+                                            clearable={false}
+                                        />
                                     </div>
 
                                     <div>
                                         <label className="block text-xs font-medium text-slate-700 mb-1">Upazila / Thana</label>
-                                        <select
-                                            value={data.present_address_upazila}
-                                            onChange={(e) => setData({ ...data, present_address_upazila: e.target.value })}
-                                            className="w-full text-xs py-2 px-3 border border-slate-200 rounded-lg focus:ring-2 focus:ring-indigo-100 focus:border-indigo-400 bg-white"
-                                        >
-                                            {presentUpazilas.map(upz => <option key={upz} value={upz}>{upz}</option>)}
-                                        </select>
+                                        <ComboSelect
+                                            value={data.present_address_upazila !== undefined && data.present_address_upazila !== null ? String(data.present_address_upazila) : ''}
+                                            onChange={(val) => setData({ ...data, present_address_upazila: val ?? '' })}
+                                            items={presentUpazilas.map(upz => ({ value: upz, label: upz }))}
+                                            clearable={false}
+                                        />
                                     </div>
 
                                     <div className="sm:col-span-3">
@@ -863,38 +848,35 @@ export default function Edit({ student, academicYears, classes, sections: initia
                                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
                                     <div>
                                         <label className="block text-xs font-medium text-slate-700 mb-1">Division</label>
-                                        <select
+                                        <ComboSelect
                                             disabled={sameAsPresentAddress}
-                                            value={data.permanent_address_division}
-                                            onChange={(e) => setData({ ...data, permanent_address_division: e.target.value })}
-                                            className="w-full text-xs py-2 px-3 border border-slate-200 rounded-lg focus:ring-2 focus:ring-indigo-100 focus:border-indigo-400 bg-white disabled:bg-slate-50"
-                                        >
-                                            {addressData.divisions.map(div => <option key={div} value={div}>{div}</option>)}
-                                        </select>
+                                            value={data.permanent_address_division !== undefined && data.permanent_address_division !== null ? String(data.permanent_address_division) : ''}
+                                            onChange={(val) => setData({ ...data, permanent_address_division: val ?? '' })}
+                                            items={addressData.divisions.map(div => ({ value: div, label: div }))}
+                                            clearable={false}
+                                        />
                                     </div>
 
                                     <div>
                                         <label className="block text-xs font-medium text-slate-700 mb-1">District</label>
-                                        <select
+                                        <ComboSelect
                                             disabled={sameAsPresentAddress}
-                                            value={data.permanent_address_district}
-                                            onChange={(e) => setData({ ...data, permanent_address_district: e.target.value })}
-                                            className="w-full text-xs py-2 px-3 border border-slate-200 rounded-lg focus:ring-2 focus:ring-indigo-100 focus:border-indigo-400 bg-white disabled:bg-slate-50"
-                                        >
-                                            {permanentDistricts.map(dist => <option key={dist} value={dist}>{dist}</option>)}
-                                        </select>
+                                            value={data.permanent_address_district !== undefined && data.permanent_address_district !== null ? String(data.permanent_address_district) : ''}
+                                            onChange={(val) => setData({ ...data, permanent_address_district: val ?? '' })}
+                                            items={permanentDistricts.map(dist => ({ value: dist, label: dist }))}
+                                            clearable={false}
+                                        />
                                     </div>
 
                                     <div>
                                         <label className="block text-xs font-medium text-slate-700 mb-1">Upazila / Thana</label>
-                                        <select
+                                        <ComboSelect
                                             disabled={sameAsPresentAddress}
-                                            value={data.permanent_address_upazila}
-                                            onChange={(e) => setData({ ...data, permanent_address_upazila: e.target.value })}
-                                            className="w-full text-xs py-2 px-3 border border-slate-200 rounded-lg focus:ring-2 focus:ring-indigo-100 focus:border-indigo-400 bg-white disabled:bg-slate-50"
-                                        >
-                                            {permanentUpazilas.map(upz => <option key={upz} value={upz}>{upz}</option>)}
-                                        </select>
+                                            value={data.permanent_address_upazila !== undefined && data.permanent_address_upazila !== null ? String(data.permanent_address_upazila) : ''}
+                                            onChange={(val) => setData({ ...data, permanent_address_upazila: val ?? '' })}
+                                            items={permanentUpazilas.map(upz => ({ value: upz, label: upz }))}
+                                            clearable={false}
+                                        />
                                     </div>
 
                                     <div className="sm:col-span-3">

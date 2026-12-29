@@ -6,6 +6,7 @@ import DeleteModal from '@/Components/DeleteModal';
 import IndexPagination from '@/Components/IndexPagination';
 import FormPageHeader from '@/Components/FormPageHeader';
 import StatusChangeModal, { StatusTarget } from '@/Components/StatusChangeModal';
+import ComboSelect from '@/Components/ComboSelect';
 import { usePermission } from '@/hooks/usePermission';
 import {
     Plus,
@@ -223,52 +224,54 @@ export default function Index({
                         </div>
 
                         <div className="grid grid-cols-2 sm:flex items-center gap-2">
-                            <select
-                                value={academicYearId}
-                                onChange={(e) => {
-                                    setAcademicYearId(e.target.value);
-                                    applyFilters({ academic_year_id: e.target.value });
+                            <ComboSelect
+                                value={academicYearId !== undefined && academicYearId !== null ? String(academicYearId) : ''}
+                                onChange={(val) => {
+                                    const next = val ?? '';
+                                    setAcademicYearId(next);
+                                    applyFilters({ academic_year_id: next });
                                 }}
-                                className="col-span-2 text-xs sm:text-sm px-3 py-2 border border-slate-200 rounded-xl sm:w-40 bg-slate-50 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500"
-                            >
-                                <option value="">All Sessions</option>
-                                {academicYears.map((year) => (
-                                    <option key={year.id} value={year.id}>
-                                        {year.name}
-                                        {year.is_current ? ' (Current)' : ''}
-                                    </option>
-                                ))}
-                            </select>
-                            <select
-                                value={classId}
-                                onChange={(e) => {
-                                    setClassId(e.target.value);
-                                    applyFilters({ class_id: e.target.value });
+                                items={academicYears.map((year) => ({
+                                    value: String(year.id),
+                                    label: `${year.name}${year.is_current ? ' (Current)' : ''}`,
+                                }))}
+                                placeholder="All Sessions"
+                                size="sm"
+                                className="col-span-2 sm:w-44"
+                            />
+                            <ComboSelect
+                                value={classId !== undefined && classId !== null ? String(classId) : ''}
+                                onChange={(val) => {
+                                    const next = val ?? '';
+                                    setClassId(next);
+                                    applyFilters({ class_id: next });
                                 }}
-                                className="text-xs sm:text-sm px-3 py-2 border border-slate-200 rounded-xl sm:w-36 bg-slate-50 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500"
-                            >
-                                <option value="">All Classes</option>
-                                {classes.map((c) => (
-                                    <option key={c.id} value={c.id}>
-                                        {c.name}
-                                    </option>
-                                ))}
-                            </select>
-                            <select
-                                value={status}
-                                onChange={(e) => {
-                                    setStatus(e.target.value);
-                                    applyFilters({ status: e.target.value });
+                                items={classes.map((c) => ({
+                                    value: String(c.id),
+                                    label: c.name,
+                                }))}
+                                placeholder="All Classes"
+                                size="sm"
+                                className="sm:w-36"
+                            />
+                            <ComboSelect
+                                value={status !== undefined && status !== null ? String(status) : ''}
+                                onChange={(val) => {
+                                    const next = val ?? '';
+                                    setStatus(next);
+                                    applyFilters({ status: next });
                                 }}
-                                className="text-xs sm:text-sm px-3 py-2 border border-slate-200 rounded-xl sm:w-36 bg-slate-50 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500"
-                            >
-                                <option value="">All Status</option>
-                                <option value="active">Active</option>
-                                <option value="transferred">Transferred</option>
-                                <option value="dropped">Dropped</option>
-                                <option value="suspended">Inactive</option>
-                                <option value="passed">Passed</option>
-                            </select>
+                                items={[
+                                    { value: 'active', label: 'Active' },
+                                    { value: 'transferred', label: 'Transferred' },
+                                    { value: 'dropped', label: 'Dropped' },
+                                    { value: 'suspended', label: 'Inactive' },
+                                    { value: 'passed', label: 'Passed' },
+                                ]}
+                                placeholder="All Status"
+                                size="sm"
+                                className="sm:w-36"
+                            />
                         </div>
 
                         <div className="flex items-center gap-2">

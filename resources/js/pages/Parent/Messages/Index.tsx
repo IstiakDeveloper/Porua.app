@@ -2,6 +2,7 @@ import React, { FormEvent, useMemo, useState } from 'react';
 import { Head, Link, useForm } from '@inertiajs/react';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import ParentPage from '@/Components/Parent/ParentPage';
+import ComboSelect from '@/Components/ComboSelect';
 import { route } from '@/Components/Parent/route';
 import {
     MessageSquare,
@@ -141,22 +142,22 @@ export default function Index({ inbox = [], sent = [], unreadCount = 0, contacts
                                         <label className="block text-xs font-semibold text-slate-700 mb-1">
                                             Related Student
                                         </label>
-                                        <select
-                                            className="w-full text-xs px-3 py-2 border border-slate-200 rounded-lg focus:ring-2 focus:ring-indigo-100 focus:border-indigo-400 bg-white"
-                                            value={studentId}
-                                            onChange={(event) => {
-                                                const next = contacts.find((item) => String(item.student_id) === event.target.value);
-                                                setStudentId(event.target.value);
+                                        <ComboSelect
+                                            size="sm"
+                                            clearable={false}
+                                            value={studentId !== undefined && studentId !== null ? String(studentId) : ''}
+                                            onChange={(val) => {
+                                                const nextVal = val ?? '';
+                                                const next = contacts.find((item) => String(item.student_id) === nextVal);
+                                                setStudentId(nextVal);
                                                 const nextId = next?.teacher?.id || next?.office?.id;
                                                 if (nextId) setData('receiver_id', String(nextId));
                                             }}
-                                        >
-                                            {contacts.map((item) => (
-                                                <option key={item.student_id} value={item.student_id}>
-                                                    {item.student_name}
-                                                </option>
-                                            ))}
-                                        </select>
+                                            items={contacts.map((item) => ({
+                                                value: String(item.student_id),
+                                                label: item.student_name,
+                                            }))}
+                                        />
                                     </div>
                                 )}
 
@@ -165,18 +166,17 @@ export default function Index({ inbox = [], sent = [], unreadCount = 0, contacts
                                         Recipient <span className="text-rose-500">*</span>
                                     </label>
                                     {choices.length > 0 ? (
-                                        <select
-                                            className="w-full text-xs px-3 py-2 border border-slate-200 rounded-lg focus:ring-2 focus:ring-indigo-100 focus:border-indigo-400 bg-white"
-                                            value={data.receiver_id}
-                                            onChange={(event) => setData('receiver_id', event.target.value)}
+                                        <ComboSelect
+                                            size="sm"
                                             required
-                                        >
-                                            {choices.map((choice) => (
-                                                <option key={choice.id} value={choice.id}>
-                                                    {choice.label}
-                                                </option>
-                                            ))}
-                                        </select>
+                                            clearable={false}
+                                            value={data.receiver_id !== undefined && data.receiver_id !== null ? String(data.receiver_id) : ''}
+                                            onChange={(val) => setData('receiver_id', val ?? '')}
+                                            items={choices.map((choice) => ({
+                                                value: String(choice.id),
+                                                label: choice.label,
+                                            }))}
+                                        />
                                     ) : (
                                         <p className="text-xs text-slate-500 py-2">
                                             No designated faculty contact found for this student.

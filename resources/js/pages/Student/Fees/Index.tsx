@@ -17,6 +17,7 @@ import {
     ArrowUpRight
 } from 'lucide-react';
 import FormPageHeader from '@/Components/FormPageHeader';
+import ComboSelect from '@/Components/ComboSelect';
 
 interface Student {
     id: number;
@@ -120,18 +121,18 @@ export default function Index({ student, fees = [], summary, waivers = [], filte
                     ]}
                     actionSlot={
                         <div className="flex items-center gap-2">
-                            <select
-                                value={selectedYear}
-                                onChange={(e) => {
-                                    setSelectedYear(e.target.value);
-                                    handleFilter(selectedStatus, e.target.value);
+                            <ComboSelect
+                                size="sm"
+                                value={selectedYear !== undefined && selectedYear !== null ? String(selectedYear) : ''}
+                                onChange={(val) => {
+                                    const next = val ?? '';
+                                    setSelectedYear(next);
+                                    handleFilter(selectedStatus, next);
                                 }}
-                                className="text-xs font-medium bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 focus:ring-2 focus:ring-indigo-100 focus:border-indigo-400"
-                            >
-                                {years.map(y => (
-                                    <option key={y} value={y.toString()}>{y}</option>
-                                ))}
-                            </select>
+                                clearable={false}
+                                className="w-28 min-w-0"
+                                items={years.map((y) => ({ value: y.toString(), label: String(y) }))}
+                            />
                             <button
                                 type="button"
                                 onClick={() => window.print()}

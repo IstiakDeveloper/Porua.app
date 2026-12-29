@@ -3,6 +3,7 @@ import { Head, router } from '@inertiajs/react';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import Button from '@/Components/Button';
 import FormPageHeader from '@/Components/FormPageHeader';
+import ComboSelect from '@/Components/ComboSelect';
 import {
     Printer,
     FileSpreadsheet,
@@ -198,68 +199,66 @@ export default function Tabulation({ exams, classes, filters, tabulation }: Tabu
                         <label className="block text-[11px] font-semibold text-slate-500 uppercase mb-1">
                             Examination <span className="text-rose-500">*</span>
                         </label>
-                        <select
-                            value={selectedExam}
-                            onChange={(e) => {
-                                const val = e.target.value;
-                                setSelectedExam(val);
-                                if (val && selectedClass) loadTabulation(val, selectedClass, selectedSection);
+                        <ComboSelect
+                            value={selectedExam !== undefined && selectedExam !== null ? String(selectedExam) : ''}
+                            onChange={(val) => {
+                                const next = val ?? '';
+                                setSelectedExam(next);
+                                if (next && selectedClass) loadTabulation(next, selectedClass, selectedSection);
                             }}
-                            className="w-full px-3 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500"
-                        >
-                            <option value="">Select Examination</option>
-                            {exams.map((ex) => (
-                                <option key={ex.id} value={ex.id}>
-                                    {ex.name}
-                                </option>
-                            ))}
-                        </select>
+                            items={exams.map((ex) => ({
+                                value: String(ex.id),
+                                label: ex.name,
+                            }))}
+                            placeholder="Select Examination"
+                            clearable={false}
+                            required
+                            size="sm"
+                        />
                     </div>
 
                     <div>
                         <label className="block text-[11px] font-semibold text-slate-500 uppercase mb-1">
                             Class <span className="text-rose-500">*</span>
                         </label>
-                        <select
-                            value={selectedClass}
-                            onChange={(e) => {
-                                const val = e.target.value;
-                                setSelectedClass(val);
+                        <ComboSelect
+                            value={selectedClass !== undefined && selectedClass !== null ? String(selectedClass) : ''}
+                            onChange={(val) => {
+                                const next = val ?? '';
+                                setSelectedClass(next);
                                 setSelectedSection('');
-                                if (selectedExam && val) loadTabulation(selectedExam, val, '');
+                                if (selectedExam && next) loadTabulation(selectedExam, next, '');
                             }}
-                            className="w-full px-3 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500"
-                        >
-                            <option value="">Select Class</option>
-                            {classes.map((c) => (
-                                <option key={c.id} value={c.id}>
-                                    {c.name}
-                                </option>
-                            ))}
-                        </select>
+                            items={classes.map((c) => ({
+                                value: String(c.id),
+                                label: c.name,
+                            }))}
+                            placeholder="Select Class"
+                            clearable={false}
+                            required
+                            size="sm"
+                        />
                     </div>
 
                     <div>
                         <label className="block text-[11px] font-semibold text-slate-500 uppercase mb-1">
                             Section (Optional)
                         </label>
-                        <select
-                            value={selectedSection}
+                        <ComboSelect
+                            value={selectedSection !== undefined && selectedSection !== null ? String(selectedSection) : ''}
                             disabled={!selectedClass || sections.length === 0}
-                            onChange={(e) => {
-                                const val = e.target.value;
-                                setSelectedSection(val);
-                                if (selectedExam && selectedClass) loadTabulation(selectedExam, selectedClass, val);
+                            onChange={(val) => {
+                                const next = val ?? '';
+                                setSelectedSection(next);
+                                if (selectedExam && selectedClass) loadTabulation(selectedExam, selectedClass, next);
                             }}
-                            className="w-full px-3 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 disabled:opacity-50"
-                        >
-                            <option value="">All Sections</option>
-                            {sections.map((sec) => (
-                                <option key={sec.id} value={sec.id}>
-                                    {sec.name}
-                                </option>
-                            ))}
-                        </select>
+                            items={sections.map((sec) => ({
+                                value: String(sec.id),
+                                label: sec.name,
+                            }))}
+                            placeholder="All Sections"
+                            size="sm"
+                        />
                     </div>
 
                     <div>
@@ -304,18 +303,19 @@ export default function Tabulation({ exams, classes, filters, tabulation }: Tabu
                             </div>
 
                             <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 w-full sm:w-auto">
-                                <select
+                                <ComboSelect
                                     value={sortBy}
-                                    onChange={(e) => {
-                                        const val = e.target.value === 'roll' ? 'roll' : 'rank';
-                                        setSortBy(val);
+                                    onChange={(val) => {
+                                        setSortBy(val === 'roll' ? 'roll' : 'rank');
                                     }}
-                                    aria-label="Sort tabulation rows"
-                                    className="px-3 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500"
-                                >
-                                    <option value="rank">Sort: Rank (Default)</option>
-                                    <option value="roll">Sort: Roll Number</option>
-                                </select>
+                                    items={[
+                                        { value: 'rank', label: 'Sort: Rank (Default)' },
+                                        { value: 'roll', label: 'Sort: Roll Number' },
+                                    ]}
+                                    clearable={false}
+                                    size="sm"
+                                    className="w-full sm:w-48"
+                                />
 
                                 <div className="relative w-full sm:w-64">
                                     <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />

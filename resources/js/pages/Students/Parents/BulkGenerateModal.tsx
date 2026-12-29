@@ -2,6 +2,7 @@ import { bdToday } from '@/utils/datetime';
 import React, { useState, useRef } from 'react';
 import Modal from '@/Components/Modal';
 import Button from '@/Components/Button';
+import ComboSelect from '@/Components/ComboSelect';
 import axios from 'axios';
 import {
     Users,
@@ -340,57 +341,55 @@ export default function BulkGenerateModal({
                                 <label className="block text-[11px] font-medium text-slate-700 mb-1">
                                     Target Class <span className="text-slate-400 font-normal">(Empty for Whole School)</span>
                                 </label>
-                                <select
-                                    value={selectedClassId}
-                                    onChange={(e) => {
-                                        setSelectedClassId(e.target.value);
+                                <ComboSelect
+                                    value={selectedClassId !== undefined && selectedClassId !== null ? String(selectedClassId) : ''}
+                                    onChange={(val) => {
+                                        setSelectedClassId(val ?? '');
                                         setSelectedSectionId('');
                                     }}
-                                    className="w-full text-xs py-1.5 px-2.5 rounded-lg border border-slate-200 focus:ring-2 focus:ring-indigo-100 focus:border-indigo-400 bg-white"
-                                >
-                                    <option value="">All Classes (Whole School)</option>
-                                    {classes.map((c) => (
-                                        <option key={c.id} value={c.id}>
-                                            {c.name}
-                                        </option>
-                                    ))}
-                                </select>
+                                    placeholder="All Classes (Whole School)"
+                                    size="sm"
+                                    items={classes.map((c) => ({
+                                        value: String(c.id),
+                                        label: c.name,
+                                    }))}
+                                />
                             </div>
 
                             <div>
                                 <label className="block text-[11px] font-medium text-slate-700 mb-1">
                                     Target Section <span className="text-slate-400 font-normal">(Optional)</span>
                                 </label>
-                                <select
-                                    value={selectedSectionId}
+                                <ComboSelect
+                                    value={selectedSectionId !== undefined && selectedSectionId !== null ? String(selectedSectionId) : ''}
                                     disabled={!selectedClassId}
-                                    onChange={(e) => setSelectedSectionId(e.target.value)}
-                                    className="w-full text-xs py-1.5 px-2.5 rounded-lg border border-slate-200 focus:ring-2 focus:ring-indigo-100 focus:border-indigo-400 bg-white disabled:bg-slate-50"
-                                >
-                                    <option value="">All Sections</option>
-                                    {classes
-                                        .find((c) => c.id.toString() === selectedClassId)
-                                        ?.sections?.map((sec) => (
-                                            <option key={sec.id} value={sec.id}>
-                                                {sec.name}
-                                            </option>
-                                        ))}
-                                </select>
+                                    onChange={(val) => setSelectedSectionId(val ?? '')}
+                                    placeholder="All Sections"
+                                    size="sm"
+                                    items={(
+                                        classes.find((c) => c.id.toString() === selectedClassId)?.sections ?? []
+                                    ).map((sec) => ({
+                                        value: String(sec.id),
+                                        label: sec.name,
+                                    }))}
+                                />
                             </div>
 
                             <div>
                                 <label className="block text-[11px] font-medium text-slate-700 mb-1">
                                     Guardian Persona Priority
                                 </label>
-                                <select
-                                    value={personaPriority}
-                                    onChange={(e: any) => setPersonaPriority(e.target.value)}
-                                    className="w-full text-xs py-1.5 px-2.5 rounded-lg border border-slate-200 focus:ring-2 focus:ring-indigo-100 focus:border-indigo-400 bg-white"
-                                >
-                                    <option value="father_first">👨 Father First (Fallback: Mother ➔ Guardian)</option>
-                                    <option value="mother_first">👩 Mother First (Fallback: Father ➔ Guardian)</option>
-                                    <option value="guardian_first">👤 Legal Guardian First</option>
-                                </select>
+                                <ComboSelect
+                                    value={personaPriority !== undefined && personaPriority !== null ? String(personaPriority) : ''}
+                                    onChange={(val) => setPersonaPriority((val ?? 'father_first') as any)}
+                                    clearable={false}
+                                    size="sm"
+                                    items={[
+                                        { value: 'father_first', label: '👨 Father First (Fallback: Mother ➔ Guardian)' },
+                                        { value: 'mother_first', label: '👩 Mother First (Fallback: Father ➔ Guardian)' },
+                                        { value: 'guardian_first', label: '👤 Legal Guardian First' },
+                                    ]}
+                                />
                             </div>
 
                             <div>

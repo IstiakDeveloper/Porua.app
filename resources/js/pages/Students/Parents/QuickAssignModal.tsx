@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import Modal from '@/Components/Modal';
 import Button from '@/Components/Button';
+import ComboSelect from '@/Components/ComboSelect';
 import axios from 'axios';
 import {
     Search,
@@ -540,40 +541,36 @@ Portal URL: ${successCredentials.login_url}
                             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                                 <div>
                                     <label className="block text-[11px] font-medium text-slate-600 mb-1">Class Filter</label>
-                                    <select
-                                        value={selectedClassId}
-                                        onChange={(e) => {
-                                            setSelectedClassId(e.target.value);
+                                    <ComboSelect
+                                        size="sm"
+                                        value={selectedClassId !== undefined && selectedClassId !== null ? String(selectedClassId) : ''}
+                                        onChange={(val) => {
+                                            setSelectedClassId(val ?? '');
                                             setSelectedSectionId('');
                                         }}
-                                        className="w-full text-xs py-1.5 px-2.5 rounded-lg border border-slate-200 focus:ring-2 focus:ring-indigo-100 focus:border-indigo-400 bg-white"
-                                    >
-                                        <option value="">All Classes</option>
-                                        {classes.map((c) => (
-                                            <option key={c.id} value={c.id}>
-                                                {c.name}
-                                            </option>
-                                        ))}
-                                    </select>
+                                        placeholder="All Classes"
+                                        items={classes.map((c) => ({
+                                            value: String(c.id),
+                                            label: c.name,
+                                        }))}
+                                    />
                                 </div>
 
                                 {selectedClassId && (
                                     <div>
                                         <label className="block text-[11px] font-medium text-slate-600 mb-1">Section</label>
-                                        <select
-                                            value={selectedSectionId}
-                                            onChange={(e) => setSelectedSectionId(e.target.value)}
-                                            className="w-full text-xs py-1.5 px-2.5 rounded-lg border border-slate-200 focus:ring-2 focus:ring-indigo-100 focus:border-indigo-400 bg-white"
-                                        >
-                                            <option value="">All Sections</option>
-                                            {classes
-                                                .find((c) => c.id.toString() === selectedClassId)
-                                                ?.sections?.map((sec) => (
-                                                    <option key={sec.id} value={sec.id}>
-                                                        {sec.name}
-                                                    </option>
-                                                ))}
-                                        </select>
+                                        <ComboSelect
+                                            size="sm"
+                                            value={selectedSectionId !== undefined && selectedSectionId !== null ? String(selectedSectionId) : ''}
+                                            onChange={(val) => setSelectedSectionId(val ?? '')}
+                                            placeholder="All Sections"
+                                            items={(
+                                                classes.find((c) => c.id.toString() === selectedClassId)?.sections ?? []
+                                            ).map((sec) => ({
+                                                value: String(sec.id),
+                                                label: sec.name,
+                                            }))}
+                                        />
                                     </div>
                                 )}
 

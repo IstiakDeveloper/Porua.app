@@ -1,63 +1,116 @@
-import React, { SelectHTMLAttributes, forwardRef } from 'react';
-import { AlertCircle, ChevronDown } from 'lucide-react';
+import React, { Children, isValidElement, useMemo } from 'react';
+import ComboSelect, { ComboSelectItem } from '@/Components/ComboSelect';
 
 interface SelectOption {
     value: string | number;
     label: string;
 }
 
-interface SelectProps extends SelectHTMLAttributes<HTMLSelectElement> {
+interface SelectProps {
     label?: string;
     error?: string;
     options?: SelectOption[];
+    value?: string | number | null;
+    defaultValue?: string | number;
+    onChange?: (event: React.ChangeEvent<HTMLSelectElement>) => void;
+    onValueChange?: (value: string) => void;
+    placeholder?: string;
+    disabled?: boolean;
+    required?: boolean;
+    id?: string;
+    name?: string;
+    className?: string;
+    children?: React.ReactNode;
 }
 
-const Select = forwardRef<HTMLSelectElement, SelectProps>(
-    ({ label, error, options, children, className = '', ...props }, ref) => {
-        return (
-            <div className="w-full">
-                {label && (
-                    <label className="block text-sm font-medium text-gray-700 mb-1">
-                        {label}
-                        {props.required && <span className="text-red-500 ml-1">*</span>}
-                    </label>
-                )}
-                <div className="relative">
-                    <select
-                        ref={ref}
-                        className={`w-full px-4 py-2 border rounded-lg appearance-none bg-white transition-colors focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:bg-gray-100 disabled:cursor-not-allowed ${
-                            error
-                                ? 'border-red-500 focus:ring-red-500'
-                                : 'border-gray-300'
-                        } ${className}`}
-                        {...props}
-                    >
-                        {children ? (
-                            children
-                        ) : (
-                            <>
-                                <option value="">Select...</option>
-                                {options?.map((option) => (
-                                    <option key={option.value} value={option.value}>
-                                        {option.label}
-                                    </option>
-                                ))}
-                            </>
-                        )}
-                    </select>
-                    <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400 pointer-events-none" />
-                </div>
-                {error && (
-                    <p className="mt-1 text-sm text-red-600 flex items-center gap-1">
-                        <AlertCircle className="w-4 h-4" />
-                        {error}
-                    </p>
-                )}
-            </div>
-        );
-    }
-);
+export default function Select({
+    label,
+    error,
+    options,
+    value,
+    defaultValue,
+    onChange,
+    onValueChange,
+    placeholder = 'Select...',
+    disabled = false,
+    required = false,
+    id,
+    name,
+    className,
+    children,
+}: SelectProps) {
+    const { items, derivedPlaceholder } = useMemo(() => {
+        if (options && options.length > 0) {
+            return {
+                items: options.map((opt) => ({
+                    value: String(opt.value),
+                    label: String(opt.label),
+                })),
+                derivedPlaceholder: placeholder,
+            };
+        }
 
-Select.displayName = 'Select';
+        const extracted: ComboSelectItem[] = [];
+        let emptyPlaceholder = placeholder;
 
-export default Select;
+        const walk = (nodes: React.ReactNode) => {
+            Children.forEach(nodes, (child) => {
+                if (!isValidElement(child)) return;
+                const props = child.props as {
+                    value?: string | number;
+                    disabled?: boolean;
+                    children?: React.ReactNode;
+                };
+                if (child.type === 'option') {
+                    const optVal = props.value !== undefined ? String(props.value) : '';
+                    const optLabel =
+                        typeof props.children === 'string' || typeof props.children === 'number'
+                            ? String(props.children)
+                            : optVal;
+                    if (optVal === '') {
+                        emptyPlaceholder = optLabel || emptyPlaceholder;
+                    } else {
+                        extracted.push({
+                            value: optVal,
+                            label: optLabel,
+                            disabled: Boolean(props.disabled),
+                        });
+                    }
+                } else if (props.children) {
+                    walk(props.children);
+                }
+            });
+        };
+
+        walk(children);
+        return { items: extracted, derivedPlaceholder: emptyPlaceholder };
+    }, [options, children, placeholder]);
+
+    const currentVal = value !== undefined && value !== null ? String(value) : defaultValue !== undefined ? String(defaultValue) : '';
+
+    return (
+        <ComboSelect
+            id={id}
+            name={name}
+            label={label}
+            error={error}
+            required={required}
+            disabled={disabled}
+            clearable={!required}
+            placeholder={derivedPlaceholder}
+            className={className}
+            items={items}
+            value={currentVal}
+            onChange={(next) => {
+                const nextVal = next ?? '';
+                onValueChange?.(nextVal);
+                if (onChange) {
+                    onChange({
+                        target: { value: nextVal, name: name ?? '' },
+                        currentTarget: { value: nextVal, name: name ?? '' },
+                    } as React.ChangeEvent<HTMLSelectElement>);
+                }
+            }}
+        />
+    );
+}

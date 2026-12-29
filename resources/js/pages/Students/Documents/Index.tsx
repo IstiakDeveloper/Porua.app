@@ -5,6 +5,7 @@ import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import Button from '@/Components/Button';
 import FormPageHeader from '@/Components/FormPageHeader';
 import DeleteModal from '@/Components/DeleteModal';
+import ComboSelect from '@/Components/ComboSelect';
 import {
     Plus,
     Upload,
@@ -442,16 +443,16 @@ export default function Index({ student, documents = [] }: IndexProps) {
                                 <label className="block text-xs font-semibold text-slate-700 mb-1.5">
                                     Document Category <span className="text-rose-500">*</span>
                                 </label>
-                                <select
-                                    value={formData.document_type}
-                                    onChange={(e) => setFormData({ ...formData, document_type: e.target.value })}
-                                    className="w-full text-xs px-3 py-2 border border-slate-200 rounded-lg focus:ring-2 focus:ring-indigo-100 focus:border-indigo-400 bg-white"
+                                <ComboSelect
+                                    value={formData.document_type !== undefined && formData.document_type !== null ? String(formData.document_type) : ''}
+                                    onChange={(val) => setFormData({ ...formData, document_type: val ?? '' })}
                                     required
-                                >
-                                    {documentTypes.map(type => (
-                                        <option key={type.value} value={type.value}>{type.label}</option>
-                                    ))}
-                                </select>
+                                    clearable={false}
+                                    items={documentTypes.map((type) => ({
+                                        value: String(type.value),
+                                        label: type.label,
+                                    }))}
+                                />
                                 {errors.document_type && <p className="text-rose-600 text-[11px] mt-1">{errors.document_type}</p>}
                             </div>
 

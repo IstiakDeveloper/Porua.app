@@ -6,6 +6,7 @@ import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import Card from '@/Components/Card';
 import Button from '@/Components/Button';
 import Modal from '@/Components/Modal';
+import ComboSelect from '@/Components/ComboSelect';
 import { formatAmount } from '@/lib/formatCurrency';
 import {
     DollarSign,
@@ -285,54 +286,45 @@ export default function Index({
                             <label className="block text-xs font-semibold text-gray-600 uppercase tracking-wider mb-1">
                                 Filter by Batch
                             </label>
-                            <select
-                                value={selectedBatch}
-                                onChange={(e) => setSelectedBatch(e.target.value)}
-                                className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500"
-                            >
-                                <option value="">All Batches</option>
-                                {batches.map((b) => (
-                                    <option key={b.id} value={b.id}>
-                                        {b.name} ({b.course?.name})
-                                    </option>
-                                ))}
-                            </select>
+                            <ComboSelect
+                                value={selectedBatch !== undefined && selectedBatch !== null ? String(selectedBatch) : ''}
+                                onChange={(val) => setSelectedBatch(val ?? '')}
+                                items={batches.map((b) => ({
+                                    value: String(b.id),
+                                    label: `${b.name} (${b.course?.name})`,
+                                }))}
+                                placeholder="All Batches"
+                            />
                         </div>
 
                         <div>
                             <label className="block text-xs font-semibold text-gray-600 uppercase tracking-wider mb-1">
                                 Month
                             </label>
-                            <select
-                                value={selectedMonth}
-                                onChange={(e) => setSelectedMonth(e.target.value)}
-                                className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500"
-                            >
-                                <option value="">Any Month</option>
-                                {MONTHS.map((m) => (
-                                    <option key={m.value} value={m.value}>
-                                        {m.label}
-                                    </option>
-                                ))}
-                            </select>
+                            <ComboSelect
+                                value={selectedMonth !== undefined && selectedMonth !== null ? String(selectedMonth) : ''}
+                                onChange={(val) => setSelectedMonth(val ?? '')}
+                                items={MONTHS.map((m) => ({
+                                    value: String(m.value),
+                                    label: m.label,
+                                }))}
+                                placeholder="Any Month"
+                            />
                         </div>
 
                         <div>
                             <label className="block text-xs font-semibold text-gray-600 uppercase tracking-wider mb-1">
                                 Year
                             </label>
-                            <select
-                                value={selectedYear}
-                                onChange={(e) => setSelectedYear(e.target.value)}
-                                className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500"
-                            >
-                                <option value="">Any Year</option>
-                                {[2024, 2025, 2026, 2027].map((y) => (
-                                    <option key={y} value={y}>
-                                        {y}
-                                    </option>
-                                ))}
-                            </select>
+                            <ComboSelect
+                                value={selectedYear !== undefined && selectedYear !== null ? String(selectedYear) : ''}
+                                onChange={(val) => setSelectedYear(val ?? '')}
+                                items={[2024, 2025, 2026, 2027].map((y) => ({
+                                    value: String(y),
+                                    label: String(y),
+                                }))}
+                                placeholder="Any Year"
+                            />
                         </div>
 
                         <div className="flex gap-2">
@@ -447,19 +439,16 @@ export default function Index({
                             <label className="block text-xs font-semibold text-gray-700 uppercase tracking-wider mb-1">
                                 Select Batch *
                             </label>
-                            <select
-                                value={data.batch_id}
-                                onChange={(e) => handleBatchSelect(e.target.value)}
-                                className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm font-medium focus:ring-2 focus:ring-indigo-500"
+                            <ComboSelect
+                                value={data.batch_id !== undefined && data.batch_id !== null ? String(data.batch_id) : ''}
+                                onChange={(val) => handleBatchSelect(val ?? '')}
+                                items={batches.map((b) => ({
+                                    value: String(b.id),
+                                    label: `${b.name} (${b.course?.name})`,
+                                }))}
+                                placeholder="-- Choose Batch --"
                                 required
-                            >
-                                <option value="">-- Choose Batch --</option>
-                                {batches.map((b) => (
-                                    <option key={b.id} value={b.id}>
-                                        {b.name} ({b.course?.name})
-                                    </option>
-                                ))}
-                            </select>
+                            />
                             {errors.batch_id && <p className="text-xs text-red-500 mt-1">{errors.batch_id}</p>}
                         </div>
 
@@ -531,33 +520,29 @@ export default function Index({
                                 <label className="block text-xs font-semibold text-gray-700 uppercase tracking-wider mb-1">
                                     Month *
                                 </label>
-                                <select
-                                    value={data.month}
-                                    onChange={(e) => setData('month', Number(e.target.value))}
-                                    className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm font-medium focus:ring-2 focus:ring-indigo-500"
-                                >
-                                    {MONTHS.map((m) => (
-                                        <option key={m.value} value={m.value}>
-                                            {m.label}
-                                        </option>
-                                    ))}
-                                </select>
+                                <ComboSelect
+                                    value={data.month !== undefined && data.month !== null ? String(data.month) : ''}
+                                    onChange={(val) => setData('month', Number(val))}
+                                    items={MONTHS.map((m) => ({
+                                        value: String(m.value),
+                                        label: m.label,
+                                    }))}
+                                    clearable={false}
+                                />
                             </div>
                             <div>
                                 <label className="block text-xs font-semibold text-gray-700 uppercase tracking-wider mb-1">
                                     Year *
                                 </label>
-                                <select
-                                    value={data.year}
-                                    onChange={(e) => setData('year', Number(e.target.value))}
-                                    className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm font-medium focus:ring-2 focus:ring-indigo-500"
-                                >
-                                    {[2024, 2025, 2026, 2027].map((y) => (
-                                        <option key={y} value={y}>
-                                            {y}
-                                        </option>
-                                    ))}
-                                </select>
+                                <ComboSelect
+                                    value={data.year !== undefined && data.year !== null ? String(data.year) : ''}
+                                    onChange={(val) => setData('year', Number(val))}
+                                    items={[2024, 2025, 2026, 2027].map((y) => ({
+                                        value: String(y),
+                                        label: String(y),
+                                    }))}
+                                    clearable={false}
+                                />
                             </div>
                         </div>
                     ) : (
@@ -626,34 +611,33 @@ export default function Index({
                             <label className="block text-xs font-semibold text-gray-700 uppercase tracking-wider mb-1">
                                 Receiving Account *
                             </label>
-                            <select
-                                value={data.account_id}
-                                onChange={(e) => setData('account_id', Number(e.target.value))}
-                                className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm font-medium focus:ring-2 focus:ring-indigo-500"
+                            <ComboSelect
+                                value={data.account_id !== undefined && data.account_id !== null ? String(data.account_id) : ''}
+                                onChange={(val) => setData('account_id', Number(val))}
+                                items={accounts.map((acc) => ({
+                                    value: String(acc.id),
+                                    label: `${acc.account_name} (Bal: ৳${formatAmount(acc.current_balance)})`,
+                                }))}
+                                clearable={false}
                                 required
-                            >
-                                {accounts.map((acc) => (
-                                    <option key={acc.id} value={acc.id}>
-                                        {acc.account_name} (Bal: ৳{formatAmount(acc.current_balance)})
-                                    </option>
-                                ))}
-                            </select>
+                            />
                         </div>
 
                         <div>
                             <label className="block text-xs font-semibold text-gray-700 uppercase tracking-wider mb-1">
                                 Payment Method *
                             </label>
-                            <select
-                                value={data.payment_method}
-                                onChange={(e) => setData('payment_method', e.target.value)}
-                                className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm font-medium focus:ring-2 focus:ring-indigo-500"
-                            >
-                                <option value="cash">Cash</option>
-                                <option value="mobile_banking">Mobile Banking (bKash/Nagad)</option>
-                                <option value="bank_transfer">Bank Transfer</option>
-                                <option value="cheque">Cheque</option>
-                            </select>
+                            <ComboSelect
+                                value={data.payment_method !== undefined && data.payment_method !== null ? String(data.payment_method) : ''}
+                                onChange={(val) => setData('payment_method', val ?? 'cash')}
+                                items={[
+                                    { value: 'cash', label: 'Cash' },
+                                    { value: 'mobile_banking', label: 'Mobile Banking (bKash/Nagad)' },
+                                    { value: 'bank_transfer', label: 'Bank Transfer' },
+                                    { value: 'cheque', label: 'Cheque' },
+                                ]}
+                                clearable={false}
+                            />
                         </div>
                     </div>
 

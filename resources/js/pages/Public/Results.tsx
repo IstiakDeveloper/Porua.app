@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { useInstitute } from '@/hooks/useInstitute';
 import { calendarParts } from '@/utils/datetime';
+import ComboSelect from '@/Components/ComboSelect';
 
 interface MarkRow {
     id: number;
@@ -184,20 +185,16 @@ export default function Results({ results, exams, classes, filters }: Props) {
                                 >
                                     Exam (Optional)
                                 </label>
-                                <select
+                                <ComboSelect
                                     id="exam-filter"
-                                    value={examId}
-                                    onChange={(e) => setExamId(e.target.value)}
-                                    className="block w-full px-3 py-2.5 text-sm text-slate-900 bg-slate-50/60 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition-all"
-                                >
-                                    <option value="">All Published Exams</option>
-                                    {exams.map((exam) => (
-                                        <option key={exam.id} value={exam.id}>
-                                            {exam.name}
-                                            {exam.academic_year ? ` (${exam.academic_year})` : ''}
-                                        </option>
-                                    ))}
-                                </select>
+                                    value={examId !== undefined && examId !== null ? String(examId) : ''}
+                                    onChange={(val) => setExamId(val ?? '')}
+                                    placeholder="All Published Exams"
+                                    items={exams.map((exam) => ({
+                                        value: String(exam.id),
+                                        label: `${exam.name}${exam.academic_year ? ` (${exam.academic_year})` : ''}`,
+                                    }))}
+                                />
                             </div>
 
                             <div className="md:col-span-3">
@@ -207,19 +204,16 @@ export default function Results({ results, exams, classes, filters }: Props) {
                                 >
                                     Class (Optional)
                                 </label>
-                                <select
+                                <ComboSelect
                                     id="class-filter"
-                                    value={classId}
-                                    onChange={(e) => setClassId(e.target.value)}
-                                    className="block w-full px-3 py-2.5 text-sm text-slate-900 bg-slate-50/60 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition-all"
-                                >
-                                    <option value="">All Classes</option>
-                                    {classes.map((cls) => (
-                                        <option key={cls.id} value={cls.id}>
-                                            {cls.name}
-                                        </option>
-                                    ))}
-                                </select>
+                                    value={classId !== undefined && classId !== null ? String(classId) : ''}
+                                    onChange={(val) => setClassId(val ?? '')}
+                                    placeholder="All Classes"
+                                    items={classes.map((cls) => ({
+                                        value: String(cls.id),
+                                        label: cls.name,
+                                    }))}
+                                />
                             </div>
                         </div>
 

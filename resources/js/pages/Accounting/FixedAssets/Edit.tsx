@@ -5,6 +5,7 @@ import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import Button from '@/Components/Button';
 import Input from '@/Components/Input';
 import Card from '@/Components/Card';
+import ComboSelect from '@/Components/ComboSelect';
 import { Save, ArrowLeft } from 'lucide-react';
 import { FixedAsset } from '@/types/accounting';
 
@@ -128,16 +129,17 @@ export default function Edit({ asset }: EditProps) {
                                 <label className="block text-sm font-medium text-gray-700 mb-2">
                                     Status <span className="text-red-500">*</span>
                                 </label>
-                                <select
-                                    value={formData.status}
-                                    onChange={(e) => setFormData({ ...formData, status: e.target.value })}
-                                    className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                                <ComboSelect
+                                    value={formData.status !== undefined && formData.status !== null ? String(formData.status) : ''}
+                                    onChange={(val) => setFormData({ ...formData, status: (val ?? 'active') as typeof formData.status })}
                                     required
-                                >
-                                    <option value="active">Active</option>
-                                    <option value="disposed">Disposed</option>
-                                    <option value="damaged">Damaged</option>
-                                </select>
+                                    clearable={false}
+                                    items={[
+                                        { value: 'active', label: 'Active' },
+                                        { value: 'disposed', label: 'Disposed' },
+                                        { value: 'damaged', label: 'Damaged' },
+                                    ]}
+                                />
                                 {errors.status && (
                                     <p className="mt-1 text-sm text-red-600">{errors.status}</p>
                                 )}

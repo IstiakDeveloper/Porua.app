@@ -5,6 +5,7 @@ import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import FormPageHeader from '@/Components/FormPageHeader';
 import FormCard from '@/Components/FormCard';
 import PresetPills from '@/Components/PresetPills';
+import ComboSelect from '@/Components/ComboSelect';
 import { BookOpen, User, Calendar, Save, Sparkles, Clock, CheckCircle2 } from 'lucide-react';
 import { Book } from '@/types/library';
 
@@ -94,19 +95,16 @@ export default function Create({ books, students, teachers }: CreateProps) {
                                 <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">
                                     Select Book from Catalog <span className="text-rose-500">*</span>
                                 </label>
-                                <select
-                                    value={formData.book_id}
-                                    onChange={(e) => setFormData({ ...formData, book_id: e.target.value })}
-                                    className="w-full px-3.5 py-2.5 text-sm bg-slate-50/70 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition-all text-slate-800"
+                                <ComboSelect
+                                    value={formData.book_id !== undefined && formData.book_id !== null ? String(formData.book_id) : ''}
+                                    onChange={(val) => setFormData({ ...formData, book_id: val ?? '' })}
+                                    placeholder="-- Choose Available Book --"
                                     required
-                                >
-                                    <option value="">-- Choose Available Book --</option>
-                                    {books.map(book => (
-                                        <option key={book.id} value={book.id}>
-                                            {book.title} (By {book.author}) • ISBN: {book.isbn} • [Available: {book.available_copies ?? book.available_quantity}]
-                                        </option>
-                                    ))}
-                                </select>
+                                    items={books.map((book) => ({
+                                        value: String(book.id),
+                                        label: `${book.title} (By ${book.author}) • ISBN: ${book.isbn} • [Available: ${book.available_copies ?? book.available_quantity}]`,
+                                    }))}
+                                />
                                 {errors.book_id && <p className="text-xs text-rose-500 mt-1">{errors.book_id}</p>}
 
                                 {selectedBook && (
@@ -157,25 +155,23 @@ export default function Create({ books, students, teachers }: CreateProps) {
                                 <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">
                                     Select {formData.borrower_type === 'student' ? 'Student' : 'Teacher'} <span className="text-rose-500">*</span>
                                 </label>
-                                <select
-                                    value={formData.borrower_id}
-                                    onChange={(e) => setFormData({ ...formData, borrower_id: e.target.value })}
-                                    className="w-full px-3.5 py-2.5 text-sm bg-slate-50/70 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition-all text-slate-800"
+                                <ComboSelect
+                                    value={formData.borrower_id !== undefined && formData.borrower_id !== null ? String(formData.borrower_id) : ''}
+                                    onChange={(val) => setFormData({ ...formData, borrower_id: val ?? '' })}
+                                    placeholder="-- Choose Borrower --"
                                     required
-                                >
-                                    <option value="">-- Choose Borrower --</option>
-                                    {formData.borrower_type === 'student'
-                                        ? students.map(st => (
-                                              <option key={st.id} value={st.id}>
-                                                  {st.full_name || st.user?.name} (Admission: {st.admission_number})
-                                              </option>
-                                          ))
-                                        : teachers.map(tc => (
-                                              <option key={tc.id} value={tc.id}>
-                                                  {tc.user?.name} (Emp ID: {tc.employee_id})
-                                              </option>
-                                          ))}
-                                </select>
+                                    items={
+                                        formData.borrower_type === 'student'
+                                            ? students.map((st) => ({
+                                                  value: String(st.id),
+                                                  label: `${st.full_name || st.user?.name} (Admission: ${st.admission_number})`,
+                                              }))
+                                            : teachers.map((tc) => ({
+                                                  value: String(tc.id),
+                                                  label: `${tc.user?.name} (Emp ID: ${tc.employee_id})`,
+                                              }))
+                                    }
+                                />
                                 {errors.borrower_id && <p className="text-xs text-rose-500 mt-1">{errors.borrower_id}</p>}
                             </div>
                         </div>

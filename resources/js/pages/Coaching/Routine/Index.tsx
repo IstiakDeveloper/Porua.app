@@ -3,6 +3,7 @@ import { Head, Link, router } from '@inertiajs/react';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import Card from '@/Components/Card';
 import Button from '@/Components/Button';
+import ComboSelect from '@/Components/ComboSelect';
 import { useInstitute } from '@/hooks/useInstitute';
 import {
     Calendar,
@@ -126,32 +127,30 @@ export default function RoutineIndex({
                         </div>
 
                         {/* Room Filter */}
-                        <select
-                            value={roomFilter}
-                            onChange={(e) => handleFilterChange(teacherFilter, e.target.value)}
-                            className="text-xs rounded-lg border-gray-300 dark:border-gray-600 bg-gray-50 dark:bg-gray-700 py-1.5 px-3 font-medium text-gray-800 dark:text-gray-200"
-                        >
-                            <option value="">All Rooms</option>
-                            {rooms.map((room) => (
-                                <option key={room} value={room}>
-                                    Room: {room}
-                                </option>
-                            ))}
-                        </select>
+                        <ComboSelect
+                            value={roomFilter !== undefined && roomFilter !== null ? String(roomFilter) : ''}
+                            onChange={(val) => handleFilterChange(teacherFilter, val ?? '')}
+                            placeholder="All Rooms"
+                            size="sm"
+                            className="w-full sm:w-44"
+                            items={rooms.map((room) => ({
+                                value: String(room),
+                                label: `Room: ${room}`,
+                            }))}
+                        />
 
                         {/* Teacher Filter */}
-                        <select
-                            value={teacherFilter}
-                            onChange={(e) => handleFilterChange(e.target.value, roomFilter)}
-                            className="text-xs rounded-lg border-gray-300 dark:border-gray-600 bg-gray-50 dark:bg-gray-700 py-1.5 px-3 font-medium text-gray-800 dark:text-gray-200"
-                        >
-                            <option value="">All Mentors</option>
-                            {teachers.map((teacher) => (
-                                <option key={teacher.id} value={teacher.id}>
-                                    {teacher.name}
-                                </option>
-                            ))}
-                        </select>
+                        <ComboSelect
+                            value={teacherFilter !== undefined && teacherFilter !== null ? String(teacherFilter) : ''}
+                            onChange={(val) => handleFilterChange(val ?? '', roomFilter)}
+                            placeholder="All Mentors"
+                            size="sm"
+                            className="w-full sm:w-48"
+                            items={teachers.map((teacher) => ({
+                                value: String(teacher.id),
+                                label: teacher.name,
+                            }))}
+                        />
 
                         {(roomFilter || teacherFilter) && (
                             <button

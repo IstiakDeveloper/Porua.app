@@ -1,5 +1,6 @@
 import { router } from '@inertiajs/react';
 import { User } from 'lucide-react';
+import ComboSelect from '@/Components/ComboSelect';
 
 export interface ChildOption {
     id: number;
@@ -44,20 +45,21 @@ export default function ChildSwitcher({
             <label htmlFor="child-switcher" className="text-xs font-semibold text-slate-600 shrink-0">
                 Active Child:
             </label>
-            <select
+            <ComboSelect
                 id="child-switcher"
-                className="h-9 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-800 shadow-2xs focus:border-indigo-400 focus:outline-none focus:ring-2 focus:ring-indigo-100"
-                value={String(student.id)}
-                onChange={(event) => {
-                    router.get(href, { ...extra, student_id: event.target.value }, { preserveScroll: true });
+                className="w-56"
+                clearable={false}
+                value={student.id !== undefined && student.id !== null ? String(student.id) : ''}
+                onChange={(val) => {
+                    if (val) {
+                        router.get(href, { ...extra, student_id: val }, { preserveScroll: true });
+                    }
                 }}
-            >
-                {children.map((child) => (
-                    <option key={child.id} value={child.id}>
-                        {child.full_name} {child.class_name ? `(${child.class_name})` : ''}
-                    </option>
-                ))}
-            </select>
+                items={children.map((child) => ({
+                    value: String(child.id),
+                    label: `${child.full_name}${child.class_name ? ` (${child.class_name})` : ''}`,
+                }))}
+            />
         </div>
     );
 }

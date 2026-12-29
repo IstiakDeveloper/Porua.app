@@ -12,6 +12,7 @@ import {
     Paperclip
 } from 'lucide-react';
 import FormPageHeader from '@/Components/FormPageHeader';
+import ComboSelect from '@/Components/ComboSelect';
 
 interface Notice {
     id: number;
@@ -93,37 +94,45 @@ export default function Index({ notices = [], filters }: Props) {
                     </div>
 
                     <div className="flex items-center gap-2 w-full md:w-auto">
-                        <select
-                            value={selectedType}
-                            onChange={(e) => {
-                                setSelectedType(e.target.value);
-                                handleFilter(e.target.value, selectedPriority);
+                        <ComboSelect
+                            size="sm"
+                            clearable={false}
+                            className="w-40"
+                            value={selectedType !== undefined && selectedType !== null ? String(selectedType) : ''}
+                            onChange={(val) => {
+                                const next = val ?? 'all';
+                                setSelectedType(next);
+                                handleFilter(next, selectedPriority);
                             }}
-                            className="text-xs font-medium bg-white border border-slate-200 rounded-lg px-3 py-1.5 focus:ring-2 focus:ring-indigo-100 focus:border-indigo-400"
-                        >
-                            <option value="all">All Notice Types</option>
-                            <option value="Academic">Academic</option>
-                            <option value="Administrative">Administrative</option>
-                            <option value="Event">Event</option>
-                            <option value="Holiday">Holiday</option>
-                            <option value="Exam">Exam</option>
-                            <option value="General">General</option>
-                        </select>
+                            items={[
+                                { value: 'all', label: 'All Notice Types' },
+                                { value: 'Academic', label: 'Academic' },
+                                { value: 'Administrative', label: 'Administrative' },
+                                { value: 'Event', label: 'Event' },
+                                { value: 'Holiday', label: 'Holiday' },
+                                { value: 'Exam', label: 'Exam' },
+                                { value: 'General', label: 'General' },
+                            ]}
+                        />
 
-                        <select
-                            value={selectedPriority}
-                            onChange={(e) => {
-                                setSelectedPriority(e.target.value);
-                                handleFilter(selectedType, e.target.value);
+                        <ComboSelect
+                            size="sm"
+                            clearable={false}
+                            className="w-36"
+                            value={selectedPriority !== undefined && selectedPriority !== null ? String(selectedPriority) : ''}
+                            onChange={(val) => {
+                                const next = val ?? 'all';
+                                setSelectedPriority(next);
+                                handleFilter(selectedType, next);
                             }}
-                            className="text-xs font-medium bg-white border border-slate-200 rounded-lg px-3 py-1.5 focus:ring-2 focus:ring-indigo-100 focus:border-indigo-400"
-                        >
-                            <option value="all">All Priorities</option>
-                            <option value="urgent">Urgent</option>
-                            <option value="high">High</option>
-                            <option value="medium">Medium</option>
-                            <option value="low">Low</option>
-                        </select>
+                            items={[
+                                { value: 'all', label: 'All Priorities' },
+                                { value: 'urgent', label: 'Urgent' },
+                                { value: 'high', label: 'High' },
+                                { value: 'medium', label: 'Medium' },
+                                { value: 'low', label: 'Low' },
+                            ]}
+                        />
                     </div>
                 </div>
 

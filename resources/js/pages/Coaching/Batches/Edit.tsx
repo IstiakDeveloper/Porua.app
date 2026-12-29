@@ -3,6 +3,7 @@ import { Head, Link, router } from '@inertiajs/react';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import Card from '@/Components/Card';
 import Button from '@/Components/Button';
+import ComboSelect from '@/Components/ComboSelect';
 import { Layers, ArrowLeft, Save, Clock, Users, MapPin, BookOpen } from 'lucide-react';
 
 interface Course {
@@ -115,24 +116,17 @@ export default function Edit({ batch, courses, teachers }: Props) {
                                 <label className="block text-sm font-medium text-gray-700 mb-1.5">
                                     Associated Course *
                                 </label>
-                                <div className="relative">
-                                    <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-gray-400">
-                                        <BookOpen className="w-4 h-4" />
-                                    </div>
-                                    <select
-                                        value={courseId}
-                                        onChange={(e) => setCourseId(e.target.value)}
-                                        className="w-full pl-9 pr-3.5 py-2.5 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500 font-medium"
-                                        required
-                                    >
-                                        <option value="">Select a Course</option>
-                                        {courses.map((c) => (
-                                            <option key={c.id} value={c.id}>
-                                                {c.name}
-                                            </option>
-                                        ))}
-                                    </select>
-                                </div>
+                                <ComboSelect
+                                    value={courseId !== undefined && courseId !== null ? String(courseId) : ''}
+                                    onChange={(val) => setCourseId(val ?? '')}
+                                    items={courses.map((c) => ({
+                                        value: String(c.id),
+                                        label: c.name,
+                                    }))}
+                                    placeholder="Select a Course"
+                                    clearable={false}
+                                    required
+                                />
                             </div>
 
                             <div>
@@ -152,23 +146,15 @@ export default function Edit({ batch, courses, teachers }: Props) {
                                 <label className="block text-sm font-medium text-gray-700 mb-1.5">
                                     Assigned Teacher / Instructor
                                 </label>
-                                <div className="relative">
-                                    <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-gray-400">
-                                        <Users className="w-4 h-4" />
-                                    </div>
-                                    <select
-                                        value={teacherId}
-                                        onChange={(e) => setTeacherId(e.target.value)}
-                                        className="w-full pl-9 pr-3.5 py-2.5 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500"
-                                    >
-                                        <option value="">Select Instructor (Optional)</option>
-                                        {teachers.map((t) => (
-                                            <option key={t.id} value={t.id}>
-                                                {t.first_name} {t.last_name}
-                                            </option>
-                                        ))}
-                                    </select>
-                                </div>
+                                <ComboSelect
+                                    value={teacherId !== undefined && teacherId !== null ? String(teacherId) : ''}
+                                    onChange={(val) => setTeacherId(val ?? '')}
+                                    items={teachers.map((t) => ({
+                                        value: String(t.id),
+                                        label: `${t.first_name} ${t.last_name}`,
+                                    }))}
+                                    placeholder="Select Instructor (Optional)"
+                                />
                             </div>
 
                             <div>
@@ -265,16 +251,17 @@ export default function Edit({ batch, courses, teachers }: Props) {
                                 <label className="block text-sm font-medium text-gray-700 mb-1.5">
                                     Batch Status *
                                 </label>
-                                <select
-                                    value={status}
-                                    onChange={(e) => setStatus(e.target.value as any)}
-                                    className="w-full py-2.5 px-3.5 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500"
-                                >
-                                    <option value="active">Active</option>
-                                    <option value="upcoming">Upcoming</option>
-                                    <option value="completed">Completed</option>
-                                    <option value="cancelled">Cancelled</option>
-                                </select>
+                                <ComboSelect
+                                    value={status !== undefined && status !== null ? String(status) : ''}
+                                    onChange={(val) => setStatus((val ?? 'active') as any)}
+                                    items={[
+                                        { value: 'active', label: 'Active' },
+                                        { value: 'upcoming', label: 'Upcoming' },
+                                        { value: 'completed', label: 'Completed' },
+                                        { value: 'cancelled', label: 'Cancelled' },
+                                    ]}
+                                    clearable={false}
+                                />
                             </div>
 
                             {/* Teacher Remuneration Section */}
@@ -292,16 +279,17 @@ export default function Edit({ batch, courses, teachers }: Props) {
                                         <label className="block text-xs font-semibold text-gray-700 uppercase tracking-wider mb-1">
                                             Remuneration Method
                                         </label>
-                                        <select
-                                            value={remunerationType}
-                                            onChange={(e) => setRemunerationType(e.target.value as any)}
-                                            className="w-full py-2 px-3 border border-gray-300 bg-white rounded-lg text-sm focus:ring-2 focus:ring-indigo-500 font-medium"
-                                        >
-                                            <option value="percentage">Percentage Share (% of Batch Collection)</option>
-                                            <option value="fixed">Fixed Monthly Honorarium (BDT)</option>
-                                            <option value="per_class">Per Class / Lecture Rate (BDT)</option>
-                                            <option value="none">No Batch Commission (Regular Salary)</option>
-                                        </select>
+                                        <ComboSelect
+                                            value={remunerationType !== undefined && remunerationType !== null ? String(remunerationType) : ''}
+                                            onChange={(val) => setRemunerationType((val ?? 'none') as any)}
+                                            items={[
+                                                { value: 'percentage', label: 'Percentage Share (% of Batch Collection)' },
+                                                { value: 'fixed', label: 'Fixed Monthly Honorarium (BDT)' },
+                                                { value: 'per_class', label: 'Per Class / Lecture Rate (BDT)' },
+                                                { value: 'none', label: 'No Batch Commission (Regular Salary)' },
+                                            ]}
+                                            clearable={false}
+                                        />
                                     </div>
 
                                     {remunerationType !== 'none' && (

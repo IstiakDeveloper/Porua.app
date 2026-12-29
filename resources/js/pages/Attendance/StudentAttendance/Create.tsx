@@ -4,6 +4,7 @@ import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import Card from '@/Components/Card';
 import Button from '@/Components/Button';
 import Input from '@/Components/Input';
+import ComboSelect from '@/Components/ComboSelect';
 import { Save, ArrowLeft, Users } from 'lucide-react';
 import { useState, useEffect } from 'react';
 
@@ -211,46 +212,40 @@ export default function Create({ classes, sections }: Props) {
 
                         <div>
                             <label className="block text-sm font-medium text-gray-700 mb-1">Class</label>
-                            <select
-                                className="w-full border-gray-300 rounded-md shadow-sm focus:border-blue-500 focus:ring-blue-500"
-                                value={selectedClass}
-                                onChange={(e) => {
-                                    const value = e.target.value ? Number(e.target.value) : '';
+                            <ComboSelect
+                                value={selectedClass !== undefined && selectedClass !== null ? String(selectedClass) : ''}
+                                onChange={(val) => {
+                                    const value = val ? Number(val) : '';
                                     console.log('🏫 Class changed:', value);
                                     setSelectedClass(value);
                                     setSelectedSection('');
                                     setStudents([]);
                                 }}
-                            >
-                                <option value="">Select Class</option>
-                                {classes.map((cls) => (
-                                    <option key={cls.id} value={cls.id}>
-                                        {cls.name}
-                                    </option>
-                                ))}
-                            </select>
+                                placeholder="Select Class"
+                                items={classes.map((cls) => ({
+                                    value: String(cls.id),
+                                    label: cls.name,
+                                }))}
+                            />
                         </div>
 
                         <div>
                             <label className="block text-sm font-medium text-gray-700 mb-1">Section</label>
-                            <select
-                                className="w-full border-gray-300 rounded-md shadow-sm focus:border-blue-500 focus:ring-blue-500"
-                                value={selectedSection}
-                                onChange={(e) => {
-                                    const value = e.target.value ? Number(e.target.value) : '';
+                            <ComboSelect
+                                value={selectedSection !== undefined && selectedSection !== null ? String(selectedSection) : ''}
+                                onChange={(val) => {
+                                    const value = val ? Number(val) : '';
                                     console.log('📚 Section changed:', value);
                                     setSelectedSection(value);
                                     setStudents([]);
                                 }}
                                 disabled={!selectedClass}
-                            >
-                                <option value="">Select Section</option>
-                                {filteredSections.map((section) => (
-                                    <option key={section.id} value={section.id}>
-                                        {section.name}
-                                    </option>
-                                ))}
-                            </select>
+                                placeholder="Select Section"
+                                items={filteredSections.map((section) => ({
+                                    value: String(section.id),
+                                    label: section.name,
+                                }))}
+                            />
                         </div>
 
                         <div className="flex items-end">

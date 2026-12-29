@@ -4,6 +4,7 @@ import React from 'react';
 import { formatAmount } from '@/lib/formatCurrency';
 import { Head, Link, useForm } from '@inertiajs/react';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
+import ComboSelect from '@/Components/ComboSelect';
 import {
     ArrowLeft,
     Calendar,
@@ -251,18 +252,16 @@ export default function Edit({
                                 <label className="block text-sm font-medium text-gray-700 mb-1">
                                     Account <span className="text-red-500">*</span>
                                 </label>
-                                <select
-                                    value={form.data.account_id}
-                                    onChange={(e) => form.setData('account_id', e.target.value)}
-                                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500"
+                                <ComboSelect
+                                    value={form.data.account_id !== undefined && form.data.account_id !== null ? String(form.data.account_id) : ''}
+                                    onChange={(val) => form.setData('account_id', val ?? '')}
                                     required
-                                >
-                                    {accounts.map((acc) => (
-                                        <option key={acc.id} value={acc.id}>
-                                            {acc.account_name} (৳{formatAmount(acc.current_balance)})
-                                        </option>
-                                    ))}
-                                </select>
+                                    clearable={false}
+                                    items={accounts.map((acc) => ({
+                                        value: String(acc.id),
+                                        label: `${acc.account_name} (৳${formatAmount(acc.current_balance)})`,
+                                    }))}
+                                />
                                 {form.errors.account_id && (
                                     <p className="text-red-600 text-xs mt-1">{form.errors.account_id}</p>
                                 )}
@@ -271,18 +270,19 @@ export default function Edit({
                                 <label className="block text-sm font-medium text-gray-700 mb-1">
                                     Payment method <span className="text-red-500">*</span>
                                 </label>
-                                <select
-                                    value={form.data.payment_method}
-                                    onChange={(e) => form.setData('payment_method', e.target.value)}
-                                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500"
+                                <ComboSelect
+                                    value={form.data.payment_method !== undefined && form.data.payment_method !== null ? String(form.data.payment_method) : ''}
+                                    onChange={(val) => form.setData('payment_method', val ?? '')}
                                     required
-                                >
-                                    <option value="cash">Cash</option>
-                                    <option value="bank_transfer">Bank Transfer</option>
-                                    <option value="cheque">Cheque</option>
-                                    <option value="mobile_banking">Mobile Banking</option>
-                                    <option value="online">Online Payment</option>
-                                </select>
+                                    clearable={false}
+                                    items={[
+                                        { value: 'cash', label: 'Cash' },
+                                        { value: 'bank_transfer', label: 'Bank Transfer' },
+                                        { value: 'cheque', label: 'Cheque' },
+                                        { value: 'mobile_banking', label: 'Mobile Banking' },
+                                        { value: 'online', label: 'Online Payment' },
+                                    ]}
+                                />
                                 {form.errors.payment_method && (
                                     <p className="text-red-600 text-xs mt-1">{form.errors.payment_method}</p>
                                 )}

@@ -6,6 +6,7 @@ import Input from '@/Components/Input';
 import FormPageHeader from '@/Components/FormPageHeader';
 import FormCard from '@/Components/FormCard';
 import PresetPills from '@/Components/PresetPills';
+import ComboSelect from '@/Components/ComboSelect';
 import {
     Save,
     BookMarked,
@@ -227,17 +228,19 @@ export default function Edit({ subject, classes = [] }: EditProps) {
                                     <label className="block text-sm font-medium text-slate-700 mb-1">
                                         Subject Type <span className="text-red-500">*</span>
                                     </label>
-                                    <select
-                                        value={formData.type}
-                                        onChange={(e) =>
-                                            setFormData({ ...formData, type: e.target.value })
+                                    <ComboSelect
+                                        required
+                                        clearable={false}
+                                        value={formData.type !== undefined && formData.type !== null ? String(formData.type) : ''}
+                                        onChange={(val) =>
+                                            setFormData({ ...formData, type: val ?? 'theory' })
                                         }
-                                        className="w-full px-3.5 py-2 text-sm bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition-all text-slate-900"
-                                    >
-                                        <option value="theory">Theory Only</option>
-                                        <option value="practical">Practical Only</option>
-                                        <option value="both">Both (Theory + Practical Lab)</option>
-                                    </select>
+                                        items={[
+                                            { value: 'theory', label: 'Theory Only' },
+                                            { value: 'practical', label: 'Practical Only' },
+                                            { value: 'both', label: 'Both (Theory + Practical Lab)' },
+                                        ]}
+                                    />
                                 </div>
                             </div>
 
@@ -282,16 +285,18 @@ export default function Edit({ subject, classes = [] }: EditProps) {
                                     <label className="block text-sm font-medium text-slate-700 mb-1">
                                         Status <span className="text-red-500">*</span>
                                     </label>
-                                    <select
-                                        value={formData.status}
-                                        onChange={(e) =>
-                                            setFormData({ ...formData, status: e.target.value })
+                                    <ComboSelect
+                                        required
+                                        clearable={false}
+                                        value={formData.status !== undefined && formData.status !== null ? String(formData.status) : ''}
+                                        onChange={(val) =>
+                                            setFormData({ ...formData, status: val ?? 'active' })
                                         }
-                                        className="w-full px-3.5 py-2 text-sm bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition-all text-slate-900"
-                                    >
-                                        <option value="active">Active</option>
-                                        <option value="inactive">Inactive</option>
-                                    </select>
+                                        items={[
+                                            { value: 'active', label: 'Active' },
+                                            { value: 'inactive', label: 'Inactive' },
+                                        ]}
+                                    />
                                 </div>
                             </div>
                         </div>

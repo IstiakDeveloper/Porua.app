@@ -6,6 +6,7 @@ import { Head, Link, useForm, router } from '@inertiajs/react';
 import { useReactToPrint } from 'react-to-print';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import Badge from '@/Components/Badge';
+import ComboSelect from '@/Components/ComboSelect';
 import PrintProvidentFundShow from './PrintProvidentFundShow';
 import { ArrowLeft, Wallet, User, Calendar, DollarSign, TrendingUp, CreditCard, Plus, AlertCircle, LogOut, Printer } from 'lucide-react';
 
@@ -584,19 +585,19 @@ export default function Show({ teacher, transactions, withdrawals, summary, filt
                                         <label className="block text-sm font-medium text-gray-700 mb-2">
                                             Reason for Withdrawal
                                         </label>
-                                        <select
-                                            value={withdrawalForm.data.reason}
-                                            onChange={(e) => withdrawalForm.setData('reason', e.target.value)}
-                                            className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-red-500 focus:border-transparent"
+                                        <ComboSelect
+                                            value={withdrawalForm.data.reason !== undefined && withdrawalForm.data.reason !== null ? String(withdrawalForm.data.reason) : ''}
+                                            onChange={(val) => withdrawalForm.setData('reason', val ?? '')}
+                                            items={[
+                                                { value: 'resignation', label: 'Resignation' },
+                                                { value: 'retirement', label: 'Retirement' },
+                                                { value: 'termination', label: 'Termination' },
+                                                { value: 'emergency', label: 'Emergency' },
+                                                { value: 'other', label: 'Other' },
+                                            ]}
+                                            placeholder="Select reason"
                                             required
-                                        >
-                                            <option value="">Select reason</option>
-                                            <option value="resignation">Resignation</option>
-                                            <option value="retirement">Retirement</option>
-                                            <option value="termination">Termination</option>
-                                            <option value="emergency">Emergency</option>
-                                            <option value="other">Other</option>
-                                        </select>
+                                        />
                                         {withdrawalForm.errors.reason && (
                                             <p className="text-red-600 text-sm mt-1">{withdrawalForm.errors.reason}</p>
                                         )}

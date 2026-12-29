@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import FormPageHeader from '@/Components/FormPageHeader';
+import ComboSelect from '@/Components/ComboSelect';
 
 interface Props {
     teachers: Array<{ id: number; user: { name: string }; employee_id: string }>;
@@ -144,19 +145,16 @@ export default function Create({ teachers, classes, subjects, sections, currentA
                         </div>
 
                         <div className="max-w-md">
-                            <select
+                            <ComboSelect
                                 required
-                                value={data.teacher_id}
-                                onChange={(e) => setData('teacher_id', e.target.value)}
-                                className="w-full text-xs px-3 py-2 border border-slate-200 rounded-lg focus:ring-2 focus:ring-indigo-100 focus:border-indigo-400 bg-white"
-                            >
-                                <option value="">Select Teacher...</option>
-                                {teachers.map((t) => (
-                                    <option key={t.id} value={t.id.toString()}>
-                                        {t.user.name} ({t.employee_id})
-                                    </option>
-                                ))}
-                            </select>
+                                value={data.teacher_id !== undefined && data.teacher_id !== null ? String(data.teacher_id) : ''}
+                                onChange={(val) => setData('teacher_id', val ?? '')}
+                                placeholder="Select Teacher..."
+                                items={teachers.map((t) => ({
+                                    value: t.id.toString(),
+                                    label: `${t.user.name} (${t.employee_id})`,
+                                }))}
+                            />
                             {errors.teacher_id && <p className="text-[11px] text-rose-500 mt-1">{errors.teacher_id}</p>}
                         </div>
 

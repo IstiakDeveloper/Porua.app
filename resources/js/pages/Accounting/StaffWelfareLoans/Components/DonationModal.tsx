@@ -3,6 +3,7 @@ import React from 'react';
 import { formatAmount } from '@/lib/formatCurrency';
 import { useForm } from '@inertiajs/react';
 import { X } from 'lucide-react';
+import ComboSelect from '@/Components/ComboSelect';
 
 interface Account {
     id: number;
@@ -113,17 +114,18 @@ export default function DonationModal({ show, onClose, welfareFundAccount }: Don
                             <label className="block text-sm font-medium text-gray-700 mb-2">
                                 Payment Method <span className="text-red-500">*</span>
                             </label>
-                            <select
-                                value={form.data.payment_method}
-                                onChange={(e) => form.setData('payment_method', e.target.value)}
-                                className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
+                            <ComboSelect
+                                value={form.data.payment_method !== undefined && form.data.payment_method !== null ? String(form.data.payment_method) : ''}
+                                onChange={(val) => form.setData('payment_method', val ?? '')}
+                                items={[
+                                    { value: 'cash', label: 'Cash' },
+                                    { value: 'bank_transfer', label: 'Bank Transfer' },
+                                    { value: 'cheque', label: 'Cheque' },
+                                    { value: 'mobile_banking', label: 'Mobile Banking' },
+                                ]}
                                 required
-                            >
-                                <option value="cash">Cash</option>
-                                <option value="bank_transfer">Bank Transfer</option>
-                                <option value="cheque">Cheque</option>
-                                <option value="mobile_banking">Mobile Banking</option>
-                            </select>
+                                clearable={false}
+                            />
                         </div>
 
                         <div>

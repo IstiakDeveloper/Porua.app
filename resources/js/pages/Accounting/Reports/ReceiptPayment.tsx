@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Head, router } from '@inertiajs/react';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import Button from '@/Components/Button';
+import ComboSelect from '@/Components/ComboSelect';
 import { Printer } from 'lucide-react';
 import { formatAmount } from '@/lib/formatCurrency';
 import { useInstitute } from '@/hooks/useInstitute';
@@ -184,18 +185,15 @@ export default function ReceiptPayment({
                             <label className="block text-sm font-semibold text-gray-700 mb-2">
                                 Account
                             </label>
-                            <select
-                                value={accountId}
-                                onChange={(e) => setAccountId(e.target.value)}
-                                className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition"
-                            >
-                                <option value="">All Accounts</option>
-                                {accounts.map((account) => (
-                                    <option key={account.id} value={account.id}>
-                                        {account.account_name}
-                                    </option>
-                                ))}
-                            </select>
+                            <ComboSelect
+                                value={accountId !== undefined && accountId !== null ? String(accountId) : ''}
+                                onChange={(val) => setAccountId(val ?? '')}
+                                items={accounts.map((account) => ({
+                                    value: String(account.id),
+                                    label: account.account_name,
+                                }))}
+                                placeholder="All Accounts"
+                            />
                         </div>
 
                         <div className="flex items-end gap-2">

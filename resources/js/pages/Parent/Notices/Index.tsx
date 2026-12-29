@@ -2,6 +2,7 @@ import React, { FormEvent, useState } from 'react';
 import { Head, Link, router } from '@inertiajs/react';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import ParentPage from '@/Components/Parent/ParentPage';
+import ComboSelect from '@/Components/ComboSelect';
 import { route } from '@/Components/Parent/route';
 import {
     Megaphone,
@@ -107,35 +108,39 @@ export default function Index({ pinnedNotices = [], regularNotices = [], filters
                             <label className="block text-[11px] font-semibold text-slate-500 uppercase tracking-wider mb-1">
                                 Category
                             </label>
-                            <select
-                                className="w-full text-xs px-2.5 py-2 border border-slate-200 rounded-lg focus:ring-2 focus:ring-indigo-100 focus:border-indigo-400 bg-white"
-                                value={type}
-                                onChange={(event) => setType(event.target.value)}
-                            >
-                                <option value="all">All Categories</option>
-                                <option value="general">General Notice</option>
-                                <option value="exam">Examinations</option>
-                                <option value="holiday">Holiday Announcement</option>
-                                <option value="event">Program & Event</option>
-                                <option value="fee">Fee Circular</option>
-                            </select>
+                            <ComboSelect
+                                size="sm"
+                                clearable={false}
+                                value={type !== undefined && type !== null ? String(type) : ''}
+                                onChange={(val) => setType(val ?? 'all')}
+                                items={[
+                                    { value: 'all', label: 'All Categories' },
+                                    { value: 'general', label: 'General Notice' },
+                                    { value: 'exam', label: 'Examinations' },
+                                    { value: 'holiday', label: 'Holiday Announcement' },
+                                    { value: 'event', label: 'Program & Event' },
+                                    { value: 'fee', label: 'Fee Circular' },
+                                ]}
+                            />
                         </div>
 
                         <div className="sm:col-span-2">
                             <label className="block text-[11px] font-semibold text-slate-500 uppercase tracking-wider mb-1">
                                 Priority
                             </label>
-                            <select
-                                className="w-full text-xs px-2.5 py-2 border border-slate-200 rounded-lg focus:ring-2 focus:ring-indigo-100 focus:border-indigo-400 bg-white"
-                                value={priority}
-                                onChange={(event) => setPriority(event.target.value)}
-                            >
-                                <option value="all">All Priorities</option>
-                                <option value="urgent">Urgent</option>
-                                <option value="high">High</option>
-                                <option value="medium">Medium</option>
-                                <option value="low">Low</option>
-                            </select>
+                            <ComboSelect
+                                size="sm"
+                                clearable={false}
+                                value={priority !== undefined && priority !== null ? String(priority) : ''}
+                                onChange={(val) => setPriority(val ?? 'all')}
+                                items={[
+                                    { value: 'all', label: 'All Priorities' },
+                                    { value: 'urgent', label: 'Urgent' },
+                                    { value: 'high', label: 'High' },
+                                    { value: 'medium', label: 'Medium' },
+                                    { value: 'low', label: 'Low' },
+                                ]}
+                            />
                         </div>
 
                         <div className="sm:col-span-2 flex items-center gap-1.5">

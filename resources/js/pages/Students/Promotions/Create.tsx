@@ -4,6 +4,7 @@ import { Head, router } from '@inertiajs/react';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import Button from '@/Components/Button';
 import FormPageHeader from '@/Components/FormPageHeader';
+import ComboSelect from '@/Components/ComboSelect';
 import {
     GraduationCap,
     ArrowRight,
@@ -458,53 +459,41 @@ export default function Create({ academicYears, classes }: Props) {
                         <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-3">
                             <div>
                                 <label className="block text-xs font-semibold text-slate-700 mb-1">Current Session <span className="text-rose-500">*</span></label>
-                                <select
-                                    value={currentAcademicYearId}
-                                    onChange={(event) => { setCurrentAcademicYearId(event.target.value); clearCohort(); }}
-                                    className="w-full text-xs px-3 py-2 border border-slate-200 rounded-lg focus:ring-2 focus:ring-indigo-100 focus:border-indigo-400 bg-white"
+                                <ComboSelect
+                                    value={currentAcademicYearId !== undefined && currentAcademicYearId !== null ? String(currentAcademicYearId) : ''}
+                                    onChange={(val) => { setCurrentAcademicYearId(val ?? ''); clearCohort(); }}
+                                    items={academicYears.map((year) => ({ value: String(year.id), label: sessionLabel(year) }))}
+                                    placeholder="Choose Year"
                                     required
-                                >
-                                    <option value="">Choose Year</option>
-                                    {academicYears.map((year) => (
-                                        <option key={year.id} value={year.id}>{sessionLabel(year)}</option>
-                                    ))}
-                                </select>
+                                />
                             </div>
                             <div>
                                 <label className="block text-xs font-semibold text-slate-700 mb-1">Current Class</label>
-                                <select
-                                    value={currentClassId}
-                                    onChange={(event) => { setCurrentClassId(event.target.value); setCurrentSectionId(''); clearCohort(); }}
-                                    className="w-full text-xs px-3 py-2 border border-slate-200 rounded-lg focus:ring-2 focus:ring-indigo-100 focus:border-indigo-400 bg-white"
-                                >
-                                    <option value="">All Classes</option>
-                                    {classes.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
-                                </select>
+                                <ComboSelect
+                                    value={currentClassId !== undefined && currentClassId !== null ? String(currentClassId) : ''}
+                                    onChange={(val) => { setCurrentClassId(val ?? ''); setCurrentSectionId(''); clearCohort(); }}
+                                    items={classes.map((item) => ({ value: String(item.id), label: item.name }))}
+                                    placeholder="All Classes"
+                                />
                             </div>
                             <div>
                                 <label className="block text-xs font-semibold text-slate-700 mb-1">Current Section</label>
-                                <select
-                                    value={currentSectionId}
-                                    onChange={(event) => { setCurrentSectionId(event.target.value); clearCohort(); }}
-                                    className="w-full text-xs px-3 py-2 border border-slate-200 rounded-lg focus:ring-2 focus:ring-indigo-100 focus:border-indigo-400 bg-white"
-                                >
-                                    <option value="">All Sections</option>
-                                    {currentSections.map((section) => <option key={section.id} value={section.id}>{section.name}</option>)}
-                                </select>
+                                <ComboSelect
+                                    value={currentSectionId !== undefined && currentSectionId !== null ? String(currentSectionId) : ''}
+                                    onChange={(val) => { setCurrentSectionId(val ?? ''); clearCohort(); }}
+                                    items={currentSections.map((section) => ({ value: String(section.id), label: section.name }))}
+                                    placeholder="All Sections"
+                                />
                             </div>
                             <div>
                                 <label className="block text-xs font-semibold text-slate-700 mb-1">Target Session <span className="text-rose-500">*</span></label>
-                                <select
-                                    value={targetAcademicYearId}
-                                    onChange={(event) => { setTargetAcademicYearId(event.target.value); clearCohort(); }}
-                                    className="w-full text-xs px-3 py-2 border border-slate-200 rounded-lg focus:ring-2 focus:ring-indigo-100 focus:border-indigo-400 bg-white"
+                                <ComboSelect
+                                    value={targetAcademicYearId !== undefined && targetAcademicYearId !== null ? String(targetAcademicYearId) : ''}
+                                    onChange={(val) => { setTargetAcademicYearId(val ?? ''); clearCohort(); }}
+                                    items={academicYears.map((year) => ({ value: String(year.id), label: sessionLabel(year) }))}
+                                    placeholder="Choose Year"
                                     required
-                                >
-                                    <option value="">Choose Year</option>
-                                    {academicYears.map((year) => (
-                                        <option key={year.id} value={year.id}>{sessionLabel(year)}</option>
-                                    ))}
-                                </select>
+                                />
                             </div>
                             <div className="flex items-end gap-2">
                                 <Button type="submit" size="sm" disabled={loadingStudents} className="flex-1 justify-center" icon={<Search className="w-3.5 h-3.5" />}>
@@ -604,49 +593,42 @@ export default function Create({ academicYears, classes }: Props) {
                                                 </div>
 
                                                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 flex-1">
-                                                    <select
-                                                        value={decision.status}
+                                                    <ComboSelect
+                                                        size="sm"
+                                                        value={decision.status !== undefined && decision.status !== null ? String(decision.status) : ''}
                                                         disabled={student.already_promoted}
-                                                        aria-label={`Session decision for ${student.first_name} ${student.last_name}`}
-                                                        onChange={(event) => updateDecision(student, { status: event.target.value as Decision['status'] })}
-                                                        className="text-xs px-2.5 py-1.5 border border-slate-200 rounded-lg bg-white disabled:bg-slate-50"
-                                                    >
-                                                        <option value="">Choose decision</option>
-                                                        <option value="promoted">Promoted</option>
-                                                        <option value="detained">Detained</option>
-                                                        <option value="repeat_parent_request">Repeat Class (Parent Request)</option>
-                                                        <option value="passed_out">Passed out</option>
-                                                    </select>
+                                                        onChange={(val) => updateDecision(student, { status: (val ?? '') as Decision['status'] })}
+                                                        items={[
+                                                            { value: 'promoted', label: 'Promoted' },
+                                                            { value: 'detained', label: 'Detained' },
+                                                            { value: 'repeat_parent_request', label: 'Repeat Class (Parent Request)' },
+                                                            { value: 'passed_out', label: 'Passed out' },
+                                                        ]}
+                                                        placeholder="Choose decision"
+                                                    />
                                                     {decision.status === 'promoted' ? (
-                                                        <select
-                                                            aria-label={`Target class for ${student.first_name} ${student.last_name}`}
-                                                            value={decision.classId}
+                                                        <ComboSelect
+                                                            size="sm"
+                                                            value={decision.classId !== undefined && decision.classId !== null ? String(decision.classId) : ''}
                                                             disabled={student.already_promoted}
-                                                            onChange={(event) => updateDecision(student, { classId: event.target.value })}
-                                                            className="text-xs px-2.5 py-1.5 border border-slate-200 rounded-lg bg-white disabled:bg-slate-50"
-                                                        >
-                                                            <option value="">Choose target class</option>
-                                                            {classes.filter((item) => item.id !== student.class_id).map((item) => (
-                                                                <option key={item.id} value={item.id}>{item.name}</option>
-                                                            ))}
-                                                        </select>
+                                                            onChange={(val) => updateDecision(student, { classId: val ?? '' })}
+                                                            items={classes.filter((item) => item.id !== student.class_id).map((item) => ({ value: String(item.id), label: item.name }))}
+                                                            placeholder="Choose target class"
+                                                        />
                                                     ) : (
                                                         <div className="text-xs px-2.5 py-1.5 rounded-lg bg-slate-50 border border-slate-100 text-slate-700">
                                                             {repeatsClass(decision.status) ? student.class_name : '—'}
                                                         </div>
                                                     )}
                                                     {decision.status === 'promoted' || repeatsClass(decision.status) ? (
-                                                        <select
-                                                            value={decision.sectionId}
+                                                        <ComboSelect
+                                                            size="sm"
+                                                            value={decision.sectionId !== undefined && decision.sectionId !== null ? String(decision.sectionId) : ''}
                                                             disabled={student.already_promoted || sectionOptions.length === 0}
-                                                            onChange={(event) => updateDecision(student, { sectionId: event.target.value })}
-                                                            className="text-xs px-2.5 py-1.5 border border-slate-200 rounded-lg bg-white"
-                                                        >
-                                                            <option value="">{destination && !sectionOptions.length ? 'No sections' : 'Section'}</option>
-                                                            {sectionOptions.map((section) => (
-                                                                <option key={section.id} value={section.id}>{section.name}</option>
-                                                            ))}
-                                                        </select>
+                                                            onChange={(val) => updateDecision(student, { sectionId: val ?? '' })}
+                                                            items={sectionOptions.map((section) => ({ value: String(section.id), label: section.name }))}
+                                                            placeholder={destination && !sectionOptions.length ? 'No sections' : 'Section'}
+                                                        />
                                                     ) : (
                                                         <div className="text-xs px-2.5 py-1.5 text-slate-400">
                                                             {decision.status === 'passed_out' ? 'No new enrollment' : '—'}

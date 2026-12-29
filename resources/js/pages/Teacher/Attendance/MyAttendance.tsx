@@ -3,6 +3,7 @@ import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import { Head, Link, router } from '@inertiajs/react';
 import { Calendar, Clock, TrendingUp, CheckCircle2, XCircle, AlertCircle, CalendarClock, Filter } from 'lucide-react';
 import FormPageHeader from '@/Components/FormPageHeader';
+import ComboSelect from '@/Components/ComboSelect';
 import { formatBdDate, formatClock } from '@/utils/datetime';
 
 interface AttendanceRecord {
@@ -162,29 +163,29 @@ export default function MyAttendance({ teacher, month, year, attendanceRecords =
 
                         {/* Month & Year Selectors */}
                         <div className="flex items-center gap-2 self-start sm:self-auto">
-                            <select
-                                value={month}
-                                onChange={(e) => handleMonthChange(Number(e.target.value))}
-                                className="text-xs rounded-xl border border-slate-200 bg-white px-3 py-1.5 font-semibold text-slate-800 outline-none focus:border-emerald-500 shadow-2xs"
-                            >
-                                {monthNames.map((name, idx) => (
-                                    <option key={name} value={idx + 1}>
-                                        {name}
-                                    </option>
-                                ))}
-                            </select>
+                            <ComboSelect
+                                size="sm"
+                                clearable={false}
+                                className="w-36"
+                                value={month !== undefined && month !== null ? String(month) : ''}
+                                onChange={(val) => handleMonthChange(Number(val ?? month))}
+                                items={monthNames.map((name, idx) => ({
+                                    value: String(idx + 1),
+                                    label: name,
+                                }))}
+                            />
 
-                            <select
-                                value={year}
-                                onChange={(e) => handleYearChange(Number(e.target.value))}
-                                className="text-xs rounded-xl border border-slate-200 bg-white px-3 py-1.5 font-semibold text-slate-800 outline-none focus:border-emerald-500 shadow-2xs"
-                            >
-                                {[2024, 2025, 2026, 2027].map((y) => (
-                                    <option key={y} value={y}>
-                                        {y}
-                                    </option>
-                                ))}
-                            </select>
+                            <ComboSelect
+                                size="sm"
+                                clearable={false}
+                                className="w-24"
+                                value={year !== undefined && year !== null ? String(year) : ''}
+                                onChange={(val) => handleYearChange(Number(val ?? year))}
+                                items={[2024, 2025, 2026, 2027].map((y) => ({
+                                    value: String(y),
+                                    label: String(y),
+                                }))}
+                            />
                         </div>
                     </div>
 

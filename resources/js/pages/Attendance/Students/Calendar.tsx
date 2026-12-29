@@ -4,6 +4,7 @@ import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import { Head, Link, router } from '@inertiajs/react';
 import { ArrowLeft, List, Search, ChevronLeft, ChevronRight, Calendar as CalendarIcon, Printer } from 'lucide-react';
 import Button from '@/Components/Button';
+import ComboSelect from '@/Components/ComboSelect';
 import { useInstitute } from '@/hooks/useInstitute';
 
 interface SchoolClass {
@@ -226,36 +227,30 @@ export default function Calendar({ students, year, month, daysInMonth, classes, 
                             />
                         </div>
                         <div>
-                            <select
-                                value={selectedClass}
-                                onChange={(e) => {
-                                    setSelectedClass(e.target.value);
+                            <ComboSelect
+                                value={selectedClass !== undefined && selectedClass !== null ? String(selectedClass) : ''}
+                                onChange={(val) => {
+                                    setSelectedClass(val ?? '');
                                     setSelectedSection('');
                                 }}
-                                className="h-9 w-full rounded-xl border border-slate-200/80 bg-white px-3 text-sm text-slate-800 shadow-sm outline-none transition-all focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/15"
-                            >
-                                <option value="">All Classes</option>
-                                {classes.map((cls) => (
-                                    <option key={cls.id} value={cls.id}>
-                                        Class {cls.name}
-                                    </option>
-                                ))}
-                            </select>
+                                placeholder="All Classes"
+                                items={classes.map((cls) => ({
+                                    value: String(cls.id),
+                                    label: `Class ${cls.name}`,
+                                }))}
+                            />
                         </div>
                         <div>
-                            <select
-                                value={selectedSection}
-                                onChange={(e) => setSelectedSection(e.target.value)}
+                            <ComboSelect
+                                value={selectedSection !== undefined && selectedSection !== null ? String(selectedSection) : ''}
+                                onChange={(val) => setSelectedSection(val ?? '')}
                                 disabled={!selectedClass}
-                                className="h-9 w-full rounded-xl border border-slate-200/80 bg-white px-3 text-sm text-slate-800 shadow-sm outline-none transition-all focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/15 disabled:bg-slate-50"
-                            >
-                                <option value="">All Sections</option>
-                                {filteredSections.map((section) => (
-                                    <option key={section.id} value={section.id}>
-                                        Section {section.name}
-                                    </option>
-                                ))}
-                            </select>
+                                placeholder="All Sections"
+                                items={filteredSections.map((section) => ({
+                                    value: String(section.id),
+                                    label: `Section ${section.name}`,
+                                }))}
+                            />
                         </div>
                         <Button size="sm" className="h-9 rounded-xl bg-slate-900 text-white hover:bg-slate-800 shadow-sm" onClick={handleApplyFilters}>
                             Apply Filters

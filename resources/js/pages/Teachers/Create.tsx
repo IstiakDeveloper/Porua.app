@@ -20,6 +20,7 @@ import {
     Shield
 } from 'lucide-react';
 import FormPageHeader from '@/Components/FormPageHeader';
+import ComboSelect from '@/Components/ComboSelect';
 
 export default function Create() {
     const [currentStep, setCurrentStep] = useState(1);
@@ -231,15 +232,16 @@ export default function Create() {
                             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                                 <div>
                                     <label className="block text-xs font-medium text-slate-700 mb-1">Gender</label>
-                                    <select
-                                        value={data.gender}
-                                        onChange={(e) => setData({ ...data, gender: e.target.value })}
-                                        className="w-full text-xs py-2 px-3 border border-slate-200 rounded-lg focus:ring-2 focus:ring-indigo-100 focus:border-indigo-400 bg-white"
-                                    >
-                                        <option value="male">Male</option>
-                                        <option value="female">Female</option>
-                                        <option value="other">Other</option>
-                                    </select>
+                                    <ComboSelect
+                                        value={data.gender !== undefined && data.gender !== null ? String(data.gender) : ''}
+                                        onChange={(val) => setData({ ...data, gender: val ?? 'male' })}
+                                        items={[
+                                            { value: 'male', label: 'Male' },
+                                            { value: 'female', label: 'Female' },
+                                            { value: 'other', label: 'Other' },
+                                        ]}
+                                        clearable={false}
+                                    />
                                 </div>
 
                                 <div>
@@ -254,36 +256,28 @@ export default function Create() {
 
                                 <div>
                                     <label className="block text-xs font-medium text-slate-700 mb-1">Blood Group</label>
-                                    <select
-                                        value={data.blood_group}
-                                        onChange={(e) => setData({ ...data, blood_group: e.target.value })}
-                                        className="w-full text-xs py-2 px-3 border border-slate-200 rounded-lg focus:ring-2 focus:ring-indigo-100 focus:border-indigo-400 bg-white"
-                                    >
-                                        <option value="">Select</option>
-                                        <option value="A+">A+</option>
-                                        <option value="A-">A-</option>
-                                        <option value="B+">B+</option>
-                                        <option value="B-">B-</option>
-                                        <option value="O+">O+</option>
-                                        <option value="O-">O-</option>
-                                        <option value="AB+">AB+</option>
-                                        <option value="AB-">AB-</option>
-                                    </select>
+                                    <ComboSelect
+                                        value={data.blood_group !== undefined && data.blood_group !== null ? String(data.blood_group) : ''}
+                                        onChange={(val) => setData({ ...data, blood_group: val ?? '' })}
+                                        items={['A+', 'A-', 'B+', 'B-', 'O+', 'O-', 'AB+', 'AB-'].map(bg => ({ value: bg, label: bg }))}
+                                        placeholder="Select"
+                                    />
                                 </div>
 
                                 <div>
                                     <label className="block text-xs font-medium text-slate-700 mb-1">Religion</label>
-                                    <select
-                                        value={data.religion}
-                                        onChange={(e) => setData({ ...data, religion: e.target.value })}
-                                        className="w-full text-xs py-2 px-3 border border-slate-200 rounded-lg focus:ring-2 focus:ring-indigo-100 focus:border-indigo-400 bg-white"
-                                    >
-                                        <option value="Islam">Islam</option>
-                                        <option value="Hinduism">Hinduism</option>
-                                        <option value="Christianity">Christianity</option>
-                                        <option value="Buddhism">Buddhism</option>
-                                        <option value="Other">Other</option>
-                                    </select>
+                                    <ComboSelect
+                                        value={data.religion !== undefined && data.religion !== null ? String(data.religion) : ''}
+                                        onChange={(val) => setData({ ...data, religion: val ?? 'Islam' })}
+                                        items={[
+                                            { value: 'Islam', label: 'Islam' },
+                                            { value: 'Hinduism', label: 'Hinduism' },
+                                            { value: 'Christianity', label: 'Christianity' },
+                                            { value: 'Buddhism', label: 'Buddhism' },
+                                            { value: 'Other', label: 'Other' },
+                                        ]}
+                                        clearable={false}
+                                    />
                                 </div>
                             </div>
 
@@ -408,30 +402,32 @@ export default function Create() {
                             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                                 <div>
                                     <label className="block text-xs font-medium text-slate-700 mb-1">Employment Type</label>
-                                    <select
-                                        value={data.employment_type}
-                                        onChange={(e) => setData({ ...data, employment_type: e.target.value })}
-                                        className="w-full text-xs py-2 px-3 border border-slate-200 rounded-lg focus:ring-2 focus:ring-indigo-100 focus:border-indigo-400 bg-white"
-                                    >
-                                        <option value="permanent">Permanent</option>
-                                        <option value="contractual">Contractual</option>
-                                        <option value="part_time">Part Time</option>
-                                        <option value="guest">Guest Lecturer</option>
-                                    </select>
+                                    <ComboSelect
+                                        value={data.employment_type !== undefined && data.employment_type !== null ? String(data.employment_type) : ''}
+                                        onChange={(val) => setData({ ...data, employment_type: val ?? 'permanent' })}
+                                        items={[
+                                            { value: 'permanent', label: 'Permanent' },
+                                            { value: 'contractual', label: 'Contractual' },
+                                            { value: 'part_time', label: 'Part Time' },
+                                            { value: 'guest', label: 'Guest Lecturer' },
+                                        ]}
+                                        clearable={false}
+                                    />
                                 </div>
 
                                 <div>
                                     <label className="block text-xs font-medium text-slate-700 mb-1">Status</label>
-                                    <select
-                                        value={data.status}
-                                        onChange={(e) => setData({ ...data, status: e.target.value })}
-                                        className="w-full text-xs py-2 px-3 border border-slate-200 rounded-lg focus:ring-2 focus:ring-indigo-100 focus:border-indigo-400 bg-white"
-                                    >
-                                        <option value="active">Active</option>
-                                        <option value="inactive">Inactive</option>
-                                        <option value="resigned">Resigned</option>
-                                        <option value="retired">Retired</option>
-                                    </select>
+                                    <ComboSelect
+                                        value={data.status !== undefined && data.status !== null ? String(data.status) : ''}
+                                        onChange={(val) => setData({ ...data, status: val ?? 'active' })}
+                                        items={[
+                                            { value: 'active', label: 'Active' },
+                                            { value: 'inactive', label: 'Inactive' },
+                                            { value: 'resigned', label: 'Resigned' },
+                                            { value: 'retired', label: 'Retired' },
+                                        ]}
+                                        clearable={false}
+                                    />
                                 </div>
 
                                 <div>

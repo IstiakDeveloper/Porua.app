@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import { formatAmount } from '@/lib/formatCurrency';
 import { Head, Link, router, useForm } from '@inertiajs/react';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
+import ComboSelect from '@/Components/ComboSelect';
 import { DollarSign, Users, TrendingUp, TrendingDown, Plus, X, Eye, CheckCircle, XCircle, Calendar, CreditCard, Wallet, Edit, Trash2, Gift } from 'lucide-react';
 
 // Route helper function
@@ -394,16 +395,17 @@ export default function Index({ loans, donations, teachers, welfareFundAccount, 
                                 />
                             </div>
                             <div>
-                                <select
-                                    value={statusFilter}
-                                    onChange={(e) => setStatusFilter(e.target.value)}
-                                    className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
-                                >
-                                    <option value="all">All Status</option>
-                                    <option value="active">Active</option>
-                                    <option value="paid">Paid</option>
-                                    <option value="cancelled">Cancelled</option>
-                                </select>
+                                <ComboSelect
+                                    value={statusFilter !== undefined && statusFilter !== null ? String(statusFilter) : ''}
+                                    onChange={(val) => setStatusFilter(val ?? 'all')}
+                                    items={[
+                                        { value: 'all', label: 'All Status' },
+                                        { value: 'active', label: 'Active' },
+                                        { value: 'paid', label: 'Paid' },
+                                        { value: 'cancelled', label: 'Cancelled' },
+                                    ]}
+                                    clearable={false}
+                                />
                             </div>
                         </div>
                     </div>

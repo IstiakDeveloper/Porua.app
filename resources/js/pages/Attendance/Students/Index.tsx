@@ -4,6 +4,7 @@ import { Head, Link, router } from '@inertiajs/react';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import Button from '@/Components/Button';
 import IndexPagination from '@/Components/IndexPagination';
+import ComboSelect from '@/Components/ComboSelect';
 import {
     Plus, Calendar, Users, Trash2, Clock, UserCheck, UserX,
     RefreshCw, Download, AlertCircle
@@ -196,40 +197,48 @@ export default function Index({ attendances, filters, stats, classes, sections }
                         </div>
                         <div>
                             <label className="block text-[10px] font-semibold uppercase tracking-wide text-slate-500 mb-1">Class</label>
-                            <select
-                                value={selectedClass}
-                                onChange={(e) => handleClassChange(e.target.value)}
-                                className="w-full h-8.5 rounded-xl border border-slate-200/80 bg-white px-2.5 text-xs text-slate-800 shadow-2xs outline-none transition-all focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/15 sm:min-w-[120px]"
-                            >
-                                <option value="">All Classes</option>
-                                {classes.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
-                            </select>
+                            <ComboSelect
+                                value={selectedClass !== undefined && selectedClass !== null ? String(selectedClass) : ''}
+                                onChange={(val) => handleClassChange(val ?? '')}
+                                items={classes.map((c) => ({
+                                    value: String(c.id),
+                                    label: c.name,
+                                }))}
+                                placeholder="All Classes"
+                                size="sm"
+                                className="sm:min-w-[140px]"
+                            />
                         </div>
                         <div>
                             <label className="block text-[10px] font-semibold uppercase tracking-wide text-slate-500 mb-1">Section</label>
-                            <select
-                                value={selectedSection}
-                                onChange={(e) => handleSectionChange(e.target.value)}
+                            <ComboSelect
+                                value={selectedSection !== undefined && selectedSection !== null ? String(selectedSection) : ''}
+                                onChange={(val) => handleSectionChange(val ?? '')}
+                                items={filteredSections.map((s) => ({
+                                    value: String(s.id),
+                                    label: s.name,
+                                }))}
+                                placeholder="All Sections"
                                 disabled={!selectedClass}
-                                className="w-full h-8.5 rounded-xl border border-slate-200/80 bg-white px-2.5 text-xs text-slate-800 shadow-2xs outline-none transition-all focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/15 sm:min-w-[110px] disabled:bg-slate-50"
-                            >
-                                <option value="">All Sections</option>
-                                {filteredSections.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
-                            </select>
+                                size="sm"
+                                className="sm:min-w-[130px]"
+                            />
                         </div>
                         <div className="col-span-2 sm:col-span-1">
                             <label className="block text-[10px] font-semibold uppercase tracking-wide text-slate-500 mb-1">Status</label>
-                            <select
-                                value={selectedStatus}
-                                onChange={(e) => handleStatusChange(e.target.value)}
-                                className="w-full h-8.5 rounded-xl border border-slate-200/80 bg-white px-2.5 text-xs text-slate-800 shadow-2xs outline-none transition-all focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/15 sm:min-w-[110px]"
-                            >
-                                <option value="">All Statuses</option>
-                                <option value="present">Present</option>
-                                <option value="absent">Absent</option>
-                                <option value="late">Late</option>
-                                <option value="excused">Excused</option>
-                            </select>
+                            <ComboSelect
+                                value={selectedStatus !== undefined && selectedStatus !== null ? String(selectedStatus) : ''}
+                                onChange={(val) => handleStatusChange(val ?? '')}
+                                items={[
+                                    { value: 'present', label: 'Present' },
+                                    { value: 'absent', label: 'Absent' },
+                                    { value: 'late', label: 'Late' },
+                                    { value: 'excused', label: 'Excused' },
+                                ]}
+                                placeholder="All Statuses"
+                                size="sm"
+                                className="sm:min-w-[130px]"
+                            />
                         </div>
                         <div className="col-span-2 sm:col-span-1 flex gap-1.5 pt-1 sm:pt-0">
                             <button

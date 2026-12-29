@@ -6,6 +6,7 @@ import Input from '@/Components/Input';
 import FormPageHeader from '@/Components/FormPageHeader';
 import FormCard from '@/Components/FormCard';
 import PresetPills from '@/Components/PresetPills';
+import ComboSelect from '@/Components/ComboSelect';
 import { Save, Layers, Building, Users, BookOpen, UserCheck } from 'lucide-react';
 
 interface SchoolClass {
@@ -108,20 +109,20 @@ export default function Create({ classes, teachers = [] }: CreateProps) {
                                 <label className="block text-sm font-medium text-slate-700 mb-1">
                                     Target Academic Class <span className="text-red-500">*</span>
                                 </label>
-                                <select
+                                <ComboSelect
                                     name="class_id"
-                                    value={formData.class_id}
-                                    onChange={handleChange}
+                                    value={formData.class_id !== undefined && formData.class_id !== null ? String(formData.class_id) : ''}
+                                    onChange={(val) =>
+                                        setFormData((prev) => ({ ...prev, class_id: val ?? '' }))
+                                    }
+                                    items={classes.map((cls) => ({
+                                        value: String(cls.id),
+                                        label: `${cls.name}${cls.name_bengali ? ` (${cls.name_bengali})` : ''}`,
+                                    }))}
+                                    placeholder="-- Select Class --"
+                                    clearable={false}
                                     required
-                                    className="w-full px-3.5 py-2.5 text-sm bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition-all text-slate-900"
-                                >
-                                    <option value="">-- Select Class --</option>
-                                    {classes.map((cls) => (
-                                        <option key={cls.id} value={cls.id}>
-                                            {cls.name} {cls.name_bengali ? `(${cls.name_bengali})` : ''}
-                                        </option>
-                                    ))}
-                                </select>
+                                />
                                 {errors.class_id && (
                                     <p className="text-xs text-red-600 mt-1">{errors.class_id}</p>
                                 )}
@@ -216,34 +217,36 @@ export default function Create({ classes, teachers = [] }: CreateProps) {
                                     <label className="block text-sm font-medium text-slate-700 mb-1">
                                         Assigned Class Teacher (Optional)
                                     </label>
-                                    <select
+                                    <ComboSelect
                                         name="teacher_id"
-                                        value={formData.teacher_id}
-                                        onChange={handleChange}
-                                        className="w-full px-3.5 py-2 text-sm bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition-all text-slate-900"
-                                    >
-                                        <option value="">-- None Assigned --</option>
-                                        {teachers.map((t) => (
-                                            <option key={t.id} value={t.id}>
-                                                {t.user?.name || `Teacher #${t.id}`}
-                                            </option>
-                                        ))}
-                                    </select>
+                                        value={formData.teacher_id !== undefined && formData.teacher_id !== null ? String(formData.teacher_id) : ''}
+                                        onChange={(val) =>
+                                            setFormData((prev) => ({ ...prev, teacher_id: val ?? '' }))
+                                        }
+                                        items={teachers.map((t) => ({
+                                            value: String(t.id),
+                                            label: t.user?.name || `Teacher #${t.id}`,
+                                        }))}
+                                        placeholder="-- None Assigned --"
+                                    />
                                 </div>
 
                                 <div>
                                     <label className="block text-sm font-medium text-slate-700 mb-1">
                                         Status <span className="text-red-500">*</span>
                                     </label>
-                                    <select
+                                    <ComboSelect
                                         name="status"
-                                        value={formData.status}
-                                        onChange={handleChange}
-                                        className="w-full px-3.5 py-2 text-sm bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition-all text-slate-900"
-                                    >
-                                        <option value="active">Active</option>
-                                        <option value="inactive">Inactive</option>
-                                    </select>
+                                        value={formData.status !== undefined && formData.status !== null ? String(formData.status) : ''}
+                                        onChange={(val) =>
+                                            setFormData((prev) => ({ ...prev, status: val ?? 'active' }))
+                                        }
+                                        items={[
+                                            { value: 'active', label: 'Active' },
+                                            { value: 'inactive', label: 'Inactive' },
+                                        ]}
+                                        clearable={false}
+                                    />
                                 </div>
                             </div>
                         </div>

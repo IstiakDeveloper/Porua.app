@@ -3,6 +3,7 @@ import { Head, Link, router } from '@inertiajs/react';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import Card from '@/Components/Card';
 import Button from '@/Components/Button';
+import ComboSelect from '@/Components/ComboSelect';
 import { useInstitute } from '@/hooks/useInstitute';
 import { BookOpen, ArrowLeft, Save, Calendar, DollarSign, Tag, FileText } from 'lucide-react';
 
@@ -107,23 +108,15 @@ export default function Create({ academicYears, currentAcademicYearId }: Props) 
                                 <label className="block text-sm font-medium text-gray-700 mb-1.5">
                                     Academic Session
                                 </label>
-                                <div className="relative">
-                                    <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-gray-400">
-                                        <Calendar className="w-4 h-4" />
-                                    </div>
-                                    <select
-                                        value={academicYearId}
-                                        onChange={(e) => setAcademicYearId(e.target.value)}
-                                        className="w-full pl-9 pr-3.5 py-2.5 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500"
-                                    >
-                                        <option value="">All / Any Session</option>
-                                        {academicYears.map((year) => (
-                                            <option key={year.id} value={year.id}>
-                                                {year.name}
-                                            </option>
-                                        ))}
-                                    </select>
-                                </div>
+                                <ComboSelect
+                                    value={academicYearId !== undefined && academicYearId !== null ? String(academicYearId) : ''}
+                                    onChange={(val) => setAcademicYearId(val ?? '')}
+                                    placeholder="All / Any Session"
+                                    items={academicYears.map((year) => ({
+                                        value: String(year.id),
+                                        label: year.name,
+                                    }))}
+                                />
                             </div>
 
                             <div className="md:col-span-2">
@@ -203,14 +196,16 @@ export default function Create({ academicYears, currentAcademicYearId }: Props) 
                                 <label className="block text-sm font-medium text-gray-700 mb-1.5">
                                     Status *
                                 </label>
-                                <select
-                                    value={status}
-                                    onChange={(e) => setStatus(e.target.value as 'active' | 'inactive')}
-                                    className="w-full py-2.5 px-3.5 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500"
-                                >
-                                    <option value="active">Active</option>
-                                    <option value="inactive">Inactive</option>
-                                </select>
+                                <ComboSelect
+                                    value={status !== undefined && status !== null ? String(status) : ''}
+                                    onChange={(val) => setStatus((val ?? 'active') as 'active' | 'inactive')}
+                                    required
+                                    clearable={false}
+                                    items={[
+                                        { value: 'active', label: 'Active' },
+                                        { value: 'inactive', label: 'Inactive' },
+                                    ]}
+                                />
                             </div>
 
                             <div className="md:col-span-2">

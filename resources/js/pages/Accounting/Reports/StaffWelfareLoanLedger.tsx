@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { Head, router } from '@inertiajs/react';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import Button from '@/Components/Button';
+import ComboSelect from '@/Components/ComboSelect';
 import { HandCoins, Printer } from 'lucide-react';
 import { formatCurrency } from '@/lib/formatCurrency';
 import { useInstitute } from '@/hooks/useInstitute';
@@ -186,18 +187,15 @@ export default function StaffWelfareLoanLedger({
                         </div>
                         <div>
                             <label className="block text-sm font-semibold text-gray-700 mb-2">Teacher (optional)</label>
-                            <select
-                                value={teacherId}
-                                onChange={(e) => setTeacherId(e.target.value)}
-                                className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition"
-                            >
-                                <option value="">All teachers with loans</option>
-                                {teachers.map((t) => (
-                                    <option key={t.id} value={t.id}>
-                                        {t.name} ({t.employee_id})
-                                    </option>
-                                ))}
-                            </select>
+                            <ComboSelect
+                                value={teacherId !== undefined && teacherId !== null ? String(teacherId) : ''}
+                                onChange={(val) => setTeacherId(val ?? '')}
+                                placeholder="All teachers with loans"
+                                items={teachers.map((t) => ({
+                                    value: String(t.id),
+                                    label: `${t.name} (${t.employee_id})`,
+                                }))}
+                            />
                         </div>
                         <div className="flex items-end gap-2">
                             <Button onClick={applyFilters} className="bg-blue-600 text-white hover:bg-blue-700 flex-1">

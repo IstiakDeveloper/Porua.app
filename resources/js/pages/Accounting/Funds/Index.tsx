@@ -4,6 +4,7 @@ import { formatAmount } from '@/lib/formatCurrency';
 import React, { useState } from 'react';
 import { Head, Link, router, useForm } from '@inertiajs/react';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
+import ComboSelect from '@/Components/ComboSelect';
 import { DollarSign, TrendingUp, TrendingDown, Plus, X, ArrowDownCircle, ArrowUpCircle, Eye, FileText, Printer, Edit, Trash2 } from 'lucide-react';
 import { useInstitute } from '@/hooks/useInstitute';
 
@@ -405,37 +406,35 @@ export default function Index({ investors, accounts, stats }: Props) {
                                 <label className="block text-sm font-medium text-gray-700 mb-2">
                                     Select Investor <span className="text-red-500">*</span>
                                 </label>
-                                <select
-                                    value={fundInForm.data.investor_id}
-                                    onChange={(e) => fundInForm.setData('investor_id', e.target.value)}
-                                    className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500"
+                                <ComboSelect
+                                    value={fundInForm.data.investor_id !== undefined && fundInForm.data.investor_id !== null ? String(fundInForm.data.investor_id) : ''}
+                                    onChange={(val) => fundInForm.setData('investor_id', val ?? '')}
+                                    items={investors
+                                        .filter((i) => i.status === 'active')
+                                        .map((investor) => ({
+                                            value: String(investor.id),
+                                            label: `${investor.investor_code} - ${investor.name} (Balance: ৳${formatAmount(investor.current_balance)})`,
+                                        }))}
+                                    placeholder="Choose Investor..."
+                                    clearable={false}
                                     required
-                                >
-                                    <option value="">Choose Investor...</option>
-                                    {investors.filter(i => i.status === 'active').map((investor) => (
-                                        <option key={investor.id} value={investor.id}>
-                                            {investor.investor_code} - {investor.name} (Balance: ৳{formatAmount(investor.current_balance)})
-                                        </option>
-                                    ))}
-                                </select>
+                                />
                             </div>
 
                             <div>
                                 <label className="block text-sm font-medium text-gray-700 mb-2">
                                     Select Account <span className="text-red-500">*</span>
                                 </label>
-                                <select
-                                    value={fundInForm.data.account_id}
-                                    onChange={(e) => fundInForm.setData('account_id', e.target.value)}
-                                    className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500"
+                                <ComboSelect
+                                    value={fundInForm.data.account_id !== undefined && fundInForm.data.account_id !== null ? String(fundInForm.data.account_id) : ''}
+                                    onChange={(val) => fundInForm.setData('account_id', val ?? '')}
+                                    items={accounts.map((account) => ({
+                                        value: String(account.id),
+                                        label: `${account.account_name} (৳${formatAmount(account.current_balance)})`,
+                                    }))}
+                                    clearable={false}
                                     required
-                                >
-                                    {accounts.map((account) => (
-                                        <option key={account.id} value={account.id}>
-                                            {account.account_name} (৳{formatAmount(account.current_balance)})
-                                        </option>
-                                    ))}
-                                </select>
+                                />
                             </div>
 
                             <div>
@@ -530,37 +529,35 @@ export default function Index({ investors, accounts, stats }: Props) {
                                 <label className="block text-sm font-medium text-gray-700 mb-2">
                                     Select Investor <span className="text-red-500">*</span>
                                 </label>
-                                <select
-                                    value={fundOutForm.data.investor_id}
-                                    onChange={(e) => fundOutForm.setData('investor_id', e.target.value)}
-                                    className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-red-500"
+                                <ComboSelect
+                                    value={fundOutForm.data.investor_id !== undefined && fundOutForm.data.investor_id !== null ? String(fundOutForm.data.investor_id) : ''}
+                                    onChange={(val) => fundOutForm.setData('investor_id', val ?? '')}
+                                    items={investors
+                                        .filter((i) => i.status === 'active' && i.current_balance > 0)
+                                        .map((investor) => ({
+                                            value: String(investor.id),
+                                            label: `${investor.investor_code} - ${investor.name} (Balance: ৳${formatAmount(investor.current_balance)})`,
+                                        }))}
+                                    placeholder="Choose Investor..."
+                                    clearable={false}
                                     required
-                                >
-                                    <option value="">Choose Investor...</option>
-                                    {investors.filter(i => i.status === 'active' && i.current_balance > 0).map((investor) => (
-                                        <option key={investor.id} value={investor.id}>
-                                            {investor.investor_code} - {investor.name} (Balance: ৳{formatAmount(investor.current_balance)})
-                                        </option>
-                                    ))}
-                                </select>
+                                />
                             </div>
 
                             <div>
                                 <label className="block text-sm font-medium text-gray-700 mb-2">
                                     Select Account <span className="text-red-500">*</span>
                                 </label>
-                                <select
-                                    value={fundOutForm.data.account_id}
-                                    onChange={(e) => fundOutForm.setData('account_id', e.target.value)}
-                                    className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-red-500"
+                                <ComboSelect
+                                    value={fundOutForm.data.account_id !== undefined && fundOutForm.data.account_id !== null ? String(fundOutForm.data.account_id) : ''}
+                                    onChange={(val) => fundOutForm.setData('account_id', val ?? '')}
+                                    items={accounts.map((account) => ({
+                                        value: String(account.id),
+                                        label: `${account.account_name} (৳${formatAmount(account.current_balance)})`,
+                                    }))}
+                                    clearable={false}
                                     required
-                                >
-                                    {accounts.map((account) => (
-                                        <option key={account.id} value={account.id}>
-                                            {account.account_name} (৳{formatAmount(account.current_balance)})
-                                        </option>
-                                    ))}
-                                </select>
+                                />
                             </div>
 
                             <div>

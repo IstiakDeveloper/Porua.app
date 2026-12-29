@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Head, Link, router } from '@inertiajs/react';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import Button from '@/Components/Button';
+import ComboSelect from '@/Components/ComboSelect';
 import {
     BarChart3,
     Printer,
@@ -209,57 +210,58 @@ export default function Report({
                     <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-5 gap-3 items-end">
                         <div>
                             <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">Year</label>
-                            <select
-                                value={year}
-                                onChange={(e) => setYear(parseInt(e.target.value))}
-                                className="w-full text-xs rounded-xl border border-slate-200 px-3 py-2 bg-white text-slate-800 outline-none focus:border-emerald-500"
-                            >
-                                {[2024, 2025, 2026, 2027].map((y) => (
-                                    <option key={y} value={y}>{y}</option>
-                                ))}
-                            </select>
+                            <ComboSelect
+                                value={year !== undefined && year !== null ? String(year) : ''}
+                                onChange={(val) => val && setYear(parseInt(val))}
+                                items={[2024, 2025, 2026, 2027].map((y) => ({
+                                    value: String(y),
+                                    label: String(y),
+                                }))}
+                                clearable={false}
+                                size="sm"
+                            />
                         </div>
 
                         <div>
                             <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">Month</label>
-                            <select
-                                value={month}
-                                onChange={(e) => setMonth(e.target.value)}
-                                className="w-full text-xs rounded-xl border border-slate-200 px-3 py-2 bg-white text-slate-800 outline-none focus:border-emerald-500"
-                            >
-                                <option value="">Entire Year</option>
-                                {months.map((m) => (
-                                    <option key={m.value} value={m.value}>{m.label}</option>
-                                ))}
-                            </select>
+                            <ComboSelect
+                                value={month !== undefined && month !== null ? String(month) : ''}
+                                onChange={(val) => setMonth(val ?? '')}
+                                items={months.map((m) => ({
+                                    value: String(m.value),
+                                    label: m.label,
+                                }))}
+                                placeholder="Entire Year"
+                                size="sm"
+                            />
                         </div>
 
                         <div>
                             <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">Department</label>
-                            <select
-                                value={department}
-                                onChange={(e) => setDepartment(e.target.value)}
-                                className="w-full text-xs rounded-xl border border-slate-200 px-3 py-2 bg-white text-slate-800 outline-none focus:border-emerald-500"
-                            >
-                                <option value="">All Departments</option>
-                                {departments.map((d) => (
-                                    <option key={d} value={d}>{d}</option>
-                                ))}
-                            </select>
+                            <ComboSelect
+                                value={department !== undefined && department !== null ? String(department) : ''}
+                                onChange={(val) => setDepartment(val ?? '')}
+                                items={departments.map((d) => ({
+                                    value: String(d),
+                                    label: d,
+                                }))}
+                                placeholder="All Departments"
+                                size="sm"
+                            />
                         </div>
 
                         <div>
                             <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">Teacher</label>
-                            <select
-                                value={teacherId}
-                                onChange={(e) => setTeacherId(e.target.value)}
-                                className="w-full text-xs rounded-xl border border-slate-200 px-3 py-2 bg-white text-slate-800 outline-none focus:border-emerald-500"
-                            >
-                                <option value="">All Teachers</option>
-                                {teachers.map((t) => (
-                                    <option key={t.id} value={t.id}>{t.first_name} {t.last_name}</option>
-                                ))}
-                            </select>
+                            <ComboSelect
+                                value={teacherId !== undefined && teacherId !== null ? String(teacherId) : ''}
+                                onChange={(val) => setTeacherId(val ?? '')}
+                                items={teachers.map((t) => ({
+                                    value: String(t.id),
+                                    label: `${t.first_name} ${t.last_name}`,
+                                }))}
+                                placeholder="All Teachers"
+                                size="sm"
+                            />
                         </div>
 
                         <div>

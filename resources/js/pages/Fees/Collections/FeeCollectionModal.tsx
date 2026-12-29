@@ -3,6 +3,7 @@ import { useFinancialPostingDate } from '@/hooks/useFinancialPostingDate';
 import React, { useState } from 'react';
 import { useForm, router } from '@inertiajs/react';
 import { formatAmount } from '@/lib/formatCurrency';
+import ComboSelect from '@/Components/ComboSelect';
 import {
     Search,
     User,
@@ -402,23 +403,20 @@ export default function FeeCollectionModal({ isOpen, onClose, students, accounts
                                 Find Student
                             </label>
 
-                            <select
-                                onChange={(e) => {
-                                    const student = students.find((s) => s.id === parseInt(e.target.value));
+                            <ComboSelect
+                                value=""
+                                onChange={(val) => {
+                                    if (!val) return;
+                                    const student = students.find((s) => s.id === parseInt(val));
                                     if (student) handleStudentSelect(student);
                                 }}
-                                className={`${inputClass} mb-3`}
-                                defaultValue=""
-                            >
-                                <option value="" disabled>
-                                    Choose from list...
-                                </option>
-                                {students.map((student) => (
-                                    <option key={student.id} value={student.id}>
-                                        {student.user?.name} · Roll {student.roll_number} · {student.school_class?.name}
-                                    </option>
-                                ))}
-                            </select>
+                                items={students.map((student) => ({
+                                    value: String(student.id),
+                                    label: `${student.user?.name} · Roll ${student.roll_number} · ${student.school_class?.name}`,
+                                }))}
+                                placeholder="Choose from list..."
+                                className="mb-3"
+                            />
 
                             <div className="mb-3 flex items-center gap-2">
                                 <div className="h-px flex-1 bg-slate-200" />
@@ -680,70 +678,67 @@ export default function FeeCollectionModal({ isOpen, onClose, students, accounts
                                                                             <div className="grid grid-cols-3 gap-1.5">
                                                                                 <div>
                                                                                     <label className={labelClass}>Month</label>
-                                                                                    <select
-                                                                                        value={item.month}
-                                                                                        onChange={(e) =>
+                                                                                    <ComboSelect
+                                                                                        size="sm"
+                                                                                        value={item.month !== undefined && item.month !== null ? String(item.month) : ''}
+                                                                                        onChange={(val) =>
                                                                                             updateNewFeeItem(
                                                                                                 item.localId,
                                                                                                 'month',
-                                                                                                parseInt(e.target.value)
+                                                                                                parseInt(val ?? '1')
                                                                                             )
                                                                                         }
-                                                                                        className={inputClass}
-                                                                                    >
-                                                                                        {Array.from({ length: 12 }, (_, i) => i + 1).map(
-                                                                                            (m) => (
-                                                                                                <option key={m} value={m}>
-                                                                                                    {getMonthName(m)}
-                                                                                                </option>
-                                                                                            )
+                                                                                        items={Array.from({ length: 12 }, (_, i) => i + 1).map(
+                                                                                            (m) => ({
+                                                                                                value: String(m),
+                                                                                                label: getMonthName(m),
+                                                                                            })
                                                                                         )}
-                                                                                    </select>
+                                                                                        clearable={false}
+                                                                                    />
                                                                                 </div>
                                                                                 <div>
                                                                                     <label className={labelClass}>Year</label>
-                                                                                    <select
-                                                                                        value={item.year}
-                                                                                        onChange={(e) =>
+                                                                                    <ComboSelect
+                                                                                        size="sm"
+                                                                                        value={item.year !== undefined && item.year !== null ? String(item.year) : ''}
+                                                                                        onChange={(val) =>
                                                                                             updateNewFeeItem(
                                                                                                 item.localId,
                                                                                                 'year',
-                                                                                                parseInt(e.target.value)
+                                                                                                parseInt(val ?? String(currentYear))
                                                                                             )
                                                                                         }
-                                                                                        className={inputClass}
-                                                                                    >
-                                                                                        {Array.from(
+                                                                                        items={Array.from(
                                                                                             { length: 5 },
                                                                                             (_, i) => currentYear - 2 + i
-                                                                                        ).map((y) => (
-                                                                                            <option key={y} value={y}>
-                                                                                                {y}
-                                                                                            </option>
-                                                                                        ))}
-                                                                                    </select>
+                                                                                        ).map((y) => ({
+                                                                                            value: String(y),
+                                                                                            label: String(y),
+                                                                                        }))}
+                                                                                        clearable={false}
+                                                                                    />
                                                                                 </div>
                                                                                 <div>
                                                                                     <label className={labelClass}>Count</label>
-                                                                                    <select
-                                                                                        value={item.months_count}
-                                                                                        onChange={(e) =>
+                                                                                    <ComboSelect
+                                                                                        size="sm"
+                                                                                        value={item.months_count !== undefined && item.months_count !== null ? String(item.months_count) : ''}
+                                                                                        onChange={(val) =>
                                                                                             updateNewFeeItem(
                                                                                                 item.localId,
                                                                                                 'months_count',
-                                                                                                parseInt(e.target.value)
+                                                                                                parseInt(val ?? '1')
                                                                                             )
                                                                                         }
-                                                                                        className={inputClass}
-                                                                                    >
-                                                                                        {Array.from({ length: 12 }, (_, i) => i + 1).map(
-                                                                                            (n) => (
-                                                                                                <option key={n} value={n}>
-                                                                                                    {n}
-                                                                                                </option>
-                                                                                            )
+                                                                                        items={Array.from({ length: 12 }, (_, i) => i + 1).map(
+                                                                                            (n) => ({
+                                                                                                value: String(n),
+                                                                                                label: String(n),
+                                                                                            })
                                                                                         )}
-                                                                                    </select>
+                                                                                        clearable={false}
+                                                                                    />
                                                                                 </div>
                                                                             </div>
                                                                             <p className="mt-1.5 text-[10px] leading-snug text-indigo-700">
@@ -885,37 +880,36 @@ export default function FeeCollectionModal({ isOpen, onClose, students, accounts
                                         <div className="space-y-2">
                                             <div>
                                                 <label className={labelClass}>Account</label>
-                                                <select
-                                                    value={form.data.account_id}
-                                                    onChange={(e) => form.setData('account_id', e.target.value)}
-                                                    className={inputClass}
+                                                <ComboSelect
+                                                    size="sm"
+                                                    value={form.data.account_id !== undefined && form.data.account_id !== null ? String(form.data.account_id) : ''}
+                                                    onChange={(val) => form.setData('account_id', val ?? '')}
+                                                    items={accounts.map((account) => ({
+                                                        value: String(account.id),
+                                                        label: `${account.account_name} (৳${formatMoney(account.current_balance)})`,
+                                                    }))}
+                                                    clearable={false}
                                                     required
-                                                >
-                                                    {accounts.map((account) => (
-                                                        <option key={account.id} value={account.id}>
-                                                            {account.account_name} (৳{formatMoney(account.current_balance)})
-                                                        </option>
-                                                    ))}
-                                                </select>
+                                                />
                                             </div>
 
                                             <div className="grid grid-cols-2 gap-2">
                                                 <div>
                                                     <label className={labelClass}>Method</label>
-                                                    <select
-                                                        value={form.data.payment_method}
-                                                        onChange={(e) =>
-                                                            form.setData('payment_method', e.target.value)
-                                                        }
-                                                        className={inputClass}
+                                                    <ComboSelect
+                                                        size="sm"
+                                                        value={form.data.payment_method !== undefined && form.data.payment_method !== null ? String(form.data.payment_method) : ''}
+                                                        onChange={(val) => form.setData('payment_method', val ?? 'cash')}
+                                                        items={[
+                                                            { value: 'cash', label: 'Cash' },
+                                                            { value: 'bank_transfer', label: 'Bank Transfer' },
+                                                            { value: 'cheque', label: 'Cheque' },
+                                                            { value: 'mobile_banking', label: 'Mobile Banking' },
+                                                            { value: 'online', label: 'Online' },
+                                                        ]}
+                                                        clearable={false}
                                                         required
-                                                    >
-                                                        <option value="cash">Cash</option>
-                                                        <option value="bank_transfer">Bank Transfer</option>
-                                                        <option value="cheque">Cheque</option>
-                                                        <option value="mobile_banking">Mobile Banking</option>
-                                                        <option value="online">Online</option>
-                                                    </select>
+                                                    />
                                                 </div>
                                                 <div>
                                                     <label className={labelClass}>Date</label>

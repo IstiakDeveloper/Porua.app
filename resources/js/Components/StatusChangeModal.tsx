@@ -2,6 +2,7 @@ import { bdToday } from '@/utils/datetime';
 import React, { FormEvent, useEffect, useState } from 'react';
 import { router } from '@inertiajs/react';
 import Button from '@/Components/Button';
+import ComboSelect from '@/Components/ComboSelect';
 import { X, Calendar, AlertCircle, CheckCircle2, UserMinus, UserCheck } from 'lucide-react';
 
 export type StatusEntityKind = 'student' | 'teacher';
@@ -153,18 +154,15 @@ export default function StatusChangeModal({
                         <label className="block text-xs font-semibold text-slate-700 mb-1.5">
                             New Status <span className="text-red-500">*</span>
                         </label>
-                        <select
-                            value={status}
-                            onChange={(e) => setStatus(e.target.value)}
-                            className="w-full px-3 py-2 text-sm bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500"
-                        >
-                            {!isCurrentlyActive && <option value="active">Active (Reactivate)</option>}
-                            {exitOptions.map((opt) => (
-                                <option key={opt.value} value={opt.value}>
-                                    {opt.label}
-                                </option>
-                            ))}
-                        </select>
+                        <ComboSelect
+                            value={status !== undefined && status !== null ? String(status) : ''}
+                            onChange={(val) => setStatus(val ?? '')}
+                            clearable={false}
+                            items={[
+                                ...(!isCurrentlyActive ? [{ value: 'active', label: 'Active (Reactivate)' }] : []),
+                                ...exitOptions.map((opt) => ({ value: opt.value, label: opt.label })),
+                            ]}
+                        />
                         {errors.status && <p className="text-xs text-red-600 mt-1">{errors.status}</p>}
                     </div>
 

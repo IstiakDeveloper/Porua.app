@@ -13,6 +13,7 @@ import {
     Sparkles
 } from 'lucide-react';
 import FormPageHeader from '@/Components/FormPageHeader';
+import ComboSelect from '@/Components/ComboSelect';
 
 interface Event {
     id: number;
@@ -115,22 +116,26 @@ export default function Index({ events = [], filters }: Props) {
                     </div>
 
                     <div className="flex flex-wrap items-center gap-2 w-full md:w-auto justify-between md:justify-end">
-                        <select
-                            value={selectedType}
-                            onChange={(e) => {
-                                setSelectedType(e.target.value);
-                                handleFilter(e.target.value, currentMonth, currentYear);
+                        <ComboSelect
+                            size="sm"
+                            value={selectedType !== undefined && selectedType !== null ? String(selectedType) : ''}
+                            onChange={(val) => {
+                                const next = val ?? 'all';
+                                setSelectedType(next);
+                                handleFilter(next, currentMonth, currentYear);
                             }}
-                            className="text-xs font-medium bg-white border border-slate-200 rounded-lg px-3 py-1.5 focus:ring-2 focus:ring-indigo-100 focus:border-indigo-400"
-                        >
-                            <option value="all">All Event Categories</option>
-                            <option value="Academic">Academic</option>
-                            <option value="Sports">Sports</option>
-                            <option value="Cultural">Cultural</option>
-                            <option value="Workshop">Workshop</option>
-                            <option value="Meeting">Meeting</option>
-                            <option value="Celebration">Celebration</option>
-                        </select>
+                            clearable={false}
+                            className="w-full md:w-48"
+                            items={[
+                                { value: 'all', label: 'All Event Categories' },
+                                { value: 'Academic', label: 'Academic' },
+                                { value: 'Sports', label: 'Sports' },
+                                { value: 'Cultural', label: 'Cultural' },
+                                { value: 'Workshop', label: 'Workshop' },
+                                { value: 'Meeting', label: 'Meeting' },
+                                { value: 'Celebration', label: 'Celebration' },
+                            ]}
+                        />
 
                         <div className="flex items-center gap-1.5">
                             <button

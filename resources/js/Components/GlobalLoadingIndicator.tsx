@@ -98,15 +98,10 @@ export default function GlobalLoadingIndicator() {
             });
         }, 120);
 
-        // Show floating branded pill if load takes more than 100ms
+        // Show floating branded pill only if load takes more than 450ms
         pillTimeoutRef.current = setTimeout(() => {
             setState((prev) => (prev.isLoading ? { ...prev, showPill: true } : prev));
-        }, 100);
-
-        // Show subtle ambient dimming veil if load takes more than 280ms
-        veilTimeoutRef.current = setTimeout(() => {
-            setState((prev) => (prev.isLoading ? { ...prev, showVeil: true } : prev));
-        }, 280);
+        }, 450);
     };
 
     const stopLoading = () => {
@@ -136,7 +131,7 @@ export default function GlobalLoadingIndicator() {
             showVeil: false,
         }));
 
-        // Fade out smoothly and reset
+        // Fade out quickly and reset
         finishTimeoutRef.current = setTimeout(() => {
             setState({
                 isLoading: false,
@@ -145,7 +140,7 @@ export default function GlobalLoadingIndicator() {
                 showVeil: false,
                 isCompleting: false,
             });
-        }, 320);
+        }, 120);
     };
 
     const updateProgress = (percentage?: number) => {
@@ -222,14 +217,7 @@ export default function GlobalLoadingIndicator() {
                 </div>
             </div>
 
-            {/* 2. Soft Ambient Micro-Veil */}
-            <div
-                className={`absolute inset-0 bg-slate-900/10 backdrop-blur-[0.5px] transition-opacity duration-300 ${
-                    state.showVeil && !state.isCompleting ? 'opacity-100' : 'opacity-0'
-                }`}
-            />
-
-            {/* 3. Floating Branded "Dynamic Pill" (Top-Center) */}
+            {/* 2. Floating Branded "Dynamic Pill" (Top-Center, only for >450ms requests) */}
             <div
                 className={`absolute top-4 sm:top-5 left-1/2 -translate-x-1/2 transition-all duration-300 ease-out transform ${
                     state.showPill && !state.isCompleting

@@ -5,6 +5,7 @@ import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import FormPageHeader from '@/Components/FormPageHeader';
 import FormCard from '@/Components/FormCard';
 import PresetPills from '@/Components/PresetPills';
+import ComboSelect from '@/Components/ComboSelect';
 import { BookOpen, Save, Layers, Sparkles, MapPin, DollarSign } from 'lucide-react';
 import { Book } from '@/types/library';
 
@@ -230,15 +231,16 @@ export default function Edit({ book }: EditProps) {
                                 <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">
                                     Book Status <span className="text-rose-500">*</span>
                                 </label>
-                                <select
-                                    value={formData.status}
-                                    onChange={(e) => setFormData({ ...formData, status: e.target.value })}
-                                    className="w-full px-3.5 py-2.5 text-sm bg-slate-50/70 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition-all text-slate-800"
-                                >
-                                    <option value="available">Available</option>
-                                    <option value="unavailable">Unavailable</option>
-                                    <option value="damaged">Damaged / Repair</option>
-                                </select>
+                                <ComboSelect
+                                    value={formData.status !== undefined && formData.status !== null ? String(formData.status) : ''}
+                                    onChange={(val) => setFormData({ ...formData, status: (val ?? 'available') as typeof formData.status })}
+                                    clearable={false}
+                                    items={[
+                                        { value: 'available', label: 'Available' },
+                                        { value: 'unavailable', label: 'Unavailable' },
+                                        { value: 'damaged', label: 'Damaged / Repair' },
+                                    ]}
+                                />
                                 {errors.status && <p className="text-xs text-rose-500 mt-1">{errors.status}</p>}
                             </div>
 

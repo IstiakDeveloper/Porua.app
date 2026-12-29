@@ -5,6 +5,7 @@ import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import Button from '@/Components/Button';
 import Input from '@/Components/Input';
 import Card from '@/Components/Card';
+import ComboSelect from '@/Components/ComboSelect';
 import { Save, ArrowLeft, Package } from 'lucide-react';
 import { formatCurrency } from '@/lib/formatCurrency';
 import { Account } from '@/types/accounting';
@@ -109,20 +110,17 @@ export default function Create({ accounts, nextAssetCode }: CreateProps) {
                                 <label className="block text-sm font-medium text-gray-700 mb-2">
                                     Payment Account <span className="text-red-500">*</span>
                                 </label>
-                                <select
-                                    value={formData.account_id}
-                                    onChange={(e) => setFormData({ ...formData, account_id: e.target.value })}
-                                    className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                                <ComboSelect
+                                    value={formData.account_id !== undefined && formData.account_id !== null ? String(formData.account_id) : ''}
+                                    onChange={(val) => setFormData({ ...formData, account_id: val ?? '' })}
+                                    placeholder="Select Account"
                                     required
                                     disabled
-                                >
-                                    <option value="">Select Account</option>
-                                    {accounts.map((account) => (
-                                        <option key={account.id} value={account.id}>
-                                            {account.account_name} (৳{parseFloat(account.current_balance.toString()).toFixed(2)})
-                                        </option>
-                                    ))}
-                                </select>
+                                    items={accounts.map((account) => ({
+                                        value: String(account.id),
+                                        label: `${account.account_name} (৳${parseFloat(account.current_balance.toString()).toFixed(2)})`,
+                                    }))}
+                                />
                                 {errors.account_id && (
                                     <p className="mt-1 text-sm text-red-600">{errors.account_id}</p>
                                 )}
@@ -152,16 +150,17 @@ export default function Create({ accounts, nextAssetCode }: CreateProps) {
                                 <label className="block text-sm font-medium text-gray-700 mb-2">
                                     Status <span className="text-red-500">*</span>
                                 </label>
-                                <select
-                                    value={formData.status}
-                                    onChange={(e) => setFormData({ ...formData, status: e.target.value })}
-                                    className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                                <ComboSelect
+                                    value={formData.status !== undefined && formData.status !== null ? String(formData.status) : ''}
+                                    onChange={(val) => setFormData({ ...formData, status: val ?? '' })}
                                     required
-                                >
-                                    <option value="active">Active</option>
-                                    <option value="disposed">Disposed</option>
-                                    <option value="damaged">Damaged</option>
-                                </select>
+                                    clearable={false}
+                                    items={[
+                                        { value: 'active', label: 'Active' },
+                                        { value: 'disposed', label: 'Disposed' },
+                                        { value: 'damaged', label: 'Damaged' },
+                                    ]}
+                                />
                                 {errors.status && (
                                     <p className="mt-1 text-sm text-red-600">{errors.status}</p>
                                 )}

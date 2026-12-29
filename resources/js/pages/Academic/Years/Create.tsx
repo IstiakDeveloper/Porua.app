@@ -3,6 +3,7 @@ import { Head, router } from '@inertiajs/react';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import Button from '@/Components/Button';
 import Input from '@/Components/Input';
+import ComboSelect from '@/Components/ComboSelect';
 import { ArrowLeft, Save, Calendar } from 'lucide-react';
 
 interface SourceYear {
@@ -114,15 +115,16 @@ export default function Create({ sourceYears = [], defaultCopyFromId = null }: C
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                             <div>
                                 <label className="block text-sm font-medium text-gray-700 mb-2">Status</label>
-                                <select
-                                    value={data.status}
-                                    onChange={(e) => setData({ ...data, status: e.target.value })}
-                                    className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                                >
-                                    <option value="upcoming">Upcoming</option>
-                                    <option value="active">Active</option>
-                                    <option value="completed">Completed</option>
-                                </select>
+                                <ComboSelect
+                                    clearable={false}
+                                    value={data.status !== undefined && data.status !== null ? String(data.status) : ''}
+                                    onChange={(val) => setData({ ...data, status: val ?? 'upcoming' })}
+                                    items={[
+                                        { value: 'upcoming', label: 'Upcoming' },
+                                        { value: 'active', label: 'Active' },
+                                        { value: 'completed', label: 'Completed' },
+                                    ]}
+                                />
                             </div>
 
                             <div className="flex items-center pt-7">
@@ -159,19 +161,16 @@ export default function Create({ sourceYears = [], defaultCopyFromId = null }: C
                             {data.copy_fee_structures && (
                                 <div>
                                     <label className="block text-sm font-medium text-gray-700 mb-2">Copy from</label>
-                                    <select
-                                        value={data.copy_from_academic_year_id}
-                                        onChange={(e) => setData({ ...data, copy_from_academic_year_id: e.target.value })}
-                                        className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent bg-white"
+                                    <ComboSelect
+                                        value={data.copy_from_academic_year_id !== undefined && data.copy_from_academic_year_id !== null ? String(data.copy_from_academic_year_id) : ''}
+                                        onChange={(val) => setData({ ...data, copy_from_academic_year_id: val ?? '' })}
+                                        placeholder="Select year"
                                         required={data.copy_fee_structures}
-                                    >
-                                        <option value="">Select year</option>
-                                        {sourceYears.map((year) => (
-                                            <option key={year.id} value={year.id}>
-                                                {year.name}{year.is_current ? ' (Current)' : ''}
-                                            </option>
-                                        ))}
-                                    </select>
+                                        items={sourceYears.map((year) => ({
+                                            value: String(year.id),
+                                            label: `${year.name}${year.is_current ? ' (Current)' : ''}`,
+                                        }))}
+                                    />
                                     {errors.copy_from_academic_year_id && (
                                         <p className="text-red-600 text-sm mt-1">{errors.copy_from_academic_year_id}</p>
                                     )}

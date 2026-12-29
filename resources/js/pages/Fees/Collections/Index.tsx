@@ -2,6 +2,7 @@ import { bdToday, calendarParts, calendarDate, bdDateLabel, bdDateTimeLabel } fr
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { Head, router, Link, usePage } from '@inertiajs/react';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
+import ComboSelect from '@/Components/ComboSelect';
 import { useCanEditOrDelete } from '@/hooks/useCanEditOrDelete';
 import { useInstitute } from '@/hooks/useInstitute';
 import {
@@ -678,65 +679,68 @@ export default function Index({
 
                         {/* Class Dropdown */}
                         <div>
-                            <select
-                                value={filterClass}
-                                onChange={(e) => {
-                                    const nextClass = e.target.value;
+                            <ComboSelect
+                                value={filterClass !== undefined && filterClass !== null ? String(filterClass) : 'all'}
+                                onChange={(val) => {
+                                    const nextClass = val ?? 'all';
                                     const nextSection = nextClass === 'all' ? 'all' : filterSection;
                                     setFilterClass(nextClass);
                                     if (nextClass === 'all') setFilterSection('all');
                                     applyFilters({ class_id: nextClass, section_id: nextSection });
                                 }}
-                                className="w-full text-xs py-1.5 px-2 rounded-md border border-slate-300 bg-white text-slate-800 focus:ring-1 focus:ring-indigo-500"
-                            >
-                                <option value="all">All Classes</option>
-                                {classes.map((cls) => (
-                                    <option key={cls.id} value={cls.id}>
-                                        {cls.name}
-                                    </option>
-                                ))}
-                            </select>
+                                items={[
+                                    { value: 'all', label: 'All Classes' },
+                                    ...classes.map((cls) => ({
+                                        value: String(cls.id),
+                                        label: cls.name,
+                                    })),
+                                ]}
+                                clearable={false}
+                                size="sm"
+                            />
                         </div>
 
                         {/* Section Dropdown */}
                         <div>
-                            <select
-                                value={filterSection}
-                                onChange={(e) => {
-                                    const nextSection = e.target.value;
+                            <ComboSelect
+                                value={filterSection !== undefined && filterSection !== null ? String(filterSection) : 'all'}
+                                onChange={(val) => {
+                                    const nextSection = val ?? 'all';
                                     setFilterSection(nextSection);
                                     applyFilters({ section_id: nextSection });
                                 }}
+                                items={[
+                                    { value: 'all', label: 'All Sections' },
+                                    ...filteredSections.map((sec) => ({
+                                        value: String(sec.id),
+                                        label: sec.name,
+                                    })),
+                                ]}
                                 disabled={filterClass === 'all'}
-                                className="w-full text-xs py-1.5 px-2 rounded-md border border-slate-300 bg-white text-slate-800 focus:ring-1 focus:ring-indigo-500 disabled:opacity-50 disabled:cursor-not-allowed"
-                            >
-                                <option value="all">All Sections</option>
-                                {filteredSections.map((sec) => (
-                                    <option key={sec.id} value={sec.id}>
-                                        {sec.name}
-                                    </option>
-                                ))}
-                            </select>
+                                clearable={false}
+                                size="sm"
+                            />
                         </div>
 
                         {/* Fee Type Dropdown */}
                         <div>
-                            <select
-                                value={filterFeeType}
-                                onChange={(e) => {
-                                    const nextFeeType = e.target.value;
+                            <ComboSelect
+                                value={filterFeeType !== undefined && filterFeeType !== null ? String(filterFeeType) : 'all'}
+                                onChange={(val) => {
+                                    const nextFeeType = val ?? 'all';
                                     setFilterFeeType(nextFeeType);
                                     applyFilters({ fee_type_id: nextFeeType });
                                 }}
-                                className="w-full text-xs py-1.5 px-2 rounded-md border border-slate-300 bg-white text-slate-800 focus:ring-1 focus:ring-indigo-500"
-                            >
-                                <option value="all">All Fee Types</option>
-                                {feeTypes.map((ft) => (
-                                    <option key={ft.id} value={ft.id}>
-                                        {ft.name}
-                                    </option>
-                                ))}
-                            </select>
+                                items={[
+                                    { value: 'all', label: 'All Fee Types' },
+                                    ...feeTypes.map((ft) => ({
+                                        value: String(ft.id),
+                                        label: ft.name,
+                                    })),
+                                ]}
+                                clearable={false}
+                                size="sm"
+                            />
                         </div>
                     </div>
 
@@ -1251,22 +1255,19 @@ export default function Index({
                                 <label className="block text-xs font-semibold text-slate-700 mb-1">
                                     Select Academic Year
                                 </label>
-                                <select
-                                    value={selectedAcademicYearId}
-                                    onChange={(e) => {
-                                        setSelectedAcademicYearId(e.target.value);
+                                <ComboSelect
+                                    value={selectedAcademicYearId !== undefined && selectedAcademicYearId !== null ? String(selectedAcademicYearId) : ''}
+                                    onChange={(val) => {
+                                        setSelectedAcademicYearId(val ?? '');
                                         if (clearDuesError) setClearDuesError('');
                                     }}
+                                    items={academicYears.map((ay) => ({
+                                        value: String(ay.id),
+                                        label: `${ay.name}${ay.is_current ? ' (Current)' : ''} — ${ay.dues_count} dues (৳${formatAmount(ay.dues_amount)})`,
+                                    }))}
                                     disabled={clearingDues}
-                                    className="w-full px-3 py-2 text-sm border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-rose-500 focus:border-rose-500 bg-white"
-                                >
-                                    {academicYears.map((ay) => (
-                                        <option key={ay.id} value={String(ay.id)}>
-                                            {ay.name}
-                                            {ay.is_current ? ' (Current)' : ''} — {ay.dues_count} dues (৳{formatAmount(ay.dues_amount)})
-                                        </option>
-                                    ))}
-                                </select>
+                                    clearable={false}
+                                />
                             </div>
 
                             {selectedAcademicYear && selectedAcademicYear.dues_count > 0 ? (

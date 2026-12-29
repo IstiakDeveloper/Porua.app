@@ -7,6 +7,7 @@ import Input from '@/Components/Input';
 import FormPageHeader from '@/Components/FormPageHeader';
 import FormCard from '@/Components/FormCard';
 import PresetPills from '@/Components/PresetPills';
+import ComboSelect from '@/Components/ComboSelect';
 import { Save, UserCheck, Calendar, Clock, Building, FileText, Sparkles } from 'lucide-react';
 
 interface Teacher {
@@ -99,19 +100,17 @@ export default function Create({ exams = [], teachers = [], halls = [] }: Create
                                     <label className="block text-sm font-medium text-slate-700 mb-1">
                                         Examination <span className="text-red-500">*</span>
                                     </label>
-                                    <select
-                                        value={formData.exam_id}
-                                        onChange={(e) => handleExamChange(e.target.value)}
+                                    <ComboSelect
+                                        value={formData.exam_id !== undefined && formData.exam_id !== null ? String(formData.exam_id) : ''}
+                                        onChange={(val) => handleExamChange(val ?? '')}
+                                        items={exams.map((exam) => ({
+                                            value: String(exam.id),
+                                            label: exam.name,
+                                        }))}
+                                        placeholder="Select Exam"
+                                        clearable={false}
                                         required
-                                        className="w-full px-3.5 py-2.5 text-sm bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition-all text-slate-900"
-                                    >
-                                        <option value="">Select Exam</option>
-                                        {exams.map((exam) => (
-                                            <option key={exam.id} value={exam.id}>
-                                                {exam.name}
-                                            </option>
-                                        ))}
-                                    </select>
+                                    />
                                     {errors.exam_id && (
                                         <p className="text-xs text-red-600 mt-1">{errors.exam_id}</p>
                                     )}
@@ -121,21 +120,19 @@ export default function Create({ exams = [], teachers = [], halls = [] }: Create
                                     <label className="block text-sm font-medium text-slate-700 mb-1">
                                         Invigilator (Teacher) <span className="text-red-500">*</span>
                                     </label>
-                                    <select
-                                        value={formData.teacher_id}
-                                        onChange={(e) =>
-                                            setFormData({ ...formData, teacher_id: e.target.value })
+                                    <ComboSelect
+                                        value={formData.teacher_id !== undefined && formData.teacher_id !== null ? String(formData.teacher_id) : ''}
+                                        onChange={(val) =>
+                                            setFormData({ ...formData, teacher_id: val ?? '' })
                                         }
+                                        items={teachers.map((teacher) => ({
+                                            value: String(teacher.id),
+                                            label: teacher.user?.name || `Teacher #${teacher.id}`,
+                                        }))}
+                                        placeholder="Select Teacher"
+                                        clearable={false}
                                         required
-                                        className="w-full px-3.5 py-2.5 text-sm bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition-all text-slate-900"
-                                    >
-                                        <option value="">Select Teacher</option>
-                                        {teachers.map((teacher) => (
-                                            <option key={teacher.id} value={teacher.id}>
-                                                {teacher.user?.name || `Teacher #${teacher.id}`}
-                                            </option>
-                                        ))}
-                                    </select>
+                                    />
                                     {errors.teacher_id && (
                                         <p className="text-xs text-red-600 mt-1">{errors.teacher_id}</p>
                                     )}
@@ -147,20 +144,17 @@ export default function Create({ exams = [], teachers = [], halls = [] }: Create
                                 <label className="block text-sm font-medium text-slate-700 mb-1">
                                     Assigned Exam Hall / Room
                                 </label>
-                                <select
-                                    value={formData.hall_id}
-                                    onChange={(e) =>
-                                        setFormData({ ...formData, hall_id: e.target.value })
+                                <ComboSelect
+                                    value={formData.hall_id !== undefined && formData.hall_id !== null ? String(formData.hall_id) : ''}
+                                    onChange={(val) =>
+                                        setFormData({ ...formData, hall_id: val ?? '' })
                                     }
-                                    className="w-full px-3.5 py-2.5 text-sm bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition-all text-slate-900"
-                                >
-                                    <option value="">-- No Specific Room (Floating Supervisor) --</option>
-                                    {halls.map((hall) => (
-                                        <option key={hall.id} value={hall.id}>
-                                            {hall.name} ({hall.capacity} capacity)
-                                        </option>
-                                    ))}
-                                </select>
+                                    items={halls.map((hall) => ({
+                                        value: String(hall.id),
+                                        label: `${hall.name} (${hall.capacity} capacity)`,
+                                    }))}
+                                    placeholder="-- No Specific Room (Floating Supervisor) --"
+                                />
                             </div>
 
                             {/* Shift Preset Pills */}

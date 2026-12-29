@@ -2,6 +2,7 @@ import { calendarParts, calendarDate, bdDateLabel } from '@/utils/datetime';
 import { useFinancialPostingDate } from '@/hooks/useFinancialPostingDate';
 import { Head, useForm, router } from '@inertiajs/react';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
+import ComboSelect from '@/Components/ComboSelect';
 import { useState, useEffect } from 'react';
 import {
     User,
@@ -277,21 +278,15 @@ export default function StudentFees({ students, accounts }: Props) {
                             <User className="w-4 h-4 inline mr-2" />
                             Select Student
                         </label>
-                        <div className="relative">
-                            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
-                            <select
-                                value={form.data.student_id}
-                                onChange={(e) => handleStudentChange(e.target.value)}
-                                className="w-full pl-10 pr-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 text-base"
-                            >
-                                <option value="">-- Choose a student --</option>
-                                {students.map((student) => (
-                                    <option key={student.id} value={student.id}>
-                                        {student.user.name} ({student.admission_number}) - {student.school_class.name}
-                                    </option>
-                                ))}
-                            </select>
-                        </div>
+                        <ComboSelect
+                            value={form.data.student_id !== undefined && form.data.student_id !== null ? String(form.data.student_id) : ''}
+                            onChange={(val) => handleStudentChange(val ?? '')}
+                            items={students.map((student) => ({
+                                value: String(student.id),
+                                label: `${student.user.name} (${student.admission_number}) - ${student.school_class.name}`,
+                            }))}
+                            placeholder="-- Choose a student --"
+                        />
                     </div>
 
                     {/* Loading State */}
@@ -541,49 +536,47 @@ export default function StudentFees({ students, accounts }: Props) {
                                                                                     <label className="block text-xs text-gray-600 mb-1">
                                                                                         Month
                                                                                     </label>
-                                                                                    <select
-                                                                                        value={item.month}
-                                                                                        onChange={(e) =>
+                                                                                    <ComboSelect
+                                                                                        size="sm"
+                                                                                        value={item.month !== undefined && item.month !== null ? String(item.month) : ''}
+                                                                                        onChange={(val) =>
                                                                                             updateNewFeeItem(
                                                                                                 index,
                                                                                                 'month',
-                                                                                                parseInt(e.target.value)
+                                                                                                parseInt(val ?? '1')
                                                                                             )
                                                                                         }
-                                                                                        className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500"
-                                                                                    >
-                                                                                        {Array.from({ length: 12 }, (_, i) => i + 1).map(
-                                                                                            (month) => (
-                                                                                                <option key={month} value={month}>
-                                                                                                    {getMonthName(month)}
-                                                                                                </option>
-                                                                                            )
+                                                                                        items={Array.from({ length: 12 }, (_, i) => i + 1).map(
+                                                                                            (month) => ({
+                                                                                                value: String(month),
+                                                                                                label: getMonthName(month),
+                                                                                            })
                                                                                         )}
-                                                                                    </select>
+                                                                                        clearable={false}
+                                                                                    />
                                                                                 </div>
                                                                                 <div>
                                                                                     <label className="block text-xs text-gray-600 mb-1">
                                                                                         Year
                                                                                     </label>
-                                                                                    <select
-                                                                                        value={item.year}
-                                                                                        onChange={(e) =>
+                                                                                    <ComboSelect
+                                                                                        size="sm"
+                                                                                        value={item.year !== undefined && item.year !== null ? String(item.year) : ''}
+                                                                                        onChange={(val) =>
                                                                                             updateNewFeeItem(
                                                                                                 index,
                                                                                                 'year',
-                                                                                                parseInt(e.target.value)
+                                                                                                parseInt(val ?? String(currentYear))
                                                                                             )
                                                                                         }
-                                                                                        className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500"
-                                                                                    >
-                                                                                        {Array.from({ length: 5 }, (_, i) => currentYear - 2 + i).map(
-                                                                                            (year) => (
-                                                                                                <option key={year} value={year}>
-                                                                                                    {year}
-                                                                                                </option>
-                                                                                            )
+                                                                                        items={Array.from({ length: 5 }, (_, i) => currentYear - 2 + i).map(
+                                                                                            (year) => ({
+                                                                                                value: String(year),
+                                                                                                label: String(year),
+                                                                                            })
                                                                                         )}
-                                                                                    </select>
+                                                                                        clearable={false}
+                                                                                    />
                                                                                 </div>
                                                                             </div>
                                                                         </div>
@@ -696,18 +689,16 @@ export default function StudentFees({ students, accounts }: Props) {
                                             <label className="block text-sm font-medium text-gray-700 mb-2">
                                                 Account <span className="text-red-500">*</span>
                                             </label>
-                                            <select
-                                                value={form.data.account_id}
-                                                onChange={(e) => form.setData('account_id', e.target.value)}
-                                                className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500"
+                                            <ComboSelect
+                                                value={form.data.account_id !== undefined && form.data.account_id !== null ? String(form.data.account_id) : ''}
+                                                onChange={(val) => form.setData('account_id', val ?? '')}
+                                                items={accounts.map((account) => ({
+                                                    value: String(account.id),
+                                                    label: `${account.account_name} (Balance: $${account.current_balance.toFixed(2)})`,
+                                                }))}
+                                                clearable={false}
                                                 required
-                                            >
-                                                {accounts.map((account) => (
-                                                    <option key={account.id} value={account.id}>
-                                                        {account.account_name} (Balance: ${account.current_balance.toFixed(2)})
-                                                    </option>
-                                                ))}
-                                            </select>
+                                            />
                                         </div>
 
                                         {/* Payment Method */}
@@ -715,18 +706,19 @@ export default function StudentFees({ students, accounts }: Props) {
                                             <label className="block text-sm font-medium text-gray-700 mb-2">
                                                 Payment Method <span className="text-red-500">*</span>
                                             </label>
-                                            <select
-                                                value={form.data.payment_method}
-                                                onChange={(e) => form.setData('payment_method', e.target.value)}
-                                                className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500"
+                                            <ComboSelect
+                                                value={form.data.payment_method !== undefined && form.data.payment_method !== null ? String(form.data.payment_method) : ''}
+                                                onChange={(val) => form.setData('payment_method', val ?? 'cash')}
+                                                items={[
+                                                    { value: 'cash', label: 'Cash' },
+                                                    { value: 'bank_transfer', label: 'Bank Transfer' },
+                                                    { value: 'cheque', label: 'Cheque' },
+                                                    { value: 'mobile_banking', label: 'Mobile Banking' },
+                                                    { value: 'online', label: 'Online Payment' },
+                                                ]}
+                                                clearable={false}
                                                 required
-                                            >
-                                                <option value="cash">Cash</option>
-                                                <option value="bank_transfer">Bank Transfer</option>
-                                                <option value="cheque">Cheque</option>
-                                                <option value="mobile_banking">Mobile Banking</option>
-                                                <option value="online">Online Payment</option>
-                                            </select>
+                                            />
                                         </div>
 
                                         {/* Payment Date */}

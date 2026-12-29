@@ -3,6 +3,7 @@ import { Head, Link, router } from '@inertiajs/react';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import Button from '@/Components/Button';
 import IndexPagination from '@/Components/IndexPagination';
+import ComboSelect from '@/Components/ComboSelect';
 import { Plus, Search, Eye, Edit, Trash2, Wallet, Building2, TrendingUp, RefreshCw } from 'lucide-react';
 import { formatCurrency } from '@/lib/formatCurrency';
 import { Account, AccountFilters, AccountingStats, PaginatedData } from '@/types/accounting';
@@ -94,25 +95,29 @@ export default function Index({ accounts, filters, stats }: IndexProps) {
                             placeholder="Search..."
                             className="col-span-2 sm:col-span-1 text-xs sm:text-sm w-full sm:max-w-[180px] px-2.5 py-1.5 border border-gray-300 rounded focus:ring-1 focus:ring-emerald-500 focus:border-emerald-500"
                         />
-                        <select
-                            value={type}
-                            onChange={(e) => setType(e.target.value)}
-                            className="text-xs sm:text-sm w-full sm:max-w-[140px] px-2.5 py-1.5 border border-gray-300 rounded focus:ring-1 focus:ring-emerald-500"
-                        >
-                            <option value="">All Types</option>
-                            <option value="bank">Bank</option>
-                            <option value="cash">Cash</option>
-                            <option value="mobile_banking">Mobile Banking</option>
-                        </select>
-                        <select
-                            value={status}
-                            onChange={(e) => setStatus(e.target.value)}
-                            className="text-xs sm:text-sm w-full sm:max-w-[120px] px-2.5 py-1.5 border border-gray-300 rounded focus:ring-1 focus:ring-emerald-500"
-                        >
-                            <option value="">All Status</option>
-                            <option value="active">Active</option>
-                            <option value="inactive">Inactive</option>
-                        </select>
+                        <ComboSelect
+                            value={type !== undefined && type !== null ? String(type) : ''}
+                            onChange={(val) => setType(val ?? '')}
+                            placeholder="All Types"
+                            size="sm"
+                            className="w-full sm:max-w-[140px]"
+                            items={[
+                                { value: 'bank', label: 'Bank' },
+                                { value: 'cash', label: 'Cash' },
+                                { value: 'mobile_banking', label: 'Mobile Banking' },
+                            ]}
+                        />
+                        <ComboSelect
+                            value={status !== undefined && status !== null ? String(status) : ''}
+                            onChange={(val) => setStatus(val ?? '')}
+                            placeholder="All Status"
+                            size="sm"
+                            className="w-full sm:max-w-[120px]"
+                            items={[
+                                { value: 'active', label: 'Active' },
+                                { value: 'inactive', label: 'Inactive' },
+                            ]}
+                        />
                         <div className="col-span-2 sm:col-span-1 flex gap-2 pt-1 sm:pt-0">
                             <button
                                 type="button"

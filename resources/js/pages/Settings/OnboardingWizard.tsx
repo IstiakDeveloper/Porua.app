@@ -4,6 +4,7 @@ import { Head, router, usePage } from '@inertiajs/react';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import Card from '@/Components/Card';
 import Button from '@/Components/Button';
+import ComboSelect from '@/Components/ComboSelect';
 import {
     Sparkles,
     Building2,
@@ -620,15 +621,16 @@ export default function OnboardingWizard({ currentSettings, currentYear, primary
                                     <label className="block text-xs font-semibold text-gray-700 uppercase tracking-wider mb-1">
                                         Account Type *
                                     </label>
-                                    <select
-                                        value={accountType}
-                                        onChange={(e) => setAccountType(e.target.value)}
-                                        className="w-full px-3.5 py-2.5 bg-white text-gray-900 border border-gray-300 rounded-lg text-sm font-medium focus:bg-white focus:text-gray-900 focus:border-indigo-600 focus:ring-2 focus:ring-indigo-500/20 shadow-xs"
-                                    >
-                                        <option value="cash">Cash in Hand / Drawer</option>
-                                        <option value="bank">Bank Account</option>
-                                        <option value="mobile_banking">Mobile Banking (bKash / Nagad / Rocket)</option>
-                                    </select>
+                                    <ComboSelect
+                                        value={accountType !== undefined && accountType !== null ? String(accountType) : ''}
+                                        onChange={(val) => setAccountType(val ?? '')}
+                                        clearable={false}
+                                        items={[
+                                            { value: 'cash', label: 'Cash in Hand / Drawer' },
+                                            { value: 'bank', label: 'Bank Account' },
+                                            { value: 'mobile_banking', label: 'Mobile Banking (bKash / Nagad / Rocket)' },
+                                        ]}
+                                    />
                                 </div>
                             </div>
 

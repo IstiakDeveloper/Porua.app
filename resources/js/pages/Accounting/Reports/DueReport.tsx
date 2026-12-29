@@ -2,6 +2,7 @@ import { bdDateLabel } from '@/utils/datetime';
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { Head, router } from '@inertiajs/react';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
+import ComboSelect from '@/Components/ComboSelect';
 import { useInstitute } from '@/hooks/useInstitute';
 import {
     Printer,
@@ -1182,17 +1183,16 @@ export default function DueReport({
                             <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">
                                 Financial Year
                             </label>
-                            <select
-                                value={selectedAcademicYearId}
-                                onChange={(e) => setSelectedAcademicYearId(e.target.value)}
-                                className="w-full text-xs py-1.5 px-2 rounded-md border border-slate-300 bg-white text-slate-800 font-semibold focus:ring-1 focus:ring-indigo-500"
-                            >
-                                {academicYears.map((year) => (
-                                    <option key={year.id} value={year.id}>
-                                        {year.name} {year.is_current ? '• Current Year' : ''}
-                                    </option>
-                                ))}
-                            </select>
+                            <ComboSelect
+                                value={selectedAcademicYearId !== undefined && selectedAcademicYearId !== null ? String(selectedAcademicYearId) : ''}
+                                onChange={(val) => setSelectedAcademicYearId(val ?? '')}
+                                items={academicYears.map((year) => ({
+                                    value: String(year.id),
+                                    label: `${year.name} ${year.is_current ? '• Current Year' : ''}`,
+                                }))}
+                                clearable={false}
+                                size="sm"
+                            />
                         </div>
 
                         {/* From Month Filter */}
@@ -1200,27 +1200,25 @@ export default function DueReport({
                             <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">
                                 From Month
                             </label>
-                            <select
-                                value={selectedMonthFrom}
-                                onChange={(e) => {
-                                    const val = e.target.value;
-                                    setSelectedMonthFrom(val);
-                                    if (val && (!selectedMonthTo || parseInt(selectedMonthTo) < parseInt(val))) {
-                                        setSelectedMonthTo(val);
+                            <ComboSelect
+                                value={selectedMonthFrom !== undefined && selectedMonthFrom !== null ? String(selectedMonthFrom) : ''}
+                                onChange={(val) => {
+                                    const next = val ?? '';
+                                    setSelectedMonthFrom(next);
+                                    if (next && (!selectedMonthTo || parseInt(selectedMonthTo) < parseInt(next))) {
+                                        setSelectedMonthTo(next);
                                     }
-                                    if (!val) {
+                                    if (!next) {
                                         setSelectedMonthTo('');
                                     }
                                 }}
-                                className="w-full text-xs py-1.5 px-2 rounded-md border border-slate-300 bg-white text-slate-800 focus:ring-1 focus:ring-indigo-500"
-                            >
-                                <option value="">All (Jan - Dec)</option>
-                                {(allMonthOptions || MONTH_NAMES.map(m => ({ num: m.num, name: m.name, full_name: m.name }))).map((m) => (
-                                    <option key={m.num} value={m.num}>
-                                        {m.full_name || m.name}
-                                    </option>
-                                ))}
-                            </select>
+                                items={(allMonthOptions || MONTH_NAMES.map(m => ({ num: m.num, name: m.name, full_name: m.name }))).map((m) => ({
+                                    value: String(m.num),
+                                    label: m.full_name || m.name,
+                                }))}
+                                placeholder="All (Jan - Dec)"
+                                size="sm"
+                            />
                         </div>
 
                         {/* To Month Filter */}
@@ -1228,18 +1226,16 @@ export default function DueReport({
                             <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">
                                 To Month
                             </label>
-                            <select
-                                value={selectedMonthTo}
-                                onChange={(e) => setSelectedMonthTo(e.target.value)}
-                                className="w-full text-xs py-1.5 px-2 rounded-md border border-slate-300 bg-white text-slate-800 focus:ring-1 focus:ring-indigo-500"
-                            >
-                                <option value="">Same as From / All</option>
-                                {(allMonthOptions || MONTH_NAMES.map(m => ({ num: m.num, name: m.name, full_name: m.name }))).map((m) => (
-                                    <option key={m.num} value={m.num}>
-                                        {m.full_name || m.name}
-                                    </option>
-                                ))}
-                            </select>
+                            <ComboSelect
+                                value={selectedMonthTo !== undefined && selectedMonthTo !== null ? String(selectedMonthTo) : ''}
+                                onChange={(val) => setSelectedMonthTo(val ?? '')}
+                                items={(allMonthOptions || MONTH_NAMES.map(m => ({ num: m.num, name: m.name, full_name: m.name }))).map((m) => ({
+                                    value: String(m.num),
+                                    label: m.full_name || m.name,
+                                }))}
+                                placeholder="Same as From / All"
+                                size="sm"
+                            />
                         </div>
 
                         {/* Class Filter */}
@@ -1247,20 +1243,16 @@ export default function DueReport({
                             <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">
                                 Class Filter
                             </label>
-                            <select
-                                value={selectedClass}
-                                onChange={(e) => {
-                                    setSelectedClass(e.target.value);
-                                }}
-                                className="w-full text-xs py-1.5 px-2 rounded-md border border-slate-300 bg-white text-slate-800 focus:ring-1 focus:ring-indigo-500"
-                            >
-                                <option value="">All Classes</option>
-                                {classes.map((cls) => (
-                                    <option key={cls.id} value={cls.id}>
-                                        {cls.name}
-                                    </option>
-                                ))}
-                            </select>
+                            <ComboSelect
+                                value={selectedClass !== undefined && selectedClass !== null ? String(selectedClass) : ''}
+                                onChange={(val) => setSelectedClass(val ?? '')}
+                                items={classes.map((cls) => ({
+                                    value: String(cls.id),
+                                    label: cls.name,
+                                }))}
+                                placeholder="All Classes"
+                                size="sm"
+                            />
                         </div>
 
                         {/* Search & Select Student Combobox */}

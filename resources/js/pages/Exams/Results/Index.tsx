@@ -6,6 +6,7 @@ import DeleteModal from '@/Components/DeleteModal';
 import IndexPagination from '@/Components/IndexPagination';
 import FormPageHeader from '@/Components/FormPageHeader';
 import Modal from '@/Components/Modal';
+import ComboSelect from '@/Components/ComboSelect';
 import {
     Trophy,
     Eye,
@@ -463,57 +464,53 @@ export default function Index({
                                 )}
                             </div>
 
-                            <select
-                                value={examId}
-                                onChange={(e) => {
-                                    setExamId(e.target.value);
-                                    applyFilters({ exam_id: e.target.value });
+                            <ComboSelect
+                                size="sm"
+                                value={examId !== undefined && examId !== null ? String(examId) : ''}
+                                onChange={(val) => {
+                                    const next = val ?? '';
+                                    setExamId(next);
+                                    applyFilters({ exam_id: next });
                                 }}
-                                className="px-2.5 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500"
-                            >
-                                <option value="">All Examinations</option>
-                                {exams.map((ex) => (
-                                    <option key={ex.id} value={ex.id}>
-                                        {ex.name}
-                                    </option>
-                                ))}
-                            </select>
+                                items={exams.map((ex) => ({
+                                    value: String(ex.id),
+                                    label: ex.name,
+                                }))}
+                                placeholder="All Examinations"
+                            />
 
-                            <select
-                                value={classId}
-                                onChange={(e) => {
-                                    const nextClass = e.target.value;
+                            <ComboSelect
+                                size="sm"
+                                value={classId !== undefined && classId !== null ? String(classId) : ''}
+                                onChange={(val) => {
+                                    const nextClass = val ?? '';
                                     setClassId(nextClass);
                                     setSectionId('');
                                     applyFilters({ class_id: nextClass, section_id: '' });
                                 }}
-                                className="px-2.5 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500"
-                            >
-                                <option value="">All Classes</option>
-                                {classes.map((cls) => (
-                                    <option key={cls.id} value={cls.id}>
-                                        {cls.name}
-                                    </option>
-                                ))}
-                            </select>
+                                items={classes.map((cls) => ({
+                                    value: String(cls.id),
+                                    label: cls.name,
+                                }))}
+                                placeholder="All Classes"
+                            />
 
                             <div className="flex items-center gap-2">
-                                <select
-                                    value={sectionId}
+                                <ComboSelect
+                                    size="sm"
+                                    value={sectionId !== undefined && sectionId !== null ? String(sectionId) : ''}
                                     disabled={availableSections.length === 0}
-                                    onChange={(e) => {
-                                        setSectionId(e.target.value);
-                                        applyFilters({ section_id: e.target.value });
+                                    onChange={(val) => {
+                                        const next = val ?? '';
+                                        setSectionId(next);
+                                        applyFilters({ section_id: next });
                                     }}
-                                    className="w-full px-2.5 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 disabled:opacity-50"
-                                >
-                                    <option value="">All Sections</option>
-                                    {availableSections.map((sec) => (
-                                        <option key={sec.id} value={sec.id}>
-                                            {sec.name}
-                                        </option>
-                                    ))}
-                                </select>
+                                    items={availableSections.map((sec) => ({
+                                        value: String(sec.id),
+                                        label: sec.name,
+                                    }))}
+                                    placeholder="All Sections"
+                                />
 
                                 {hasActiveFilters && (
                                     <button
@@ -802,42 +799,40 @@ export default function Index({
                             <label className="block text-[11px] font-semibold text-slate-700 mb-1">
                                 Examination <span className="text-rose-500">*</span>
                             </label>
-                            <select
-                                value={modalExamId}
-                                onChange={(e) => setModalExamId(e.target.value)}
+                            <ComboSelect
+                                size="sm"
+                                value={modalExamId !== undefined && modalExamId !== null ? String(modalExamId) : ''}
+                                onChange={(val) => setModalExamId(val ?? '')}
+                                items={[
+                                    ...(pendingAction === 'unpublish' ? [{ value: 'all', label: 'All Examinations' }] : []),
+                                    ...exams.map((ex) => ({
+                                        value: String(ex.id),
+                                        label: ex.name,
+                                    })),
+                                ]}
+                                placeholder="Select Examination"
                                 required
-                                className="w-full px-3 py-2 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500"
-                            >
-                                <option value="">Select Examination</option>
-                                {pendingAction === 'unpublish' && (
-                                    <option value="all">All Examinations</option>
-                                )}
-                                {exams.map((ex) => (
-                                    <option key={ex.id} value={ex.id}>
-                                        {ex.name}
-                                    </option>
-                                ))}
-                            </select>
+                            />
                         </div>
 
                         <div>
                             <label className="block text-[11px] font-semibold text-slate-700 mb-1">
                                 Class <span className="text-rose-500">*</span>
                             </label>
-                            <select
-                                value={modalClassId}
-                                onChange={(e) => setModalClassId(e.target.value)}
+                            <ComboSelect
+                                size="sm"
+                                value={modalClassId !== undefined && modalClassId !== null ? String(modalClassId) : ''}
+                                onChange={(val) => setModalClassId(val ?? '')}
+                                items={[
+                                    { value: 'all', label: 'All Classes' },
+                                    ...classes.map((cls) => ({
+                                        value: String(cls.id),
+                                        label: cls.name,
+                                    })),
+                                ]}
+                                placeholder="Select Class"
                                 required
-                                className="w-full px-3 py-2 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500"
-                            >
-                                <option value="">Select Class</option>
-                                <option value="all">All Classes</option>
-                                {classes.map((cls) => (
-                                    <option key={cls.id} value={cls.id}>
-                                        {cls.name}
-                                    </option>
-                                ))}
-                            </select>
+                            />
                         </div>
                     </div>
 

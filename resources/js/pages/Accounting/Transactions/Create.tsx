@@ -5,6 +5,7 @@ import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import Button from '@/Components/Button';
 import Input from '@/Components/Input';
 import Card from '@/Components/Card';
+import ComboSelect from '@/Components/ComboSelect';
 import { Save, ArrowLeft } from 'lucide-react';
 import { Account, IncomeCategory, ExpenseCategory } from '@/types/accounting';
 
@@ -72,16 +73,17 @@ export default function Create({ accounts, incomeCategories, expenseCategories }
                                 <label className="block text-sm font-medium text-gray-700 mb-2">
                                     Transaction Type <span className="text-red-500">*</span>
                                 </label>
-                                <select
-                                    value={formData.type}
-                                    onChange={(e) => setFormData({ ...formData, type: e.target.value })}
-                                    className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                                <ComboSelect
+                                    value={formData.type !== undefined && formData.type !== null ? String(formData.type) : ''}
+                                    onChange={(val) => setFormData({ ...formData, type: val ?? 'income' })}
+                                    items={[
+                                        { value: 'income', label: 'Income' },
+                                        { value: 'expense', label: 'Expense' },
+                                        { value: 'transfer', label: 'Transfer' },
+                                    ]}
+                                    clearable={false}
                                     required
-                                >
-                                    <option value="income">Income</option>
-                                    <option value="expense">Expense</option>
-                                    <option value="transfer">Transfer</option>
-                                </select>
+                                />
                                 {errors.type && (
                                     <p className="mt-1 text-sm text-red-600">{errors.type}</p>
                                 )}
@@ -91,20 +93,17 @@ export default function Create({ accounts, incomeCategories, expenseCategories }
                                 <label className="block text-sm font-medium text-gray-700 mb-2">
                                     Account <span className="text-red-500">*</span>
                                 </label>
-                                <select
-                                    value={formData.account_id}
-                                    onChange={(e) => setFormData({ ...formData, account_id: e.target.value })}
-                                    className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                                <ComboSelect
+                                    value={formData.account_id !== undefined && formData.account_id !== null ? String(formData.account_id) : ''}
+                                    onChange={(val) => setFormData({ ...formData, account_id: val ?? '' })}
+                                    items={accounts.map((account) => ({
+                                        value: String(account.id),
+                                        label: `${account.account_name} (৳${account.current_balance})`,
+                                    }))}
+                                    placeholder="Select Account"
                                     required
                                     disabled
-                                >
-                                    <option value="">Select Account</option>
-                                    {accounts.map((account) => (
-                                        <option key={account.id} value={account.id}>
-                                            {account.account_name} (৳{account.current_balance})
-                                        </option>
-                                    ))}
-                                </select>
+                                />
                                 {errors.account_id && (
                                     <p className="mt-1 text-sm text-red-600">{errors.account_id}</p>
                                 )}
@@ -115,19 +114,16 @@ export default function Create({ accounts, incomeCategories, expenseCategories }
                                     <label className="block text-sm font-medium text-gray-700 mb-2">
                                         Income Category <span className="text-red-500">*</span>
                                     </label>
-                                    <select
-                                        value={formData.income_category_id}
-                                        onChange={(e) => setFormData({ ...formData, income_category_id: e.target.value })}
-                                        className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                                    <ComboSelect
+                                        value={formData.income_category_id !== undefined && formData.income_category_id !== null ? String(formData.income_category_id) : ''}
+                                        onChange={(val) => setFormData({ ...formData, income_category_id: val ?? '' })}
+                                        items={incomeCategories.map((category) => ({
+                                            value: String(category.id),
+                                            label: category.name,
+                                        }))}
+                                        placeholder="Select Category"
                                         required={formData.type === 'income'}
-                                    >
-                                        <option value="">Select Category</option>
-                                        {incomeCategories.map((category) => (
-                                            <option key={category.id} value={category.id}>
-                                                {category.name}
-                                            </option>
-                                        ))}
-                                    </select>
+                                    />
                                     {errors.income_category_id && (
                                         <p className="mt-1 text-sm text-red-600">{errors.income_category_id}</p>
                                     )}
@@ -139,19 +135,16 @@ export default function Create({ accounts, incomeCategories, expenseCategories }
                                     <label className="block text-sm font-medium text-gray-700 mb-2">
                                         Expense Category <span className="text-red-500">*</span>
                                     </label>
-                                    <select
-                                        value={formData.expense_category_id}
-                                        onChange={(e) => setFormData({ ...formData, expense_category_id: e.target.value })}
-                                        className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                                    <ComboSelect
+                                        value={formData.expense_category_id !== undefined && formData.expense_category_id !== null ? String(formData.expense_category_id) : ''}
+                                        onChange={(val) => setFormData({ ...formData, expense_category_id: val ?? '' })}
+                                        items={expenseCategories.map((category) => ({
+                                            value: String(category.id),
+                                            label: category.name,
+                                        }))}
+                                        placeholder="Select Category"
                                         required={formData.type === 'expense'}
-                                    >
-                                        <option value="">Select Category</option>
-                                        {expenseCategories.map((category) => (
-                                            <option key={category.id} value={category.id}>
-                                                {category.name}
-                                            </option>
-                                        ))}
-                                    </select>
+                                    />
                                     {errors.expense_category_id && (
                                         <p className="mt-1 text-sm text-red-600">{errors.expense_category_id}</p>
                                     )}
@@ -163,19 +156,16 @@ export default function Create({ accounts, incomeCategories, expenseCategories }
                                     <label className="block text-sm font-medium text-gray-700 mb-2">
                                         Transfer To Account <span className="text-red-500">*</span>
                                     </label>
-                                    <select
-                                        value={formData.transfer_to_account_id}
-                                        onChange={(e) => setFormData({ ...formData, transfer_to_account_id: e.target.value })}
-                                        className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                                    <ComboSelect
+                                        value={formData.transfer_to_account_id !== undefined && formData.transfer_to_account_id !== null ? String(formData.transfer_to_account_id) : ''}
+                                        onChange={(val) => setFormData({ ...formData, transfer_to_account_id: val ?? '' })}
+                                        items={accounts.filter(a => a.id.toString() !== formData.account_id).map((account) => ({
+                                            value: String(account.id),
+                                            label: `${account.account_name} (৳${account.current_balance})`,
+                                        }))}
+                                        placeholder="Select Account"
                                         required={formData.type === 'transfer'}
-                                    >
-                                        <option value="">Select Account</option>
-                                        {accounts.filter(a => a.id.toString() !== formData.account_id).map((account) => (
-                                            <option key={account.id} value={account.id}>
-                                                {account.account_name} (৳{account.current_balance})
-                                            </option>
-                                        ))}
-                                    </select>
+                                    />
                                     {errors.transfer_to_account_id && (
                                         <p className="mt-1 text-sm text-red-600">{errors.transfer_to_account_id}</p>
                                     )}

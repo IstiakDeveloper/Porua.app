@@ -5,6 +5,7 @@ import Button from '@/Components/Button';
 import Badge from '@/Components/Badge';
 import DeleteModal from '@/Components/DeleteModal';
 import IndexPagination from '@/Components/IndexPagination';
+import ComboSelect from '@/Components/ComboSelect';
 import {
     Plus,
     PenLine,
@@ -309,24 +310,23 @@ export default function Index({
                                         </div>
 
                                         <div className="flex flex-wrap items-center gap-2">
-                                            <select
+                                            <ComboSelect
+                                                size="sm"
+                                                className="w-52"
                                                 value={reassignTargets[key] || ''}
-                                                onChange={(e) =>
+                                                onChange={(val) =>
                                                     setReassignTargets((prev) => ({
                                                         ...prev,
-                                                        [key]: e.target.value,
+                                                        [key]: val ?? '',
                                                     }))
                                                 }
                                                 disabled={busy}
-                                                className="px-2.5 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-lg text-slate-800 focus:outline-none focus:ring-2 focus:ring-amber-500/20"
-                                            >
-                                                <option value="">Select active subject...</option>
-                                                {subjects.map((sub) => (
-                                                    <option key={sub.id} value={sub.id}>
-                                                        {sub.name}
-                                                    </option>
-                                                ))}
-                                            </select>
+                                                items={subjects.map((sub) => ({
+                                                    value: String(sub.id),
+                                                    label: sub.name,
+                                                }))}
+                                                placeholder="Select active subject..."
+                                            />
 
                                             <button
                                                 type="button"
@@ -368,53 +368,50 @@ export default function Index({
                         />
                     </div>
                     <div className="flex flex-wrap items-center gap-2">
-                        <select
-                            value={examId}
-                            onChange={(e) => {
-                                setExamId(e.target.value);
-                                handleFilter(e.target.value, classId, subjectId);
+                        <ComboSelect
+                            className="w-44"
+                            value={examId !== undefined && examId !== null ? String(examId) : ''}
+                            onChange={(val) => {
+                                const next = val ?? '';
+                                setExamId(next);
+                                handleFilter(next, classId, subjectId);
                             }}
-                            className="px-3 py-2 text-sm bg-slate-50/70 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition-all text-slate-800"
-                        >
-                            <option value="">All Exams</option>
-                            {exams.map((exam) => (
-                                <option key={exam.id} value={exam.id}>
-                                    {exam.name}
-                                </option>
-                            ))}
-                        </select>
+                            items={exams.map((exam) => ({
+                                value: String(exam.id),
+                                label: exam.name,
+                            }))}
+                            placeholder="All Exams"
+                        />
 
-                        <select
-                            value={classId}
-                            onChange={(e) => {
-                                setClassId(e.target.value);
-                                handleFilter(examId, e.target.value, subjectId);
+                        <ComboSelect
+                            className="w-44"
+                            value={classId !== undefined && classId !== null ? String(classId) : ''}
+                            onChange={(val) => {
+                                const next = val ?? '';
+                                setClassId(next);
+                                handleFilter(examId, next, subjectId);
                             }}
-                            className="px-3 py-2 text-sm bg-slate-50/70 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition-all text-slate-800"
-                        >
-                            <option value="">All Classes</option>
-                            {classes.map((cls) => (
-                                <option key={cls.id} value={cls.id}>
-                                    {cls.name}
-                                </option>
-                            ))}
-                        </select>
+                            items={classes.map((cls) => ({
+                                value: String(cls.id),
+                                label: cls.name,
+                            }))}
+                            placeholder="All Classes"
+                        />
 
-                        <select
-                            value={subjectId}
-                            onChange={(e) => {
-                                setSubjectId(e.target.value);
-                                handleFilter(examId, classId, e.target.value);
+                        <ComboSelect
+                            className="w-44"
+                            value={subjectId !== undefined && subjectId !== null ? String(subjectId) : ''}
+                            onChange={(val) => {
+                                const next = val ?? '';
+                                setSubjectId(next);
+                                handleFilter(examId, classId, next);
                             }}
-                            className="px-3 py-2 text-sm bg-slate-50/70 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition-all text-slate-800"
-                        >
-                            <option value="">All Subjects</option>
-                            {subjects.map((sub) => (
-                                <option key={sub.id} value={sub.id}>
-                                    {sub.name}
-                                </option>
-                            ))}
-                        </select>
+                            items={subjects.map((sub) => ({
+                                value: String(sub.id),
+                                label: sub.name,
+                            }))}
+                            placeholder="All Subjects"
+                        />
                     </div>
                 </div>
 

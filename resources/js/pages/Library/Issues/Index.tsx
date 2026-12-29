@@ -4,6 +4,7 @@ import { Head, Link, router } from '@inertiajs/react';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import Button from '@/Components/Button';
 import DeleteModal from '@/Components/DeleteModal';
+import ComboSelect from '@/Components/ComboSelect';
 import {
     Plus, Eye, Trash2, BookOpen, Filter, CheckCircle2,
     Clock, AlertTriangle, Bookmark, User, Calendar,
@@ -169,26 +170,30 @@ export default function Index({ issues, filters }: IndexProps) {
                 {/* Filter Toolbar */}
                 <div className="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <div className="flex items-center gap-3 flex-1">
-                        <select
-                            value={status}
-                            onChange={(e) => setStatus(e.target.value)}
-                            className="px-3 py-2 text-sm bg-slate-50/70 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition-all text-slate-800"
-                        >
-                            <option value="">All Statuses</option>
-                            <option value="issued">Currently Issued</option>
-                            <option value="returned">Returned</option>
-                            <option value="overdue">Overdue</option>
-                        </select>
+                        <ComboSelect
+                            value={status !== undefined && status !== null ? String(status) : ''}
+                            onChange={(val) => setStatus(val ?? '')}
+                            placeholder="All Statuses"
+                            size="sm"
+                            className="w-44"
+                            items={[
+                                { value: 'issued', label: 'Currently Issued' },
+                                { value: 'returned', label: 'Returned' },
+                                { value: 'overdue', label: 'Overdue' },
+                            ]}
+                        />
 
-                        <select
-                            value={borrowerType}
-                            onChange={(e) => setBorrowerType(e.target.value)}
-                            className="px-3 py-2 text-sm bg-slate-50/70 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition-all text-slate-800"
-                        >
-                            <option value="">All Borrower Types</option>
-                            <option value="student">Student</option>
-                            <option value="teacher">Teacher</option>
-                        </select>
+                        <ComboSelect
+                            value={borrowerType !== undefined && borrowerType !== null ? String(borrowerType) : ''}
+                            onChange={(val) => setBorrowerType(val ?? '')}
+                            placeholder="All Borrower Types"
+                            size="sm"
+                            className="w-44"
+                            items={[
+                                { value: 'student', label: 'Student' },
+                                { value: 'teacher', label: 'Teacher' },
+                            ]}
+                        />
                     </div>
 
                     <div className="flex items-center gap-2">

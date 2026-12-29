@@ -4,6 +4,7 @@ import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import Button from '@/Components/Button';
 import Modal from '@/Components/Modal';
 import IndexPagination from '@/Components/IndexPagination';
+import ComboSelect from '@/Components/ComboSelect';
 import {
     CalendarClock,
     CheckCircle2,
@@ -345,46 +346,41 @@ export default function Index({
                     <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-2.5">
                         <div>
                             <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">Teacher</label>
-                            <select
-                                value={filters.teacher_id || ''}
-                                onChange={(e) => handleFilterChange('teacher_id', e.target.value)}
-                                className="w-full text-xs rounded-xl border border-slate-200 px-3 py-1.5 bg-white text-slate-800 outline-none focus:border-emerald-500"
-                            >
-                                <option value="">All Teachers</option>
-                                {teachers.map((t) => (
-                                    <option key={t.id} value={t.id}>
-                                        {t.first_name} {t.last_name} ({t.employee_id || 'No ID'})
-                                    </option>
-                                ))}
-                            </select>
+                            <ComboSelect
+                                size="sm"
+                                value={filters.teacher_id !== undefined && filters.teacher_id !== null ? String(filters.teacher_id) : ''}
+                                onChange={(val) => handleFilterChange('teacher_id', val ?? '')}
+                                items={teachers.map((t) => ({
+                                    value: String(t.id),
+                                    label: `${t.first_name} ${t.last_name} (${t.employee_id || 'No ID'})`,
+                                }))}
+                                placeholder="All Teachers"
+                            />
                         </div>
 
                         <div>
                             <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">Department</label>
-                            <select
-                                value={filters.department || ''}
-                                onChange={(e) => handleFilterChange('department', e.target.value)}
-                                className="w-full text-xs rounded-xl border border-slate-200 px-3 py-1.5 bg-white text-slate-800 outline-none focus:border-emerald-500"
-                            >
-                                <option value="">All Departments</option>
-                                {departments.map((d) => (
-                                    <option key={d} value={d}>{d}</option>
-                                ))}
-                            </select>
+                            <ComboSelect
+                                size="sm"
+                                value={filters.department !== undefined && filters.department !== null ? String(filters.department) : ''}
+                                onChange={(val) => handleFilterChange('department', val ?? '')}
+                                items={departments.map((d) => ({ value: d, label: d }))}
+                                placeholder="All Departments"
+                            />
                         </div>
 
                         <div>
                             <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">Leave Type</label>
-                            <select
-                                value={filters.leave_type_id || ''}
-                                onChange={(e) => handleFilterChange('leave_type_id', e.target.value)}
-                                className="w-full text-xs rounded-xl border border-slate-200 px-3 py-1.5 bg-white text-slate-800 outline-none focus:border-emerald-500"
-                            >
-                                <option value="">All Types</option>
-                                {leaveTypes.map((t) => (
-                                    <option key={t.id} value={t.id}>{t.name} ({t.code})</option>
-                                ))}
-                            </select>
+                            <ComboSelect
+                                size="sm"
+                                value={filters.leave_type_id !== undefined && filters.leave_type_id !== null ? String(filters.leave_type_id) : ''}
+                                onChange={(val) => handleFilterChange('leave_type_id', val ?? '')}
+                                items={leaveTypes.map((t) => ({
+                                    value: String(t.id),
+                                    label: `${t.name} (${t.code})`,
+                                }))}
+                                placeholder="All Types"
+                            />
                         </div>
 
                         <div>
@@ -733,19 +729,16 @@ export default function Index({
                             <label className="block text-xs font-semibold text-slate-700 mb-1">
                                 Select Teacher <span className="text-rose-500">*</span>
                             </label>
-                            <select
-                                value={createForm.data.teacher_id}
-                                onChange={(e) => createForm.setData('teacher_id', e.target.value)}
-                                className="w-full text-xs rounded-xl border border-slate-200 px-3 py-2 outline-none focus:border-emerald-500"
+                            <ComboSelect
+                                value={createForm.data.teacher_id !== undefined && createForm.data.teacher_id !== null ? String(createForm.data.teacher_id) : ''}
+                                onChange={(val) => createForm.setData('teacher_id', val ?? '')}
+                                items={teachers.map((t) => ({
+                                    value: String(t.id),
+                                    label: `${t.first_name} ${t.last_name} (${t.employee_id || 'ID N/A'}) - ${t.department || 'General'}`,
+                                }))}
+                                placeholder="-- Choose Teacher --"
                                 required
-                            >
-                                <option value="">-- Choose Teacher --</option>
-                                {teachers.map((t) => (
-                                    <option key={t.id} value={t.id}>
-                                        {t.first_name} {t.last_name} ({t.employee_id || 'ID N/A'}) - {t.department || 'General'}
-                                    </option>
-                                ))}
-                            </select>
+                            />
                             {createForm.errors.teacher_id && <p className="text-[11px] text-rose-500 mt-1">{createForm.errors.teacher_id}</p>}
                         </div>
 
@@ -753,19 +746,16 @@ export default function Index({
                             <label className="block text-xs font-semibold text-slate-700 mb-1">
                                 Leave Type <span className="text-rose-500">*</span>
                             </label>
-                            <select
-                                value={createForm.data.leave_type_id}
-                                onChange={(e) => createForm.setData('leave_type_id', e.target.value)}
-                                className="w-full text-xs rounded-xl border border-slate-200 px-3 py-2 outline-none focus:border-emerald-500"
+                            <ComboSelect
+                                value={createForm.data.leave_type_id !== undefined && createForm.data.leave_type_id !== null ? String(createForm.data.leave_type_id) : ''}
+                                onChange={(val) => createForm.setData('leave_type_id', val ?? '')}
+                                items={leaveTypes.map((t) => ({
+                                    value: String(t.id),
+                                    label: `${t.name} (${t.code}) - ${t.is_paid ? 'Paid' : 'Unpaid'}`,
+                                }))}
+                                placeholder="-- Choose Leave Type --"
                                 required
-                            >
-                                <option value="">-- Choose Leave Type --</option>
-                                {leaveTypes.map((t) => (
-                                    <option key={t.id} value={t.id}>
-                                        {t.name} ({t.code}) - {t.is_paid ? 'Paid' : 'Unpaid'}
-                                    </option>
-                                ))}
-                            </select>
+                            />
                             {createForm.errors.leave_type_id && <p className="text-[11px] text-rose-500 mt-1">{createForm.errors.leave_type_id}</p>}
                         </div>
 
@@ -815,14 +805,17 @@ export default function Index({
                             </label>
 
                             {createForm.data.is_half_day && (
-                                <select
-                                    value={createForm.data.half_day_type}
-                                    onChange={(e) => createForm.setData('half_day_type', e.target.value)}
-                                    className="text-xs rounded-lg border border-slate-200 px-2 py-1 outline-none"
-                                >
-                                    <option value="first_half">First Half</option>
-                                    <option value="second_half">Second Half</option>
-                                </select>
+                                <ComboSelect
+                                    size="sm"
+                                    className="w-40"
+                                    value={createForm.data.half_day_type !== undefined && createForm.data.half_day_type !== null ? String(createForm.data.half_day_type) : ''}
+                                    onChange={(val) => createForm.setData('half_day_type', val ?? 'first_half')}
+                                    items={[
+                                        { value: 'first_half', label: 'First Half' },
+                                        { value: 'second_half', label: 'Second Half' },
+                                    ]}
+                                    clearable={false}
+                                />
                             )}
                         </div>
 

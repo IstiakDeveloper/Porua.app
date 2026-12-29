@@ -3,6 +3,7 @@ import { Head, Link, router } from '@inertiajs/react';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import Card from '@/Components/Card';
 import Button from '@/Components/Button';
+import ComboSelect from '@/Components/ComboSelect';
 import Badge from '@/Components/Badge';
 import Pagination from '@/Components/Pagination';
 import DeleteModal from '@/Components/DeleteModal';
@@ -110,15 +111,15 @@ export default function Index({ courses, filters }: Props) {
                         </div>
 
                         <div className="w-full md:w-48">
-                            <select
-                                value={status}
-                                onChange={(e) => setStatus(e.target.value)}
-                                className="w-full py-2 px-3 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
-                            >
-                                <option value="">All Status</option>
-                                <option value="active">Active</option>
-                                <option value="inactive">Inactive</option>
-                            </select>
+                            <ComboSelect
+                                value={status !== undefined && status !== null ? String(status) : ''}
+                                onChange={(val) => setStatus(val ?? '')}
+                                items={[
+                                    { value: 'active', label: 'Active' },
+                                    { value: 'inactive', label: 'Inactive' },
+                                ]}
+                                placeholder="All Status"
+                            />
                         </div>
 
                         <div className="flex items-center gap-2">

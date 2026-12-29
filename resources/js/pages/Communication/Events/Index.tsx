@@ -4,6 +4,7 @@ import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import Card from '@/Components/Card';
 import Button from '@/Components/Button';
 import IndexPagination from '@/Components/IndexPagination';
+import ComboSelect from '@/Components/ComboSelect';
 import { Plus, Calendar, Filter, Eye, Edit, Trash2, MapPin, User } from 'lucide-react';
 
 interface Event {
@@ -101,35 +102,37 @@ export default function Index({ events, filters }: Props) {
                                 <Filter className="h-4 w-4 inline mr-1" />
                                 Event Type
                             </label>
-                            <select
-                                value={filters.event_type || ''}
-                                onChange={(e) => handleFilter('event_type', e.target.value)}
-                                className="px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                            >
-                                <option value="">All Types</option>
-                                <option value="academic">Academic</option>
-                                <option value="sports">Sports</option>
-                                <option value="cultural">Cultural</option>
-                                <option value="holiday">Holiday</option>
-                                <option value="meeting">Meeting</option>
-                                <option value="other">Other</option>
-                            </select>
+                            <ComboSelect
+                                value={filters.event_type !== undefined && filters.event_type !== null ? String(filters.event_type) : ''}
+                                onChange={(val) => handleFilter('event_type', val ?? '')}
+                                placeholder="All Types"
+                                className="w-44"
+                                items={[
+                                    { value: 'academic', label: 'Academic' },
+                                    { value: 'sports', label: 'Sports' },
+                                    { value: 'cultural', label: 'Cultural' },
+                                    { value: 'holiday', label: 'Holiday' },
+                                    { value: 'meeting', label: 'Meeting' },
+                                    { value: 'other', label: 'Other' },
+                                ]}
+                            />
                         </div>
                         <div>
                             <label className="block text-sm font-medium text-gray-700 mb-2">
                                 Status
                             </label>
-                            <select
-                                value={filters.status || ''}
-                                onChange={(e) => handleFilter('status', e.target.value)}
-                                className="px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                            >
-                                <option value="">All Status</option>
-                                <option value="scheduled">Scheduled</option>
-                                <option value="ongoing">Ongoing</option>
-                                <option value="completed">Completed</option>
-                                <option value="cancelled">Cancelled</option>
-                            </select>
+                            <ComboSelect
+                                value={filters.status !== undefined && filters.status !== null ? String(filters.status) : ''}
+                                onChange={(val) => handleFilter('status', val ?? '')}
+                                placeholder="All Status"
+                                className="w-44"
+                                items={[
+                                    { value: 'scheduled', label: 'Scheduled' },
+                                    { value: 'ongoing', label: 'Ongoing' },
+                                    { value: 'completed', label: 'Completed' },
+                                    { value: 'cancelled', label: 'Cancelled' },
+                                ]}
+                            />
                         </div>
                     </div>
 

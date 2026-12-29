@@ -2,6 +2,7 @@ import { Head, useForm, router, usePage } from '@inertiajs/react';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import Card from '@/Components/Card';
 import Button from '@/Components/Button';
+import ComboSelect from '@/Components/ComboSelect';
 import { Save, ArrowLeft } from 'lucide-react';
 
 interface Notice {
@@ -87,30 +88,30 @@ export default function Edit({ notice, roles }: Props) {
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                                 <div>
                                     <label className="block text-sm font-medium text-gray-700 mb-2">Target Role</label>
-                                    <select
-                                        value={data.target_role}
-                                        onChange={(e) => setData('target_role', e.target.value)}
-                                        className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                                    >
-                                        <option value="">All Roles</option>
-                                        {roles.map(role => (
-                                            <option key={role.id} value={role.name}>{role.name}</option>
-                                        ))}
-                                    </select>
+                                    <ComboSelect
+                                        value={data.target_role !== undefined && data.target_role !== null ? String(data.target_role) : ''}
+                                        onChange={(val) => setData('target_role', val ?? '')}
+                                        items={roles.map((role) => ({
+                                            value: String(role.name),
+                                            label: role.name,
+                                        }))}
+                                        placeholder="All Roles"
+                                    />
                                 </div>
 
                                 <div>
                                     <label className="block text-sm font-medium text-gray-700 mb-2">Priority</label>
-                                    <select
-                                        value={data.priority}
-                                        onChange={(e) => setData('priority', e.target.value)}
-                                        className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                                    >
-                                        <option value="low">Low</option>
-                                        <option value="normal">Normal</option>
-                                        <option value="high">High</option>
-                                        <option value="urgent">Urgent</option>
-                                    </select>
+                                    <ComboSelect
+                                        value={data.priority !== undefined && data.priority !== null ? String(data.priority) : ''}
+                                        onChange={(val) => setData('priority', val ?? 'normal')}
+                                        items={[
+                                            { value: 'low', label: 'Low' },
+                                            { value: 'normal', label: 'Normal' },
+                                            { value: 'high', label: 'High' },
+                                            { value: 'urgent', label: 'Urgent' },
+                                        ]}
+                                        clearable={false}
+                                    />
                                 </div>
                             </div>
 
@@ -139,15 +140,16 @@ export default function Edit({ notice, roles }: Props) {
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                                 <div>
                                     <label className="block text-sm font-medium text-gray-700 mb-2">Status</label>
-                                    <select
-                                        value={data.status}
-                                        onChange={(e) => setData('status', e.target.value)}
-                                        className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                                    >
-                                        <option value="draft">Draft</option>
-                                        <option value="published">Published</option>
-                                        <option value="expired">Expired</option>
-                                    </select>
+                                    <ComboSelect
+                                        value={data.status !== undefined && data.status !== null ? String(data.status) : ''}
+                                        onChange={(val) => setData('status', val ?? 'draft')}
+                                        items={[
+                                            { value: 'draft', label: 'Draft' },
+                                            { value: 'published', label: 'Published' },
+                                            { value: 'expired', label: 'Expired' },
+                                        ]}
+                                        clearable={false}
+                                    />
                                 </div>
 
                                 <div className="flex items-center pt-8">

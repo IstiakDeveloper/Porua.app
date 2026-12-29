@@ -3,6 +3,7 @@ import { Head, Link, router } from '@inertiajs/react';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import FormPageHeader from '@/Components/FormPageHeader';
 import DeleteModal from '@/Components/DeleteModal';
+import ComboSelect from '@/Components/ComboSelect';
 import {
     Plus,
     Trash2,
@@ -279,50 +280,44 @@ export default function Index({
                     <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3">
                         <div>
                             <label className="block text-[11px] font-semibold text-slate-600 mb-1">Filter by Teacher</label>
-                            <select
-                                value={teacherFilter}
-                                onChange={(e) => setTeacherFilter(e.target.value)}
-                                className="w-full text-xs px-2.5 py-1.5 border border-slate-200 rounded-lg focus:ring-2 focus:ring-indigo-100 focus:border-indigo-400 bg-white"
-                            >
-                                <option value="">All Teachers</option>
-                                {teachers.map((t) => (
-                                    <option key={t.id} value={t.id.toString()}>
-                                        {t.user.name} ({t.employee_id})
-                                    </option>
-                                ))}
-                            </select>
+                            <ComboSelect
+                                value={teacherFilter !== undefined && teacherFilter !== null ? String(teacherFilter) : ''}
+                                onChange={(val) => setTeacherFilter(val ?? '')}
+                                items={teachers.map((t) => ({
+                                    value: String(t.id),
+                                    label: `${t.user.name} (${t.employee_id})`,
+                                }))}
+                                placeholder="All Teachers"
+                                size="sm"
+                            />
                         </div>
 
                         <div>
                             <label className="block text-[11px] font-semibold text-slate-600 mb-1">Filter by Subject</label>
-                            <select
-                                value={subjectFilter}
-                                onChange={(e) => setSubjectFilter(e.target.value)}
-                                className="w-full text-xs px-2.5 py-1.5 border border-slate-200 rounded-lg focus:ring-2 focus:ring-indigo-100 focus:border-indigo-400 bg-white"
-                            >
-                                <option value="">All Subjects</option>
-                                {subjects.map((s) => (
-                                    <option key={s.id} value={s.id.toString()}>
-                                        {s.name} ({s.code})
-                                    </option>
-                                ))}
-                            </select>
+                            <ComboSelect
+                                value={subjectFilter !== undefined && subjectFilter !== null ? String(subjectFilter) : ''}
+                                onChange={(val) => setSubjectFilter(val ?? '')}
+                                items={subjects.map((s) => ({
+                                    value: String(s.id),
+                                    label: `${s.name} (${s.code})`,
+                                }))}
+                                placeholder="All Subjects"
+                                size="sm"
+                            />
                         </div>
 
                         <div>
                             <label className="block text-[11px] font-semibold text-slate-600 mb-1">Filter by Class</label>
-                            <select
-                                value={classFilter}
-                                onChange={(e) => setClassFilter(e.target.value)}
-                                className="w-full text-xs px-2.5 py-1.5 border border-slate-200 rounded-lg focus:ring-2 focus:ring-indigo-100 focus:border-indigo-400 bg-white"
-                            >
-                                <option value="">All Classes</option>
-                                {classes.map((c) => (
-                                    <option key={c.id} value={c.id.toString()}>
-                                        Class {c.name}
-                                    </option>
-                                ))}
-                            </select>
+                            <ComboSelect
+                                value={classFilter !== undefined && classFilter !== null ? String(classFilter) : ''}
+                                onChange={(val) => setClassFilter(val ?? '')}
+                                items={classes.map((c) => ({
+                                    value: String(c.id),
+                                    label: `Class ${c.name}`,
+                                }))}
+                                placeholder="All Classes"
+                                size="sm"
+                            />
                         </div>
 
                         <div className="flex items-end gap-2">

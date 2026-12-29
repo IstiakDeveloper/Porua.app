@@ -5,6 +5,7 @@ import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import Card from '@/Components/Card';
 import Button from '@/Components/Button';
 import Modal from '@/Components/Modal';
+import ComboSelect from '@/Components/ComboSelect';
 import { formatAmount } from '@/lib/formatCurrency';
 import {
     DollarSign,
@@ -252,54 +253,50 @@ export default function Index({
 
                     {/* Month & Filter Bar */}
                     <div className="flex flex-wrap items-center gap-2.5">
-                        <select
-                            value={selectedMonth}
-                            onChange={(e) => {
-                                const m = Number(e.target.value);
+                        <ComboSelect
+                            className="w-36"
+                            value={selectedMonth !== undefined && selectedMonth !== null ? String(selectedMonth) : ''}
+                            onChange={(val) => {
+                                const m = Number(val);
                                 setSelectedMonth(m);
                                 handleFilterChange(m, selectedYear, selectedTeacher);
                             }}
-                            className="text-sm border border-gray-300 rounded-lg px-3 py-2 bg-white font-medium focus:ring-2 focus:ring-indigo-500"
-                        >
-                            {MONTHS.map((m) => (
-                                <option key={m.value} value={m.value}>
-                                    {m.label}
-                                </option>
-                            ))}
-                        </select>
+                            items={MONTHS.map((m) => ({
+                                value: String(m.value),
+                                label: m.label,
+                            }))}
+                            clearable={false}
+                        />
 
-                        <select
-                            value={selectedYear}
-                            onChange={(e) => {
-                                const y = Number(e.target.value);
+                        <ComboSelect
+                            className="w-28"
+                            value={selectedYear !== undefined && selectedYear !== null ? String(selectedYear) : ''}
+                            onChange={(val) => {
+                                const y = Number(val);
                                 setSelectedYear(y);
                                 handleFilterChange(selectedMonth, y, selectedTeacher);
                             }}
-                            className="text-sm border border-gray-300 rounded-lg px-3 py-2 bg-white font-medium focus:ring-2 focus:ring-indigo-500"
-                        >
-                            {[2024, 2025, 2026, 2027].map((y) => (
-                                <option key={y} value={y}>
-                                    {y}
-                                </option>
-                            ))}
-                        </select>
+                            items={[2024, 2025, 2026, 2027].map((y) => ({
+                                value: String(y),
+                                label: String(y),
+                            }))}
+                            clearable={false}
+                        />
 
-                        <select
-                            value={selectedTeacher}
-                            onChange={(e) => {
-                                const t = e.target.value;
+                        <ComboSelect
+                            className="w-48"
+                            value={selectedTeacher !== undefined && selectedTeacher !== null ? String(selectedTeacher) : ''}
+                            onChange={(val) => {
+                                const t = val ?? '';
                                 setSelectedTeacher(t);
                                 handleFilterChange(selectedMonth, selectedYear, t);
                             }}
-                            className="text-sm border border-gray-300 rounded-lg px-3 py-2 bg-white font-medium focus:ring-2 focus:ring-indigo-500"
-                        >
-                            <option value="">All Teachers</option>
-                            {teachers.map((t) => (
-                                <option key={t.id} value={t.id}>
-                                    {t.first_name} {t.last_name}
-                                </option>
-                            ))}
-                        </select>
+                            items={teachers.map((t) => ({
+                                value: String(t.id),
+                                label: `${t.first_name} ${t.last_name}`,
+                            }))}
+                            placeholder="All Teachers"
+                        />
                     </div>
                 </div>
 
@@ -618,34 +615,33 @@ export default function Index({
                             <label className="block text-xs font-semibold text-gray-700 uppercase tracking-wider mb-1">
                                 Paying Account *
                             </label>
-                            <select
-                                value={data.account_id}
-                                onChange={(e) => setData('account_id', Number(e.target.value))}
-                                className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm font-medium focus:ring-2 focus:ring-indigo-500"
+                            <ComboSelect
+                                value={data.account_id !== undefined && data.account_id !== null ? String(data.account_id) : ''}
+                                onChange={(val) => setData('account_id', Number(val))}
+                                items={accounts.map((acc) => ({
+                                    value: String(acc.id),
+                                    label: `${acc.account_name} (Bal: ৳${formatAmount(acc.current_balance)})`,
+                                }))}
+                                clearable={false}
                                 required
-                            >
-                                {accounts.map((acc) => (
-                                    <option key={acc.id} value={acc.id}>
-                                        {acc.account_name} (Bal: ৳{formatAmount(acc.current_balance)})
-                                    </option>
-                                ))}
-                            </select>
+                            />
                         </div>
 
                         <div>
                             <label className="block text-xs font-semibold text-gray-700 uppercase tracking-wider mb-1">
                                 Payment Method *
                             </label>
-                            <select
-                                value={data.payment_method}
-                                onChange={(e) => setData('payment_method', e.target.value)}
-                                className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm font-medium focus:ring-2 focus:ring-indigo-500"
-                            >
-                                <option value="cash">Cash</option>
-                                <option value="bank_transfer">Bank Transfer</option>
-                                <option value="mobile_banking">Mobile Banking (bKash/Nagad)</option>
-                                <option value="cheque">Cheque</option>
-                            </select>
+                            <ComboSelect
+                                value={data.payment_method !== undefined && data.payment_method !== null ? String(data.payment_method) : ''}
+                                onChange={(val) => setData('payment_method', val ?? 'cash')}
+                                items={[
+                                    { value: 'cash', label: 'Cash' },
+                                    { value: 'bank_transfer', label: 'Bank Transfer' },
+                                    { value: 'mobile_banking', label: 'Mobile Banking (bKash/Nagad)' },
+                                    { value: 'cheque', label: 'Cheque' },
+                                ]}
+                                clearable={false}
+                            />
                         </div>
                     </div>
 

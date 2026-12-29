@@ -5,6 +5,7 @@ import { formatAmount } from '@/lib/formatCurrency';
 import { Head, Link, useForm } from '@inertiajs/react';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import Button from '@/Components/Button';
+import ComboSelect from '@/Components/ComboSelect';
 import { ArrowLeft, Save, User } from 'lucide-react';
 
 interface Account {
@@ -122,18 +123,16 @@ export default function Edit({ payment, accounts = [] }: Props) {
                             <label className="block text-sm font-medium text-gray-700 mb-2">
                                 Month <span className="text-red-500">*</span>
                             </label>
-                            <select
-                                value={form.data.month}
-                                onChange={(e) => form.setData('month', parseInt(e.target.value, 10))}
+                            <ComboSelect
+                                value={form.data.month !== undefined && form.data.month !== null ? String(form.data.month) : ''}
+                                onChange={(val) => val && form.setData('month', parseInt(val, 10))}
+                                items={[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map((m) => ({
+                                    value: String(m),
+                                    label: getMonthName(m),
+                                }))}
+                                clearable={false}
                                 required
-                                className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white"
-                            >
-                                {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map((m) => (
-                                    <option key={m} value={m}>
-                                        {getMonthName(m)}
-                                    </option>
-                                ))}
-                            </select>
+                            />
                             {form.errors.month && (
                                 <p className="text-xs text-red-600 mt-1">{form.errors.month}</p>
                             )}
@@ -142,18 +141,16 @@ export default function Edit({ payment, accounts = [] }: Props) {
                             <label className="block text-sm font-medium text-gray-700 mb-2">
                                 Year <span className="text-red-500">*</span>
                             </label>
-                            <select
-                                value={form.data.year}
-                                onChange={(e) => form.setData('year', parseInt(e.target.value, 10))}
+                            <ComboSelect
+                                value={form.data.year !== undefined && form.data.year !== null ? String(form.data.year) : ''}
+                                onChange={(val) => val && form.setData('year', parseInt(val, 10))}
+                                items={[2023, 2024, 2025, 2026, 2027, 2028, 2029, 2030].map((y) => ({
+                                    value: String(y),
+                                    label: String(y),
+                                }))}
+                                clearable={false}
                                 required
-                                className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white"
-                            >
-                                {[2023, 2024, 2025, 2026, 2027, 2028, 2029, 2030].map((y) => (
-                                    <option key={y} value={y}>
-                                        {y}
-                                    </option>
-                                ))}
-                            </select>
+                            />
                             {form.errors.year && (
                                 <p className="text-xs text-red-600 mt-1">{form.errors.year}</p>
                             )}
@@ -212,18 +209,16 @@ export default function Edit({ payment, accounts = [] }: Props) {
                         <label className="block text-sm font-medium text-gray-700 mb-2">
                             Payment Account <span className="text-red-500">*</span>
                         </label>
-                        <select
-                            value={form.data.account_id}
-                            onChange={(e) => form.setData('account_id', e.target.value)}
+                        <ComboSelect
+                            value={form.data.account_id !== undefined && form.data.account_id !== null ? String(form.data.account_id) : ''}
+                            onChange={(val) => form.setData('account_id', val ?? '')}
+                            items={accounts.map((account) => ({
+                                value: String(account.id),
+                                label: `${account.account_name} (${account.account_number})`,
+                            }))}
+                            clearable={false}
                             required
-                            className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white"
-                        >
-                            {accounts.map((account) => (
-                                <option key={account.id} value={account.id}>
-                                    {account.account_name} ({account.account_number})
-                                </option>
-                            ))}
-                        </select>
+                        />
                         {form.errors.account_id && (
                             <p className="text-xs text-red-600 mt-1">{form.errors.account_id}</p>
                         )}
@@ -234,16 +229,17 @@ export default function Edit({ payment, accounts = [] }: Props) {
                             <label className="block text-sm font-medium text-gray-700 mb-2">
                                 Payment Method <span className="text-red-500">*</span>
                             </label>
-                            <select
-                                value={form.data.payment_method}
-                                onChange={(e) => form.setData('payment_method', e.target.value)}
+                            <ComboSelect
+                                value={form.data.payment_method !== undefined && form.data.payment_method !== null ? String(form.data.payment_method) : ''}
+                                onChange={(val) => form.setData('payment_method', val ?? 'cash')}
+                                items={[
+                                    { value: 'cash', label: 'Cash' },
+                                    { value: 'bank_transfer', label: 'Bank Transfer' },
+                                    { value: 'cheque', label: 'Cheque' },
+                                ]}
+                                clearable={false}
                                 required
-                                className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white"
-                            >
-                                <option value="cash">Cash</option>
-                                <option value="bank_transfer">Bank Transfer</option>
-                                <option value="cheque">Cheque</option>
-                            </select>
+                            />
                         </div>
                         <div>
                             <label className="block text-sm font-medium text-gray-700 mb-2">

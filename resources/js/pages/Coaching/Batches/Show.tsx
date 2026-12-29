@@ -8,6 +8,7 @@ import Badge from '@/Components/Badge';
 import Modal from '@/Components/Modal';
 import Pagination from '@/Components/Pagination';
 import DeleteModal from '@/Components/DeleteModal';
+import ComboSelect from '@/Components/ComboSelect';
 import { useInstitute } from '@/hooks/useInstitute';
 import {
     Layers,
@@ -360,16 +361,18 @@ export default function Show({ batch, enrollments, availableStudents, filters }:
                                     className="pl-9 pr-3 py-1.5 border border-gray-300 rounded-lg text-xs focus:ring-2 focus:ring-indigo-500 w-56"
                                 />
                             </div>
-                            <select
-                                value={statusFilter}
-                                onChange={(e) => setStatusFilter(e.target.value)}
-                                className="py-1.5 px-3 border border-gray-300 rounded-lg text-xs focus:ring-2 focus:ring-indigo-500"
-                            >
-                                <option value="">All Status</option>
-                                <option value="active">Active</option>
-                                <option value="completed">Completed</option>
-                                <option value="dropped">Dropped</option>
-                            </select>
+                            <ComboSelect
+                                value={statusFilter !== undefined && statusFilter !== null ? String(statusFilter) : ''}
+                                onChange={(val) => setStatusFilter(val ?? '')}
+                                items={[
+                                    { value: 'active', label: 'Active' },
+                                    { value: 'completed', label: 'Completed' },
+                                    { value: 'dropped', label: 'Dropped' },
+                                ]}
+                                placeholder="All Status"
+                                size="sm"
+                                className="w-36"
+                            />
                             <Button type="submit" className="bg-indigo-600 hover:bg-indigo-700 text-white text-xs py-1.5 px-3">
                                 Filter
                             </Button>
@@ -529,19 +532,17 @@ export default function Show({ batch, enrollments, availableStudents, filters }:
                             <label className="block text-xs font-semibold text-gray-700 mb-1">
                                 Select Student *
                             </label>
-                            <select
-                                value={selectedStudentId}
-                                onChange={(e) => setSelectedStudentId(e.target.value)}
-                                className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500"
+                            <ComboSelect
+                                value={selectedStudentId !== undefined && selectedStudentId !== null ? String(selectedStudentId) : ''}
+                                onChange={(val) => setSelectedStudentId(val ?? '')}
+                                items={availableStudents.map((s) => ({
+                                    value: String(s.id),
+                                    label: `${s.first_name} ${s.last_name}${s.student_id ? ` (${s.student_id})` : ''}${s.phone ? ` - ${s.phone}` : ''}`,
+                                }))}
+                                placeholder="Choose a Student..."
+                                clearable={false}
                                 required
-                            >
-                                <option value="">Choose a Student...</option>
-                                {availableStudents.map((s) => (
-                                    <option key={s.id} value={s.id}>
-                                        {s.first_name} {s.last_name} {s.student_id ? `(${s.student_id})` : ''} {s.phone ? `- ${s.phone}` : ''}
-                                    </option>
-                                ))}
-                            </select>
+                            />
                         </div>
 
                         <div className="grid grid-cols-2 gap-3">
@@ -688,15 +689,16 @@ export default function Show({ batch, enrollments, availableStudents, filters }:
                             <label className="block text-xs font-semibold text-gray-700 mb-1">
                                 Enrollment Status *
                             </label>
-                            <select
-                                value={editStatus}
-                                onChange={(e) => setEditStatus(e.target.value as any)}
-                                className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500"
-                            >
-                                <option value="active">Active (বর্তমানে নিয়মিত)</option>
-                                <option value="completed">Completed (কোর্স সম্পন্ন)</option>
-                                <option value="dropped">Dropped (বাতিল / ছেড়ে দিয়েছে)</option>
-                            </select>
+                            <ComboSelect
+                                value={editStatus !== undefined && editStatus !== null ? String(editStatus) : ''}
+                                onChange={(val) => setEditStatus((val ?? 'active') as any)}
+                                items={[
+                                    { value: 'active', label: 'Active (বর্তমানে নিয়মিত)' },
+                                    { value: 'completed', label: 'Completed (কোর্স সম্পন্ন)' },
+                                    { value: 'dropped', label: 'Dropped (বাতিল / ছেড়ে দিয়েছে)' },
+                                ]}
+                                clearable={false}
+                            />
                         </div>
 
                         <div>

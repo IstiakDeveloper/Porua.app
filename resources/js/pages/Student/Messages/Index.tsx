@@ -14,6 +14,7 @@ import {
     MessageSquare
 } from 'lucide-react';
 import FormPageHeader from '@/Components/FormPageHeader';
+import ComboSelect from '@/Components/ComboSelect';
 
 interface Message {
     id: number;
@@ -122,19 +123,16 @@ export default function Index({ messages, unread_count = 0, recipients = [] }: P
                             <form onSubmit={handleCompose} className="space-y-3">
                                 <div>
                                     <label className="block text-xs font-medium text-slate-700 mb-1">Send To</label>
-                                    <select
+                                    <ComboSelect
                                         required
-                                        value={composeData.receiver_id}
-                                        onChange={(e) => setComposeData({ ...composeData, receiver_id: e.target.value })}
-                                        className="w-full text-xs py-2 px-3 border border-slate-200 rounded-lg focus:ring-2 focus:ring-indigo-100 focus:border-indigo-400 bg-white"
-                                    >
-                                        <option value="">Select Faculty Member / Teacher</option>
-                                        {recipients.map((r) => (
-                                            <option key={r.id} value={r.id}>
-                                                {r.name} ({r.role})
-                                            </option>
-                                        ))}
-                                    </select>
+                                        value={composeData.receiver_id !== undefined && composeData.receiver_id !== null ? String(composeData.receiver_id) : ''}
+                                        onChange={(val) => setComposeData({ ...composeData, receiver_id: val ?? '' })}
+                                        placeholder="Select Faculty Member / Teacher"
+                                        items={recipients.map((r) => ({
+                                            value: String(r.id),
+                                            label: `${r.name} (${r.role})`,
+                                        }))}
+                                    />
                                 </div>
 
                                 <div>

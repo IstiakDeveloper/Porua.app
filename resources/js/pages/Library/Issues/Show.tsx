@@ -3,6 +3,7 @@ import { FormEvent, useState } from 'react';
 import { Head, Link, router } from '@inertiajs/react';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import FormCard from '@/Components/FormCard';
+import ComboSelect from '@/Components/ComboSelect';
 import {
     ArrowLeft, BookOpen, User, Calendar, DollarSign,
     CheckCircle2, Clock, AlertTriangle, ShieldCheck,
@@ -287,15 +288,16 @@ export default function Show({ issue }: ShowProps) {
                                     <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">
                                         Book Condition
                                     </label>
-                                    <select
-                                        value={returnData.condition}
-                                        onChange={(e) => setReturnData({ ...returnData, condition: e.target.value as any })}
-                                        className="w-full px-3.5 py-2 text-sm bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500"
-                                    >
-                                        <option value="good">Good / Intact</option>
-                                        <option value="damaged">Damaged / Torn Pages</option>
-                                        <option value="lost">Lost</option>
-                                    </select>
+                                    <ComboSelect
+                                        value={returnData.condition !== undefined && returnData.condition !== null ? String(returnData.condition) : ''}
+                                        onChange={(val) => setReturnData({ ...returnData, condition: (val ?? 'good') as any })}
+                                        items={[
+                                            { value: 'good', label: 'Good / Intact' },
+                                            { value: 'damaged', label: 'Damaged / Torn Pages' },
+                                            { value: 'lost', label: 'Lost' },
+                                        ]}
+                                        clearable={false}
+                                    />
                                 </div>
 
                                 <div>

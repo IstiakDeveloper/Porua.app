@@ -3,6 +3,7 @@ import { Head, router, useForm } from '@inertiajs/react';
 import { useState } from 'react';
 import { formatAmount } from '@/lib/formatCurrency';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
+import ComboSelect from '@/Components/ComboSelect';
 import { Plus, Edit, Trash2, X, FileText } from 'lucide-react';
 
 function route(name: string, params?: any): string {
@@ -221,25 +222,35 @@ export default function Index({ feeStructures, feeTypes, classes, academicYears 
                         <form onSubmit={handleCreate} className="p-6 space-y-4">
                             <div>
                                 <label className="block text-sm font-medium text-gray-700 mb-2">Academic Year <span className="text-red-500">*</span></label>
-                                <select value={createForm.data.academic_year_id} onChange={(e) => createForm.setData('academic_year_id', e.target.value)} className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500" required>
-                                    {academicYears.map(year => <option key={year.id} value={year.id}>{year.year}</option>)}
-                                </select>
+                                <ComboSelect
+                                    value={createForm.data.academic_year_id !== undefined && createForm.data.academic_year_id !== null ? String(createForm.data.academic_year_id) : ''}
+                                    onChange={(val) => createForm.setData('academic_year_id', val ?? '')}
+                                    items={academicYears.map(year => ({ value: String(year.id), label: year.year }))}
+                                    clearable={false}
+                                    required
+                                />
                             </div>
 
                             <div>
                                 <label className="block text-sm font-medium text-gray-700 mb-2">Class <span className="text-red-500">*</span></label>
-                                <select value={createForm.data.class_id} onChange={(e) => createForm.setData('class_id', e.target.value)} className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500" required>
-                                    <option value="">Select class...</option>
-                                    {classes.map(cls => <option key={cls.id} value={cls.id}>{cls.name}</option>)}
-                                </select>
+                                <ComboSelect
+                                    value={createForm.data.class_id !== undefined && createForm.data.class_id !== null ? String(createForm.data.class_id) : ''}
+                                    onChange={(val) => createForm.setData('class_id', val ?? '')}
+                                    items={classes.map(cls => ({ value: String(cls.id), label: cls.name }))}
+                                    placeholder="Select class..."
+                                    required
+                                />
                             </div>
 
                             <div>
                                 <label className="block text-sm font-medium text-gray-700 mb-2">Fee Type <span className="text-red-500">*</span></label>
-                                <select value={createForm.data.fee_type_id} onChange={(e) => handleFeeTypeChange(e.target.value, createForm)} className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500" required>
-                                    <option value="">Select fee type...</option>
-                                    {feeTypes.map(type => <option key={type.id} value={type.id}>{type.name} - ৳{formatAmount(type.amount)}</option>)}
-                                </select>
+                                <ComboSelect
+                                    value={createForm.data.fee_type_id !== undefined && createForm.data.fee_type_id !== null ? String(createForm.data.fee_type_id) : ''}
+                                    onChange={(val) => handleFeeTypeChange(val ?? '', createForm)}
+                                    items={feeTypes.map(type => ({ value: String(type.id), label: `${type.name} - ৳${formatAmount(type.amount)}` }))}
+                                    placeholder="Select fee type..."
+                                    required
+                                />
                             </div>
 
                             <div>
@@ -259,10 +270,15 @@ export default function Index({ feeStructures, feeTypes, classes, academicYears 
 
                             <div>
                                 <label className="block text-sm font-medium text-gray-700 mb-2">Status</label>
-                                <select value={createForm.data.status} onChange={(e) => createForm.setData('status', e.target.value)} className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500">
-                                    <option value="active">Active</option>
-                                    <option value="inactive">Inactive</option>
-                                </select>
+                                <ComboSelect
+                                    value={createForm.data.status !== undefined && createForm.data.status !== null ? String(createForm.data.status) : ''}
+                                    onChange={(val) => createForm.setData('status', val ?? '')}
+                                    items={[
+                                        { value: 'active', label: 'Active' },
+                                        { value: 'inactive', label: 'Inactive' },
+                                    ]}
+                                    clearable={false}
+                                />
                             </div>
 
                             <div className="flex justify-end gap-3 pt-4">
@@ -290,23 +306,35 @@ export default function Index({ feeStructures, feeTypes, classes, academicYears 
                         <form onSubmit={handleEdit} className="p-6 space-y-4">
                             <div>
                                 <label className="block text-sm font-medium text-gray-700 mb-2">Academic Year <span className="text-red-500">*</span></label>
-                                <select value={editForm.data.academic_year_id} onChange={(e) => editForm.setData('academic_year_id', e.target.value)} className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500" required>
-                                    {academicYears.map(year => <option key={year.id} value={year.id}>{year.year}</option>)}
-                                </select>
+                                <ComboSelect
+                                    value={editForm.data.academic_year_id !== undefined && editForm.data.academic_year_id !== null ? String(editForm.data.academic_year_id) : ''}
+                                    onChange={(val) => editForm.setData('academic_year_id', val ?? '')}
+                                    items={academicYears.map(year => ({ value: String(year.id), label: year.year }))}
+                                    clearable={false}
+                                    required
+                                />
                             </div>
 
                             <div>
                                 <label className="block text-sm font-medium text-gray-700 mb-2">Class <span className="text-red-500">*</span></label>
-                                <select value={editForm.data.class_id} onChange={(e) => editForm.setData('class_id', e.target.value)} className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500" required>
-                                    {classes.map(cls => <option key={cls.id} value={cls.id}>{cls.name}</option>)}
-                                </select>
+                                <ComboSelect
+                                    value={editForm.data.class_id !== undefined && editForm.data.class_id !== null ? String(editForm.data.class_id) : ''}
+                                    onChange={(val) => editForm.setData('class_id', val ?? '')}
+                                    items={classes.map(cls => ({ value: String(cls.id), label: cls.name }))}
+                                    clearable={false}
+                                    required
+                                />
                             </div>
 
                             <div>
                                 <label className="block text-sm font-medium text-gray-700 mb-2">Fee Type <span className="text-red-500">*</span></label>
-                                <select value={editForm.data.fee_type_id} onChange={(e) => editForm.setData('fee_type_id', e.target.value)} className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500" required>
-                                    {feeTypes.map(type => <option key={type.id} value={type.id}>{type.name}</option>)}
-                                </select>
+                                <ComboSelect
+                                    value={editForm.data.fee_type_id !== undefined && editForm.data.fee_type_id !== null ? String(editForm.data.fee_type_id) : ''}
+                                    onChange={(val) => editForm.setData('fee_type_id', val ?? '')}
+                                    items={feeTypes.map(type => ({ value: String(type.id), label: type.name }))}
+                                    clearable={false}
+                                    required
+                                />
                             </div>
 
                             <div>
@@ -326,10 +354,15 @@ export default function Index({ feeStructures, feeTypes, classes, academicYears 
 
                             <div>
                                 <label className="block text-sm font-medium text-gray-700 mb-2">Status</label>
-                                <select value={editForm.data.status} onChange={(e) => editForm.setData('status', e.target.value)} className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500">
-                                    <option value="active">Active</option>
-                                    <option value="inactive">Inactive</option>
-                                </select>
+                                <ComboSelect
+                                    value={editForm.data.status !== undefined && editForm.data.status !== null ? String(editForm.data.status) : ''}
+                                    onChange={(val) => editForm.setData('status', val ?? '')}
+                                    items={[
+                                        { value: 'active', label: 'Active' },
+                                        { value: 'inactive', label: 'Inactive' },
+                                    ]}
+                                    clearable={false}
+                                />
                             </div>
 
                             <div className="flex justify-end gap-3 pt-4">

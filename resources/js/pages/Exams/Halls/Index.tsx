@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Head, router } from '@inertiajs/react';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import Button from '@/Components/Button';
+import ComboSelect from '@/Components/ComboSelect';
 import Input from '@/Components/Input';
 import Modal from '@/Components/Modal';
 import DeleteModal from '@/Components/DeleteModal';
@@ -408,16 +409,18 @@ export default function Index({ halls = [] }: IndexProps) {
                             <label className="block text-sm font-medium text-slate-700 mb-1">
                                 Status <span className="text-red-500">*</span>
                             </label>
-                            <select
-                                value={formData.status}
-                                onChange={(e) =>
-                                    setFormData({ ...formData, status: e.target.value })
+                            <ComboSelect
+                                value={formData.status !== undefined && formData.status !== null ? String(formData.status) : ''}
+                                onChange={(val) =>
+                                    setFormData({ ...formData, status: val ?? 'active' })
                                 }
-                                className="w-full px-3.5 py-2 text-sm bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition-all text-slate-900"
-                            >
-                                <option value="active">Active</option>
-                                <option value="inactive">Inactive</option>
-                            </select>
+                                items={[
+                                    { value: 'active', label: 'Active' },
+                                    { value: 'inactive', label: 'Inactive' },
+                                ]}
+                                required
+                                clearable={false}
+                            />
                         </div>
                     </div>
 

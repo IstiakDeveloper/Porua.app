@@ -5,6 +5,7 @@ import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import Card from '@/Components/Card';
 import Button from '@/Components/Button';
 import Modal from '@/Components/Modal';
+import ComboSelect from '@/Components/ComboSelect';
 import {
     Award,
     Plus,
@@ -246,53 +247,47 @@ export default function Index({
                             <label className="block text-xs font-semibold text-gray-600 uppercase tracking-wider mb-1">
                                 Batch
                             </label>
-                            <select
-                                value={selectedBatch}
-                                onChange={(e) => setSelectedBatch(e.target.value)}
-                                className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500"
-                            >
-                                <option value="">All Batches</option>
-                                {batches.map((b) => (
-                                    <option key={b.id} value={b.id}>
-                                        {b.name} ({b.course?.name})
-                                    </option>
-                                ))}
-                            </select>
+                            <ComboSelect
+                                value={selectedBatch !== undefined && selectedBatch !== null ? String(selectedBatch) : ''}
+                                onChange={(val) => setSelectedBatch(val ?? '')}
+                                items={batches.map((b) => ({
+                                    value: String(b.id),
+                                    label: `${b.name} (${b.course?.name})`,
+                                }))}
+                                placeholder="All Batches"
+                            />
                         </div>
 
                         <div>
                             <label className="block text-xs font-semibold text-gray-600 uppercase tracking-wider mb-1">
                                 Test Type
                             </label>
-                            <select
-                                value={selectedType}
-                                onChange={(e) => setSelectedType(e.target.value)}
-                                className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500"
-                            >
-                                <option value="">All Types</option>
-                                {TEST_TYPES.map((t) => (
-                                    <option key={t.value} value={t.value}>
-                                        {t.label}
-                                    </option>
-                                ))}
-                            </select>
+                            <ComboSelect
+                                value={selectedType !== undefined && selectedType !== null ? String(selectedType) : ''}
+                                onChange={(val) => setSelectedType(val ?? '')}
+                                items={TEST_TYPES.map((t) => ({
+                                    value: t.value,
+                                    label: t.label,
+                                }))}
+                                placeholder="All Types"
+                            />
                         </div>
 
                         <div>
                             <label className="block text-xs font-semibold text-gray-600 uppercase tracking-wider mb-1">
                                 Status
                             </label>
-                            <select
-                                value={selectedStatus}
-                                onChange={(e) => setSelectedStatus(e.target.value)}
-                                className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500"
-                            >
-                                <option value="">All Statuses</option>
-                                <option value="upcoming">Upcoming</option>
-                                <option value="completed">Completed</option>
-                                <option value="published">Published</option>
-                                <option value="cancelled">Cancelled</option>
-                            </select>
+                            <ComboSelect
+                                value={selectedStatus !== undefined && selectedStatus !== null ? String(selectedStatus) : ''}
+                                onChange={(val) => setSelectedStatus(val ?? '')}
+                                items={[
+                                    { value: 'upcoming', label: 'Upcoming' },
+                                    { value: 'completed', label: 'Completed' },
+                                    { value: 'published', label: 'Published' },
+                                    { value: 'cancelled', label: 'Cancelled' },
+                                ]}
+                                placeholder="All Statuses"
+                            />
                         </div>
 
                         <div>
@@ -432,35 +427,31 @@ export default function Index({
                             <label className="block text-xs font-semibold text-gray-700 uppercase tracking-wider mb-1">
                                 Target Batch *
                             </label>
-                            <select
-                                value={data.batch_id}
-                                onChange={(e) => setData('batch_id', Number(e.target.value))}
-                                className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm font-medium focus:ring-2 focus:ring-indigo-500"
+                            <ComboSelect
+                                value={data.batch_id !== undefined && data.batch_id !== null ? String(data.batch_id) : ''}
+                                onChange={(val) => setData('batch_id', Number(val))}
+                                items={batches.map((b) => ({
+                                    value: String(b.id),
+                                    label: `${b.name} (${b.course?.name})`,
+                                }))}
+                                clearable={false}
                                 required
-                            >
-                                {batches.map((b) => (
-                                    <option key={b.id} value={b.id}>
-                                        {b.name} ({b.course?.name})
-                                    </option>
-                                ))}
-                            </select>
+                            />
                         </div>
 
                         <div>
                             <label className="block text-xs font-semibold text-gray-700 uppercase tracking-wider mb-1">
                                 Test Type *
                             </label>
-                            <select
-                                value={data.test_type}
-                                onChange={(e) => setData('test_type', e.target.value)}
-                                className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm font-medium focus:ring-2 focus:ring-indigo-500"
-                            >
-                                {TEST_TYPES.map((t) => (
-                                    <option key={t.value} value={t.value}>
-                                        {t.label}
-                                    </option>
-                                ))}
-                            </select>
+                            <ComboSelect
+                                value={data.test_type !== undefined && data.test_type !== null ? String(data.test_type) : ''}
+                                onChange={(val) => setData('test_type', val ?? '')}
+                                items={TEST_TYPES.map((t) => ({
+                                    value: t.value,
+                                    label: t.label,
+                                }))}
+                                clearable={false}
+                            />
                         </div>
                     </div>
 

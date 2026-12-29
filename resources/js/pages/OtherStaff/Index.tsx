@@ -4,7 +4,7 @@ import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import Card from '@/Components/Card';
 import Button from '@/Components/Button';
 import Input from '@/Components/Input';
-import Select from '@/Components/Select';
+import ComboSelect from '@/Components/ComboSelect';
 import Modal from '@/Components/Modal';
 import Badge from '@/Components/Badge';
 import IndexPagination from '@/Components/IndexPagination';
@@ -251,15 +251,16 @@ export default function OtherStaffIndex({ staff, stats, filters }: PageProps) {
                                 />
                             </div>
                             <div className="w-36 shrink-0">
-                                <Select
-                                    value={statusFilter}
-                                    onChange={(e) => setStatusFilter(e.target.value)}
-                                    className="text-xs py-1.5"
-                                >
-                                    <option value="">All Status</option>
-                                    <option value="active">Active Only</option>
-                                    <option value="inactive">Inactive Only</option>
-                                </Select>
+                                <ComboSelect
+                                    value={statusFilter !== undefined && statusFilter !== null ? String(statusFilter) : ''}
+                                    onChange={(val) => setStatusFilter(val ?? '')}
+                                    placeholder="All Status"
+                                    size="sm"
+                                    items={[
+                                        { value: 'active', label: 'Active Only' },
+                                        { value: 'inactive', label: 'Inactive Only' },
+                                    ]}
+                                />
                             </div>
                             <button
                                 type="submit"
@@ -517,14 +518,16 @@ export default function OtherStaffIndex({ staff, stats, filters }: PageProps) {
                         <div className="grid grid-cols-2 gap-3">
                             <div>
                                 <label className="block text-[11px] font-semibold text-gray-700 mb-1">Status</label>
-                                <Select
-                                    value={data.status}
-                                    onChange={(e) => setData('status', e.target.value as 'active' | 'inactive')}
-                                    className="text-xs py-1.5"
-                                >
-                                    <option value="active">Active</option>
-                                    <option value="inactive">Inactive</option>
-                                </Select>
+                                <ComboSelect
+                                    value={data.status !== undefined && data.status !== null ? String(data.status) : ''}
+                                    onChange={(val) => setData('status', (val ?? 'active') as 'active' | 'inactive')}
+                                    clearable={false}
+                                    size="sm"
+                                    items={[
+                                        { value: 'active', label: 'Active' },
+                                        { value: 'inactive', label: 'Inactive' },
+                                    ]}
+                                />
                             </div>
                             <div>
                                 <label className="block text-[11px] font-semibold text-gray-700 mb-1">Notes</label>

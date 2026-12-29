@@ -6,6 +6,7 @@ import Button from '@/Components/Button';
 import Badge from '@/Components/Badge';
 import Pagination from '@/Components/Pagination';
 import DeleteModal from '@/Components/DeleteModal';
+import ComboSelect from '@/Components/ComboSelect';
 import { Layers, Plus, Search, Filter, Edit, Trash2, Users, Calendar, Clock, MapPin, BookOpen, ChevronRight, UserCheck } from 'lucide-react';
 
 interface Course {
@@ -146,47 +147,41 @@ export default function Index({ batches, courses, teachers, filters }: Props) {
                         </div>
 
                         <div>
-                            <select
-                                value={courseId}
-                                onChange={(e) => setCourseId(e.target.value)}
-                                className="w-full py-2 px-3 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500"
-                            >
-                                <option value="">All Courses</option>
-                                {courses.map((c) => (
-                                    <option key={c.id} value={c.id}>
-                                        {c.name}
-                                    </option>
-                                ))}
-                            </select>
+                            <ComboSelect
+                                value={courseId !== undefined && courseId !== null ? String(courseId) : ''}
+                                onChange={(val) => setCourseId(val ?? '')}
+                                items={courses.map((c) => ({
+                                    value: String(c.id),
+                                    label: c.name,
+                                }))}
+                                placeholder="All Courses"
+                            />
                         </div>
 
                         <div>
-                            <select
-                                value={teacherId}
-                                onChange={(e) => setTeacherId(e.target.value)}
-                                className="w-full py-2 px-3 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500"
-                            >
-                                <option value="">All Teachers</option>
-                                {teachers.map((t) => (
-                                    <option key={t.id} value={t.id}>
-                                        {t.first_name} {t.last_name}
-                                    </option>
-                                ))}
-                            </select>
+                            <ComboSelect
+                                value={teacherId !== undefined && teacherId !== null ? String(teacherId) : ''}
+                                onChange={(val) => setTeacherId(val ?? '')}
+                                items={teachers.map((t) => ({
+                                    value: String(t.id),
+                                    label: `${t.first_name} ${t.last_name}`,
+                                }))}
+                                placeholder="All Teachers"
+                            />
                         </div>
 
                         <div>
-                            <select
-                                value={status}
-                                onChange={(e) => setStatus(e.target.value)}
-                                className="w-full py-2 px-3 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500"
-                            >
-                                <option value="">All Status</option>
-                                <option value="active">Active</option>
-                                <option value="upcoming">Upcoming</option>
-                                <option value="completed">Completed</option>
-                                <option value="cancelled">Cancelled</option>
-                            </select>
+                            <ComboSelect
+                                value={status !== undefined && status !== null ? String(status) : ''}
+                                onChange={(val) => setStatus(val ?? '')}
+                                items={[
+                                    { value: 'active', label: 'Active' },
+                                    { value: 'upcoming', label: 'Upcoming' },
+                                    { value: 'completed', label: 'Completed' },
+                                    { value: 'cancelled', label: 'Cancelled' },
+                                ]}
+                                placeholder="All Status"
+                            />
                         </div>
 
                         <div className="flex items-center gap-2">

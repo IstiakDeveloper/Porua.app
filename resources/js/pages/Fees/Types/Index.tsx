@@ -7,6 +7,7 @@ import Badge from '@/Components/Badge';
 import Modal from '@/Components/Modal';
 import DeleteModal from '@/Components/DeleteModal';
 import PresetPills from '@/Components/PresetPills';
+import ComboSelect from '@/Components/ComboSelect';
 import {
     Plus,
     Edit,
@@ -550,21 +551,23 @@ export default function Index({ feeTypes }: Props) {
                             <label className="block text-sm font-medium text-slate-700 mb-1">
                                 Frequency <span className="text-red-500">*</span>
                             </label>
-                            <select
-                                value={form.data.frequency}
-                                onChange={(e) =>
+                            <ComboSelect
+                                required
+                                clearable={false}
+                                value={form.data.frequency !== undefined && form.data.frequency !== null ? String(form.data.frequency) : ''}
+                                onChange={(val) =>
                                     form.setData(
                                         'frequency',
-                                        e.target.value as 'monthly' | 'quarterly' | 'yearly' | 'one_time'
+                                        (val ?? 'monthly') as 'monthly' | 'quarterly' | 'yearly' | 'one_time'
                                     )
                                 }
-                                className="w-full px-3.5 py-2 text-sm bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition-all text-slate-900"
-                            >
-                                <option value="monthly">Monthly</option>
-                                <option value="quarterly">Quarterly / Term</option>
-                                <option value="yearly">Yearly / Session</option>
-                                <option value="one_time">One-Time Only</option>
-                            </select>
+                                items={[
+                                    { value: 'monthly', label: 'Monthly' },
+                                    { value: 'quarterly', label: 'Quarterly / Term' },
+                                    { value: 'yearly', label: 'Yearly / Session' },
+                                    { value: 'one_time', label: 'One-Time Only' },
+                                ]}
+                            />
                         </div>
                     </div>
 
@@ -572,16 +575,18 @@ export default function Index({ feeTypes }: Props) {
                         <label className="block text-sm font-medium text-slate-700 mb-1">
                             Status <span className="text-red-500">*</span>
                         </label>
-                        <select
-                            value={form.data.status}
-                            onChange={(e) =>
-                                form.setData('status', e.target.value as 'active' | 'inactive')
+                        <ComboSelect
+                            required
+                            clearable={false}
+                            value={form.data.status !== undefined && form.data.status !== null ? String(form.data.status) : ''}
+                            onChange={(val) =>
+                                form.setData('status', (val ?? 'active') as 'active' | 'inactive')
                             }
-                            className="w-full px-3.5 py-2 text-sm bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition-all text-slate-900"
-                        >
-                            <option value="active">Active</option>
-                            <option value="inactive">Inactive</option>
-                        </select>
+                            items={[
+                                { value: 'active', label: 'Active' },
+                                { value: 'inactive', label: 'Inactive' },
+                            ]}
+                        />
                     </div>
 
                     <div>

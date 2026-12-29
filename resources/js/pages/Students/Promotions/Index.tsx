@@ -6,6 +6,7 @@ import Button from '@/Components/Button';
 import FormPageHeader from '@/Components/FormPageHeader';
 import DeleteModal from '@/Components/DeleteModal';
 import IndexPagination from '@/Components/IndexPagination';
+import ComboSelect from '@/Components/ComboSelect';
 import {
     Plus,
     History,
@@ -196,16 +197,16 @@ export default function Index({ promotions, academicYears, canGenerateFees, filt
                                 <label className="block text-[10px] font-semibold text-slate-500 uppercase tracking-wider mb-1 sm:hidden">
                                     Filter by Academic Year
                                 </label>
-                                <select
-                                    value={filterYear}
-                                    onChange={(e) => setFilterYear(e.target.value)}
-                                    className="w-full text-xs px-3 py-2 border border-slate-200 rounded-lg focus:ring-2 focus:ring-indigo-100 focus:border-indigo-400 bg-white"
-                                >
-                                    <option value="">All Academic Years</option>
-                                    {academicYears.map(year => (
-                                        <option key={year.id} value={year.id}>{year.name}</option>
-                                    ))}
-                                </select>
+                                <ComboSelect
+                                    size="sm"
+                                    value={filterYear !== undefined && filterYear !== null ? String(filterYear) : ''}
+                                    onChange={(val) => setFilterYear(val ?? '')}
+                                    placeholder="All Academic Years"
+                                    items={academicYears.map((year) => ({
+                                        value: String(year.id),
+                                        label: year.name,
+                                    }))}
+                                />
                             </div>
                             <Button
                                 size="sm"

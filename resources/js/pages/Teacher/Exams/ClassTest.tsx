@@ -3,6 +3,7 @@ import { Head, router } from '@inertiajs/react';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import FormPageHeader from '@/Components/FormPageHeader';
 import Button from '@/Components/Button';
+import ComboSelect from '@/Components/ComboSelect';
 
 interface Assignment {
     id: number;
@@ -49,19 +50,17 @@ export default function ClassTest({ assignments }: Props) {
                 <form onSubmit={submit} className="space-y-4 rounded-xl border border-slate-200 bg-white p-4">
                     <label className="block text-sm text-slate-700">
                         Class and subject
-                        <select
+                        <ComboSelect
                             required
-                            value={form.assignment_id}
-                            onChange={(event) => setForm({ ...form, assignment_id: event.target.value })}
-                            className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
-                        >
-                            <option value="">Select</option>
-                            {assignments.map((row) => (
-                                <option key={row.id} value={row.id}>
-                                    {row.class_name} · {row.section_name} · {row.subject_name}
-                                </option>
-                            ))}
-                        </select>
+                            value={form.assignment_id !== undefined && form.assignment_id !== null ? String(form.assignment_id) : ''}
+                            onChange={(val) => setForm({ ...form, assignment_id: val ?? '' })}
+                            placeholder="Select"
+                            className="mt-1"
+                            items={assignments.map((row) => ({
+                                value: String(row.id),
+                                label: `${row.class_name} · ${row.section_name} · ${row.subject_name}`,
+                            }))}
+                        />
                     </label>
                     <label className="block text-sm text-slate-700">
                         Title

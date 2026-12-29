@@ -2,6 +2,7 @@ import { Head, useForm, router, usePage } from '@inertiajs/react';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import Card from '@/Components/Card';
 import Button from '@/Components/Button';
+import ComboSelect from '@/Components/ComboSelect';
 import { Save, ArrowLeft } from 'lucide-react';
 
 export default function Create() {
@@ -95,33 +96,37 @@ export default function Create() {
                                     <label className="block text-sm font-medium text-gray-700 mb-2">
                                         Type <span className="text-red-500">*</span>
                                     </label>
-                                    <select
-                                        value={data.type}
-                                        onChange={(e) => setData('type', e.target.value)}
-                                        className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                                    >
-                                        <option value="general">General</option>
-                                        <option value="academic">Academic</option>
-                                        <option value="event">Event</option>
-                                        <option value="holiday">Holiday</option>
-                                        <option value="urgent">Urgent</option>
-                                    </select>
+                                    <ComboSelect
+                                        value={data.type !== undefined && data.type !== null ? String(data.type) : ''}
+                                        onChange={(val) => setData('type', val ?? '')}
+                                        required
+                                        clearable={false}
+                                        items={[
+                                            { value: 'general', label: 'General' },
+                                            { value: 'academic', label: 'Academic' },
+                                            { value: 'event', label: 'Event' },
+                                            { value: 'holiday', label: 'Holiday' },
+                                            { value: 'urgent', label: 'Urgent' },
+                                        ]}
+                                    />
                                 </div>
 
                                 <div>
                                     <label className="block text-sm font-medium text-gray-700 mb-2">
                                         Priority <span className="text-red-500">*</span>
                                     </label>
-                                    <select
-                                        value={data.priority}
-                                        onChange={(e) => setData('priority', e.target.value)}
-                                        className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                                    >
-                                        <option value="low">Low</option>
-                                        <option value="normal">Normal</option>
-                                        <option value="high">High</option>
-                                        <option value="urgent">Urgent</option>
-                                    </select>
+                                    <ComboSelect
+                                        value={data.priority !== undefined && data.priority !== null ? String(data.priority) : ''}
+                                        onChange={(val) => setData('priority', val ?? '')}
+                                        required
+                                        clearable={false}
+                                        items={[
+                                            { value: 'low', label: 'Low' },
+                                            { value: 'normal', label: 'Normal' },
+                                            { value: 'high', label: 'High' },
+                                            { value: 'urgent', label: 'Urgent' },
+                                        ]}
+                                    />
                                 </div>
                             </div>
 

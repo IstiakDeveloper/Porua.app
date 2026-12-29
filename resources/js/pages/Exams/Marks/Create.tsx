@@ -3,6 +3,7 @@ import { Head, router } from '@inertiajs/react';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import Button from '@/Components/Button';
 import FormPageHeader from '@/Components/FormPageHeader';
+import ComboSelect from '@/Components/ComboSelect';
 import {
     Save,
     PenLine,
@@ -436,76 +437,68 @@ export default function Create({
                         <label className="block text-[11px] font-semibold text-slate-500 uppercase mb-1">
                             Examination
                         </label>
-                        <select
-                            value={examId}
-                            onChange={(e) => setExamId(e.target.value)}
-                            className="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500"
-                        >
-                            <option value="">Select Exam</option>
-                            {exams.map((ex) => (
-                                <option key={ex.id} value={ex.id}>
-                                    {ex.name} ({ex.status})
-                                </option>
-                            ))}
-                        </select>
+                        <ComboSelect
+                            size="sm"
+                            value={examId !== undefined && examId !== null ? String(examId) : ''}
+                            onChange={(val) => setExamId(val ?? '')}
+                            items={exams.map((ex) => ({
+                                value: String(ex.id),
+                                label: `${ex.name} (${ex.status})`,
+                            }))}
+                            placeholder="Select Exam"
+                        />
                     </div>
 
                     <div>
                         <label className="block text-[11px] font-semibold text-slate-500 uppercase mb-1">
                             Class
                         </label>
-                        <select
-                            value={classId}
-                            onChange={(e) => {
-                                setClassId(e.target.value);
+                        <ComboSelect
+                            size="sm"
+                            value={classId !== undefined && classId !== null ? String(classId) : ''}
+                            onChange={(val) => {
+                                setClassId(val ?? '');
                                 setSectionId('');
                             }}
-                            className="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500"
-                        >
-                            <option value="">Select Class</option>
-                            {classes.map((cls) => (
-                                <option key={cls.id} value={cls.id}>
-                                    {cls.name}
-                                </option>
-                            ))}
-                        </select>
+                            items={classes.map((cls) => ({
+                                value: String(cls.id),
+                                label: cls.name,
+                            }))}
+                            placeholder="Select Class"
+                        />
                     </div>
 
                     <div>
                         <label className="block text-[11px] font-semibold text-slate-500 uppercase mb-1">
                             Section
                         </label>
-                        <select
-                            value={sectionId}
-                            onChange={(e) => setSectionId(e.target.value)}
+                        <ComboSelect
+                            size="sm"
+                            value={sectionId !== undefined && sectionId !== null ? String(sectionId) : ''}
+                            onChange={(val) => setSectionId(val ?? '')}
                             disabled={availableSections.length === 0}
-                            className="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 disabled:opacity-50"
-                        >
-                            <option value="">All Sections</option>
-                            {availableSections.map((sec) => (
-                                <option key={sec.id} value={sec.id}>
-                                    {sec.name}
-                                </option>
-                            ))}
-                        </select>
+                            items={availableSections.map((sec) => ({
+                                value: String(sec.id),
+                                label: sec.name,
+                            }))}
+                            placeholder="All Sections"
+                        />
                     </div>
 
                     <div>
                         <label className="block text-[11px] font-semibold text-slate-500 uppercase mb-1">
                             Subject (Full: {subjectFullMarks})
                         </label>
-                        <select
-                            value={subjectId}
-                            onChange={(e) => setSubjectId(e.target.value)}
-                            className="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500"
-                        >
-                            <option value="">Select Subject</option>
-                            {subjects.map((sub) => (
-                                <option key={sub.id} value={sub.id}>
-                                    {sub.name} ({sub.code})
-                                </option>
-                            ))}
-                        </select>
+                        <ComboSelect
+                            size="sm"
+                            value={subjectId !== undefined && subjectId !== null ? String(subjectId) : ''}
+                            onChange={(val) => setSubjectId(val ?? '')}
+                            items={subjects.map((sub) => ({
+                                value: String(sub.id),
+                                label: `${sub.name} (${sub.code})`,
+                            }))}
+                            placeholder="Select Subject"
+                        />
                     </div>
                 </div>
 

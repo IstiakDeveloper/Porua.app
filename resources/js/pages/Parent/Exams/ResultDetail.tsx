@@ -3,6 +3,7 @@ import { Head, Link, router } from '@inertiajs/react';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import ParentPage from '@/Components/Parent/ParentPage';
 import { route } from '@/Components/Parent/route';
+import ComboSelect from '@/Components/ComboSelect';
 import {
     ArrowLeft,
     Printer,
@@ -265,14 +266,19 @@ export default function ResultDetail({ student, result, marks = [], pending_subj
                 >
                     <p className="text-xs font-semibold text-slate-800">Ask for a recheck</p>
                     <div className="flex flex-col sm:flex-row gap-2">
-                        <select value={subjectId} onChange={(event) => setSubjectId(event.target.value)} className="rounded-lg border border-slate-200 px-3 py-2 text-xs">
-                            {marks.filter((mark) => mark.subject_id).map((mark) => (
-                                <option key={mark.subject_id} value={mark.subject_id}>
-                                    {mark.subject}
-                                    {pending_subject_ids.includes(Number(mark.subject_id)) ? ' (pending)' : ''}
-                                </option>
-                            ))}
-                        </select>
+                        <ComboSelect
+                            value={subjectId !== undefined && subjectId !== null ? String(subjectId) : ''}
+                            onChange={(val) => setSubjectId(val ?? '')}
+                            items={marks
+                                .filter((mark) => mark.subject_id)
+                                .map((mark) => ({
+                                    value: String(mark.subject_id),
+                                    label: `${mark.subject}${pending_subject_ids.includes(Number(mark.subject_id)) ? ' (pending)' : ''}`,
+                                }))}
+                            size="sm"
+                            clearable={false}
+                            className="sm:w-56"
+                        />
                         <input
                             required
                             minLength={10}

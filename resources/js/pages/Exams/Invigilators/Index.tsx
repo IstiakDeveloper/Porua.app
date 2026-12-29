@@ -4,6 +4,7 @@ import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import Button from '@/Components/Button';
 import DeleteModal from '@/Components/DeleteModal';
 import IndexPagination from '@/Components/IndexPagination';
+import ComboSelect from '@/Components/ComboSelect';
 import { formatClock, formatWhen } from '@/utils/datetime';
 import {
     UserCheck,
@@ -241,37 +242,37 @@ export default function Index({
                         />
                     </div>
                     <div className="flex flex-wrap items-center gap-2">
-                        <select
-                            value={examId}
-                            onChange={(e) => {
-                                setExamId(e.target.value);
-                                handleFilter(e.target.value, teacherId);
+                        <ComboSelect
+                            value={examId !== undefined && examId !== null ? String(examId) : ''}
+                            onChange={(val) => {
+                                const next = val ?? '';
+                                setExamId(next);
+                                handleFilter(next, teacherId);
                             }}
-                            className="px-3 py-2 text-sm bg-slate-50/70 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition-all text-slate-800"
-                        >
-                            <option value="">All Examinations</option>
-                            {exams.map((exam) => (
-                                <option key={exam.id} value={exam.id}>
-                                    {exam.name}
-                                </option>
-                            ))}
-                        </select>
+                            placeholder="All Examinations"
+                            size="sm"
+                            className="w-full sm:w-48"
+                            items={exams.map((exam) => ({
+                                value: String(exam.id),
+                                label: exam.name,
+                            }))}
+                        />
 
-                        <select
-                            value={teacherId}
-                            onChange={(e) => {
-                                setTeacherId(e.target.value);
-                                handleFilter(examId, e.target.value);
+                        <ComboSelect
+                            value={teacherId !== undefined && teacherId !== null ? String(teacherId) : ''}
+                            onChange={(val) => {
+                                const next = val ?? '';
+                                setTeacherId(next);
+                                handleFilter(examId, next);
                             }}
-                            className="px-3 py-2 text-sm bg-slate-50/70 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition-all text-slate-800"
-                        >
-                            <option value="">All Teachers</option>
-                            {teachers.map((teacher) => (
-                                <option key={teacher.id} value={teacher.id}>
-                                    {teacher.user?.name || `Teacher #${teacher.id}`}
-                                </option>
-                            ))}
-                        </select>
+                            placeholder="All Teachers"
+                            size="sm"
+                            className="w-full sm:w-48"
+                            items={teachers.map((teacher) => ({
+                                value: String(teacher.id),
+                                label: teacher.user?.name || `Teacher #${teacher.id}`,
+                            }))}
+                        />
                     </div>
                 </div>
 

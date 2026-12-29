@@ -4,6 +4,7 @@ import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import Button from '@/Components/Button';
 import DeleteModal from '@/Components/DeleteModal';
 import IndexPagination from '@/Components/IndexPagination';
+import ComboSelect from '@/Components/ComboSelect';
 import {
     Plus,
     Edit,
@@ -237,38 +238,41 @@ export default function Index({ exams, filters, academicYears, statusCounts }: I
                                 />
                             </div>
 
-                            <select
-                                value={academicYearId}
-                                onChange={(e) => {
-                                    setAcademicYearId(e.target.value);
-                                    applyFilters(e.target.value, examType, statusFilter);
+                            <ComboSelect
+                                size="sm"
+                                className="w-44"
+                                value={academicYearId !== undefined && academicYearId !== null ? String(academicYearId) : ''}
+                                onChange={(val) => {
+                                    const next = val ?? '';
+                                    setAcademicYearId(next);
+                                    applyFilters(next, examType, statusFilter);
                                 }}
-                                className="px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500"
-                            >
-                                <option value="">All Academic Years</option>
-                                {academicYears.map((year) => (
-                                    <option key={year.id} value={year.id}>
-                                        {year.name}
-                                    </option>
-                                ))}
-                            </select>
+                                placeholder="All Academic Years"
+                                items={academicYears.map((year) => ({
+                                    value: String(year.id),
+                                    label: year.name,
+                                }))}
+                            />
 
                             <div className="flex items-center gap-2">
-                                <select
-                                    value={examType}
-                                    onChange={(e) => {
-                                        setExamType(e.target.value);
-                                        applyFilters(academicYearId, e.target.value, statusFilter);
+                                <ComboSelect
+                                    size="sm"
+                                    className="w-full sm:w-40"
+                                    value={examType !== undefined && examType !== null ? String(examType) : ''}
+                                    onChange={(val) => {
+                                        const next = val ?? '';
+                                        setExamType(next);
+                                        applyFilters(academicYearId, next, statusFilter);
                                     }}
-                                    className="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500"
-                                >
-                                    <option value="">All Types</option>
-                                    <option value="first_term">Semester 1</option>
-                                    <option value="mid_term">Semester 2</option>
-                                    <option value="final">Annual</option>
-                                    <option value="test">Class Test</option>
-                                    <option value="practical">Practical</option>
-                                </select>
+                                    placeholder="All Types"
+                                    items={[
+                                        { value: 'first_term', label: 'Semester 1' },
+                                        { value: 'mid_term', label: 'Semester 2' },
+                                        { value: 'final', label: 'Annual' },
+                                        { value: 'test', label: 'Class Test' },
+                                        { value: 'practical', label: 'Practical' },
+                                    ]}
+                                />
 
                                 {hasActiveFilters && (
                                     <button

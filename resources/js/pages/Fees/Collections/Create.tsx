@@ -2,6 +2,7 @@ import { useFinancialPostingDate } from '@/hooks/useFinancialPostingDate';
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { Head, router } from '@inertiajs/react';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
+import ComboSelect from '@/Components/ComboSelect';
 import { formatAmount } from '@/lib/formatCurrency';
 import { formatReceiptNumber } from '@/lib/formatReceipt';
 import {
@@ -558,35 +559,37 @@ export default function Create({
                                     {/* Class & Section Select Filters */}
                                     <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
                                         <div>
-                                            <select
-                                                value={selectedClassId}
-                                                onChange={(e) => {
-                                                    setSelectedClassId(e.target.value);
+                                            <ComboSelect
+                                                value={selectedClassId !== undefined && selectedClassId !== null ? String(selectedClassId) : 'all'}
+                                                onChange={(val) => {
+                                                    setSelectedClassId(val ?? 'all');
                                                     setSelectedSectionId('all');
                                                 }}
-                                                className="w-full text-xs py-1.5 px-2 rounded-md border border-slate-300 bg-white text-slate-800 focus:ring-1 focus:ring-indigo-500"
-                                            >
-                                                <option value="all">All Classes</option>
-                                                {classes.map((cls) => (
-                                                    <option key={cls.id} value={cls.id}>
-                                                        {cls.name}
-                                                    </option>
-                                                ))}
-                                            </select>
+                                                items={[
+                                                    { value: 'all', label: 'All Classes' },
+                                                    ...classes.map((cls) => ({
+                                                        value: String(cls.id),
+                                                        label: cls.name,
+                                                    })),
+                                                ]}
+                                                clearable={false}
+                                                size="sm"
+                                            />
                                         </div>
                                         <div>
-                                            <select
-                                                value={selectedSectionId}
-                                                onChange={(e) => setSelectedSectionId(e.target.value)}
-                                                className="w-full text-xs py-1.5 px-2 rounded-md border border-slate-300 bg-white text-slate-800 focus:ring-1 focus:ring-indigo-500"
-                                            >
-                                                <option value="all">All Sections</option>
-                                                {availableSections.map((sec) => (
-                                                    <option key={sec.id} value={sec.id}>
-                                                        {sec.name}
-                                                    </option>
-                                                ))}
-                                            </select>
+                                            <ComboSelect
+                                                value={selectedSectionId !== undefined && selectedSectionId !== null ? String(selectedSectionId) : 'all'}
+                                                onChange={(val) => setSelectedSectionId(val ?? 'all')}
+                                                items={[
+                                                    { value: 'all', label: 'All Sections' },
+                                                    ...availableSections.map((sec) => ({
+                                                        value: String(sec.id),
+                                                        label: sec.name,
+                                                    })),
+                                                ]}
+                                                clearable={false}
+                                                size="sm"
+                                            />
                                         </div>
                                         <div className="col-span-2 sm:col-span-1 flex items-center justify-end">
                                             <span className="text-[11px] text-slate-500 font-medium">
@@ -1176,17 +1179,16 @@ export default function Create({
                                     <label className="text-[10px] font-bold uppercase tracking-wider text-slate-500 block mb-1">
                                         Deposit Into Account
                                     </label>
-                                    <select
-                                        value={selectedAccountId}
-                                        onChange={(e) => setSelectedAccountId(Number(e.target.value))}
-                                        className="w-full text-xs py-1.5 px-2 rounded-md border border-slate-300 bg-white text-slate-900 focus:ring-1 focus:ring-indigo-500 font-medium"
-                                    >
-                                        {accounts.map((acc) => (
-                                            <option key={acc.id} value={acc.id}>
-                                                {acc.account_name} (৳{formatAmount(acc.current_balance)})
-                                            </option>
-                                        ))}
-                                    </select>
+                                    <ComboSelect
+                                        value={selectedAccountId !== undefined && selectedAccountId !== null ? String(selectedAccountId) : ''}
+                                        onChange={(val) => val && setSelectedAccountId(Number(val))}
+                                        items={accounts.map((acc) => ({
+                                            value: String(acc.id),
+                                            label: `${acc.account_name} (৳${formatAmount(acc.current_balance)})`,
+                                        }))}
+                                        clearable={false}
+                                        size="sm"
+                                    />
                                 </div>
 
                                 {/* Cash Tendered & Change Return Box */}

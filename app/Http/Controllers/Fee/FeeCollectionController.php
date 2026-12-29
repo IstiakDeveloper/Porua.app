@@ -30,8 +30,6 @@ class FeeCollectionController extends Controller
     {
         $this->authorize('manage_fees');
 
-        FeeCollection::cancelAllOrphanUnpaidDuplicates();
-
         $activeTab = $request->get('tab', 'paid');
         if (in_array($request->status, ['pending', 'overdue'], true)) {
             $activeTab = 'dues';
@@ -45,43 +43,47 @@ class FeeCollectionController extends Controller
             $dateTo = Carbon::create($request->year, $request->month, 1)->endOfMonth()->format('Y-m-d');
         }
 
-        // Calculate statistics (system-wide and consistent)
-        $statsQueryPaid = FeeCollection::where('status', 'paid')
+        // Calculate statistics in 3 consolidated queries instead of 8 separate queries
+        $todayStr = Carbon::today()->toDateString();
+        $monthStart = Carbon::now()->startOfMonth()->toDateString();
+        $monthEnd = Carbon::now()->endOfMonth()->toDateString();
+
+        $totalCollected = (float) FeeCollection::where('status', 'paid')
             ->whereHas('student')
             ->when($request->fee_type_id, fn ($q, $id) => $q->where('fee_type_id', $id))
             ->when($dateFrom, fn ($q) => $q->whereDate('payment_date', '>=', $dateFrom))
-            ->when($dateTo, fn ($q) => $q->whereDate('payment_date', '<=', $dateTo));
-
-        $statsQueryPending = FeeCollection::outstanding()
-            ->whereHas('student')
-            ->when($request->fee_type_id, fn ($q, $id) => $q->where('fee_type_id', $id));
-
-        $todayCollected = FeeCollection::where('status', 'paid')
-            ->whereHas('student')
-            ->whereDate('payment_date', Carbon::today())
+            ->when($dateTo, fn ($q) => $q->whereDate('payment_date', '<=', $dateTo))
             ->sum('paid_amount');
 
-        $todayReceiptsCount = FeeCollection::where('status', 'paid')
+        $periodStats = FeeCollection::where('status', 'paid')
             ->whereHas('student')
-            ->whereDate('payment_date', Carbon::today())
-            ->distinct('receipt_number')
-            ->count('receipt_number');
+            ->selectRaw('
+                COALESCE(SUM(CASE WHEN DATE(payment_date) = ? THEN paid_amount ELSE 0 END), 0) as today_collected,
+                COUNT(DISTINCT CASE WHEN DATE(payment_date) = ? THEN receipt_number ELSE NULL END) as today_receipts_count,
+                COALESCE(SUM(CASE WHEN DATE(payment_date) >= ? AND DATE(payment_date) <= ? THEN paid_amount ELSE 0 END), 0) as this_month_collected
+            ', [$todayStr, $todayStr, $monthStart, $monthEnd])
+            ->first();
 
-        $thisMonthCollected = FeeCollection::where('status', 'paid')
+        $outstandingStats = FeeCollection::outstanding()
             ->whereHas('student')
-            ->whereMonth('payment_date', Carbon::now()->month)
-            ->whereYear('payment_date', Carbon::now()->year)
-            ->sum('paid_amount');
+            ->when($request->fee_type_id, fn ($q, $id) => $q->where('fee_type_id', $id))
+            ->selectRaw("
+                COALESCE(SUM(CASE WHEN status = 'pending' THEN total_amount ELSE 0 END), 0) as pending_fees,
+                COALESCE(SUM(CASE WHEN status = 'overdue' THEN total_amount ELSE 0 END), 0) as overdue_fees,
+                SUM(CASE WHEN status = 'pending' THEN 1 ELSE 0 END) as pending_count,
+                SUM(CASE WHEN status = 'overdue' THEN 1 ELSE 0 END) as overdue_count
+            ")
+            ->first();
 
         $stats = [
-            'total_collected' => (float) (clone $statsQueryPaid)->sum('paid_amount'),
-            'today_collected' => (float) $todayCollected,
-            'today_receipts_count' => (int) $todayReceiptsCount,
-            'this_month_collected' => (float) $thisMonthCollected,
-            'pending_fees' => (float) (clone $statsQueryPending)->where('status', 'pending')->sum('total_amount'),
-            'overdue_fees' => (float) (clone $statsQueryPending)->where('status', 'overdue')->sum('total_amount'),
-            'pending_count' => (int) (clone $statsQueryPending)->where('status', 'pending')->count(),
-            'overdue_count' => (int) (clone $statsQueryPending)->where('status', 'overdue')->count(),
+            'total_collected' => $totalCollected,
+            'today_collected' => (float) ($periodStats->today_collected ?? 0),
+            'today_receipts_count' => (int) ($periodStats->today_receipts_count ?? 0),
+            'this_month_collected' => (float) ($periodStats->this_month_collected ?? 0),
+            'pending_fees' => (float) ($outstandingStats->pending_fees ?? 0),
+            'overdue_fees' => (float) ($outstandingStats->overdue_fees ?? 0),
+            'pending_count' => (int) ($outstandingStats->pending_count ?? 0),
+            'overdue_count' => (int) ($outstandingStats->overdue_count ?? 0),
         ];
 
         if ($activeTab === 'dues') {

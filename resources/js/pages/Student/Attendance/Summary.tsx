@@ -11,6 +11,7 @@ import {
     BarChart3
 } from 'lucide-react';
 import FormPageHeader from '@/Components/FormPageHeader';
+import ComboSelect from '@/Components/ComboSelect';
 
 interface MonthlyRecord {
     month: string;
@@ -65,17 +66,17 @@ export default function AttendanceSummary({ student, monthlySummary = [], yearly
                         { label: `${yearlyStats?.percentage ?? 0}% Overall Attendance`, variant: (yearlyStats?.percentage ?? 0) >= 80 ? 'success' : 'neutral' }
                     ]}
                     actionSlot={
-                        <select
-                            value={selectedYear}
-                            onChange={(e) => handleYearChange(parseInt(e.target.value))}
-                            className="text-xs font-medium bg-white border border-slate-200 rounded-lg px-3 py-1.5 focus:ring-2 focus:ring-indigo-100 focus:border-indigo-400"
-                        >
-                            {[year - 1, year, year + 1].map((y) => (
-                                <option key={y} value={y}>
-                                    Academic Year {y}
-                                </option>
-                            ))}
-                        </select>
+                        <ComboSelect
+                            value={selectedYear !== undefined && selectedYear !== null ? String(selectedYear) : ''}
+                            onChange={(val) => handleYearChange(parseInt(val ?? String(year), 10))}
+                            clearable={false}
+                            size="sm"
+                            className="w-40"
+                            items={[year - 1, year, year + 1].map((y) => ({
+                                value: String(y),
+                                label: `Academic Year ${y}`,
+                            }))}
+                        />
                     }
                 />
 

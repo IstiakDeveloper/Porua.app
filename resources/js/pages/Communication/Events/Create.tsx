@@ -2,6 +2,7 @@ import { Head, useForm, router, usePage } from '@inertiajs/react';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import Card from '@/Components/Card';
 import Button from '@/Components/Button';
+import ComboSelect from '@/Components/ComboSelect';
 import { Save, ArrowLeft, Calendar, AlertCircle } from 'lucide-react';
 
 export default function Create() {
@@ -85,18 +86,20 @@ export default function Create() {
                                     <label className="block text-sm font-medium text-gray-700 mb-2">
                                         Event Type <span className="text-red-500">*</span>
                                     </label>
-                                    <select
-                                        value={data.event_type}
-                                        onChange={(e) => setData('event_type', e.target.value)}
-                                        className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                                    >
-                                        <option value="academic">Academic</option>
-                                        <option value="sports">Sports</option>
-                                        <option value="cultural">Cultural</option>
-                                        <option value="holiday">Holiday</option>
-                                        <option value="meeting">Meeting</option>
-                                        <option value="other">Other</option>
-                                    </select>
+                                    <ComboSelect
+                                        value={data.event_type !== undefined && data.event_type !== null ? String(data.event_type) : ''}
+                                        onChange={(val) => setData('event_type', val ?? '')}
+                                        required
+                                        clearable={false}
+                                        items={[
+                                            { value: 'academic', label: 'Academic' },
+                                            { value: 'sports', label: 'Sports' },
+                                            { value: 'cultural', label: 'Cultural' },
+                                            { value: 'holiday', label: 'Holiday' },
+                                            { value: 'meeting', label: 'Meeting' },
+                                            { value: 'other', label: 'Other' },
+                                        ]}
+                                    />
                                     {errors.event_type && <p className="text-red-500 text-sm mt-1">{errors.event_type}</p>}
                                 </div>
 
@@ -104,16 +107,18 @@ export default function Create() {
                                     <label className="block text-sm font-medium text-gray-700 mb-2">
                                         Status <span className="text-red-500">*</span>
                                     </label>
-                                    <select
-                                        value={data.status}
-                                        onChange={(e) => setData('status', e.target.value)}
-                                        className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                                    >
-                                        <option value="scheduled">Scheduled</option>
-                                        <option value="ongoing">Ongoing</option>
-                                        <option value="completed">Completed</option>
-                                        <option value="cancelled">Cancelled</option>
-                                    </select>
+                                    <ComboSelect
+                                        value={data.status !== undefined && data.status !== null ? String(data.status) : ''}
+                                        onChange={(val) => setData('status', val ?? '')}
+                                        required
+                                        clearable={false}
+                                        items={[
+                                            { value: 'scheduled', label: 'Scheduled' },
+                                            { value: 'ongoing', label: 'Ongoing' },
+                                            { value: 'completed', label: 'Completed' },
+                                            { value: 'cancelled', label: 'Cancelled' },
+                                        ]}
+                                    />
                                     {errors.status && <p className="text-red-500 text-sm mt-1">{errors.status}</p>}
                                 </div>
                             </div>

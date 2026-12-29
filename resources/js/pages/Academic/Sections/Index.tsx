@@ -5,6 +5,7 @@ import Button from '@/Components/Button';
 import Badge from '@/Components/Badge';
 import DeleteModal from '@/Components/DeleteModal';
 import IndexPagination from '@/Components/IndexPagination';
+import ComboSelect from '@/Components/ComboSelect';
 import {
     Plus,
     Edit,
@@ -198,18 +199,16 @@ export default function Index({ sections, classes, filters }: IndexProps) {
                         />
                     </div>
                     <div className="flex items-center gap-2">
-                        <select
-                            value={classId}
-                            onChange={(e) => handleClassFilter(e.target.value)}
-                            className="w-full sm:w-auto px-3 py-2 text-sm bg-slate-50/70 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition-all text-slate-800"
-                        >
-                            <option value="">All Classes</option>
-                            {classes.map((c) => (
-                                <option key={c.id} value={c.id}>
-                                    {c.name}
-                                </option>
-                            ))}
-                        </select>
+                        <ComboSelect
+                            value={classId !== undefined && classId !== null ? String(classId) : ''}
+                            onChange={(val) => handleClassFilter(val ?? '')}
+                            placeholder="All Classes"
+                            className="w-full sm:w-48"
+                            items={classes.map((c) => ({
+                                value: String(c.id),
+                                label: c.name,
+                            }))}
+                        />
                     </div>
                 </div>
 

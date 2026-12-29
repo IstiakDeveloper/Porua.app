@@ -4,6 +4,7 @@ import React from 'react';
 import { formatAmount } from '@/lib/formatCurrency';
 import { useForm } from '@inertiajs/react';
 import { X } from 'lucide-react';
+import ComboSelect from '@/Components/ComboSelect';
 
 interface Teacher {
     id: number;
@@ -91,19 +92,16 @@ export default function CreateLoanModal({ show, onClose, teachers, welfareFundAc
                         <label className="block text-sm font-medium text-gray-700 mb-2">
                             Teacher <span className="text-red-500">*</span>
                         </label>
-                        <select
-                            value={form.data.teacher_id}
-                            onChange={(e) => form.setData('teacher_id', e.target.value)}
-                            className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500"
+                        <ComboSelect
+                            value={form.data.teacher_id !== undefined && form.data.teacher_id !== null ? String(form.data.teacher_id) : ''}
+                            onChange={(val) => form.setData('teacher_id', val ?? '')}
+                            items={teachers.map((teacher) => ({
+                                value: String(teacher.id),
+                                label: `${teacher.name} - ${teacher.employee_id} (${teacher.designation})`,
+                            }))}
+                            placeholder="Select Teacher"
                             required
-                        >
-                            <option value="">Select Teacher</option>
-                            {teachers.map((teacher) => (
-                                <option key={teacher.id} value={teacher.id}>
-                                    {teacher.name} - {teacher.employee_id} ({teacher.designation})
-                                </option>
-                            ))}
-                        </select>
+                        />
                     </div>
 
                     <div>

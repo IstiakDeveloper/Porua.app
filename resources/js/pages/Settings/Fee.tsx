@@ -2,6 +2,7 @@ import { Head, useForm, usePage } from '@inertiajs/react';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import Card from '@/Components/Card';
 import Button from '@/Components/Button';
+import ComboSelect from '@/Components/ComboSelect';
 import { Save, DollarSign, Calendar, AlertCircle, Calculator } from 'lucide-react';
 
 interface Props {
@@ -132,16 +133,20 @@ export default function Fee({ settings }: Props) {
                                     <Calculator className="h-4 w-4" />
                                     Fine Calculation Method
                                 </label>
-                                <select
-                                    value={getSetting('fine_calculation_method')}
-                                    onChange={(e) => updateSetting('fine_calculation_method', e.target.value)}
-                                    className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                                >
-                                    <option value="daily">Daily</option>
-                                    <option value="weekly">Weekly</option>
-                                    <option value="monthly">Monthly</option>
-                                    <option value="fixed">Fixed Amount</option>
-                                </select>
+                                <ComboSelect
+                                    value={(() => {
+                                        const val = getSetting('fine_calculation_method');
+                                        return val !== undefined && val !== null ? String(val) : '';
+                                    })()}
+                                    onChange={(val) => updateSetting('fine_calculation_method', val ?? '')}
+                                    items={[
+                                        { value: 'daily', label: 'Daily' },
+                                        { value: 'weekly', label: 'Weekly' },
+                                        { value: 'monthly', label: 'Monthly' },
+                                        { value: 'fixed', label: 'Fixed Amount' },
+                                    ]}
+                                    clearable={false}
+                                />
                                 <p className="text-sm text-gray-500 mt-1">How late fees should be calculated</p>
                                 {errors['settings.3.value'] && (
                                     <p className="text-red-500 text-sm mt-1">{errors['settings.3.value']}</p>

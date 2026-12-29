@@ -2,6 +2,7 @@ import { bdDateLabel } from '@/utils/datetime';
 import { formatAmount } from '@/lib/formatCurrency';
 import { Head } from '@inertiajs/react';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
+import ComboSelect from '@/Components/ComboSelect';
 import { Settings } from 'lucide-react';
 
 function route(name: string, params?: any): string {
@@ -215,14 +216,16 @@ export default function Index({ feeWaivers, students }: Props) {
                         <form onSubmit={handleCreate} className="p-6 space-y-4">
                             <div>
                                 <label className="block text-sm font-medium text-gray-700 mb-2">Student <span className="text-red-500">*</span></label>
-                                <select value={createForm.data.student_id} onChange={(e) => createForm.setData('student_id', e.target.value)} className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500" required>
-                                    <option value="">Select student...</option>
-                                    {students.map(student => (
-                                        <option key={student.id} value={student.id}>
-                                            {student.user.name} ({student.admission_number}) - {student.school_class.name}
-                                        </option>
-                                    ))}
-                                </select>
+                                <ComboSelect
+                                    value={createForm.data.student_id !== undefined && createForm.data.student_id !== null ? String(createForm.data.student_id) : ''}
+                                    onChange={(val) => createForm.setData('student_id', val ?? '')}
+                                    items={students.map(student => ({
+                                        value: String(student.id),
+                                        label: `${student.user.name} (${student.admission_number}) - ${student.school_class.name}`,
+                                    }))}
+                                    placeholder="Select student..."
+                                    required
+                                />
                             </div>
 
                             <div>
@@ -276,10 +279,15 @@ export default function Index({ feeWaivers, students }: Props) {
 
                             <div>
                                 <label className="block text-sm font-medium text-gray-700 mb-2">Status</label>
-                                <select value={createForm.data.status} onChange={(e) => createForm.setData('status', e.target.value)} className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500">
-                                    <option value="active">Active</option>
-                                    <option value="inactive">Inactive</option>
-                                </select>
+                                <ComboSelect
+                                    value={createForm.data.status !== undefined && createForm.data.status !== null ? String(createForm.data.status) : ''}
+                                    onChange={(val) => createForm.setData('status', val ?? '')}
+                                    items={[
+                                        { value: 'active', label: 'Active' },
+                                        { value: 'inactive', label: 'Inactive' },
+                                    ]}
+                                    clearable={false}
+                                />
                             </div>
 
                             <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
@@ -313,13 +321,16 @@ export default function Index({ feeWaivers, students }: Props) {
                         <form onSubmit={handleEdit} className="p-6 space-y-4">
                             <div>
                                 <label className="block text-sm font-medium text-gray-700 mb-2">Student <span className="text-red-500">*</span></label>
-                                <select value={editForm.data.student_id} onChange={(e) => editForm.setData('student_id', e.target.value)} className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500" required>
-                                    {students.map(student => (
-                                        <option key={student.id} value={student.id}>
-                                            {student.user.name} ({student.admission_number}) - {student.school_class.name}
-                                        </option>
-                                    ))}
-                                </select>
+                                <ComboSelect
+                                    value={editForm.data.student_id !== undefined && editForm.data.student_id !== null ? String(editForm.data.student_id) : ''}
+                                    onChange={(val) => editForm.setData('student_id', val ?? '')}
+                                    items={students.map(student => ({
+                                        value: String(student.id),
+                                        label: `${student.user.name} (${student.admission_number}) - ${student.school_class.name}`,
+                                    }))}
+                                    clearable={false}
+                                    required
+                                />
                             </div>
 
                             <div>
@@ -373,10 +384,15 @@ export default function Index({ feeWaivers, students }: Props) {
 
                             <div>
                                 <label className="block text-sm font-medium text-gray-700 mb-2">Status</label>
-                                <select value={editForm.data.status} onChange={(e) => editForm.setData('status', e.target.value)} className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500">
-                                    <option value="active">Active</option>
-                                    <option value="inactive">Inactive</option>
-                                </select>
+                                <ComboSelect
+                                    value={editForm.data.status !== undefined && editForm.data.status !== null ? String(editForm.data.status) : ''}
+                                    onChange={(val) => editForm.setData('status', val ?? '')}
+                                    items={[
+                                        { value: 'active', label: 'Active' },
+                                        { value: 'inactive', label: 'Inactive' },
+                                    ]}
+                                    clearable={false}
+                                />
                             </div>
 
                             <div className="flex justify-end gap-3 pt-4">

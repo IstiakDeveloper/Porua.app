@@ -8,6 +8,7 @@ import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import Button from '@/Components/Button';
 import Input from '@/Components/Input';
 import Badge from '@/Components/Badge';
+import ComboSelect from '@/Components/ComboSelect';
 import IndexPagination from '@/Components/IndexPagination';
 import PrintSalaryPayments from './PrintSalaryPayments';
 import { Plus, Search, DollarSign, User as UserIcon, Calendar, Wallet, Printer, Filter, X, Pencil, RefreshCw, AlertTriangle } from 'lucide-react';
@@ -505,15 +506,17 @@ export default function Index({ payments, summary, monthCounts, availableYears, 
                         </div>
                         <div className="flex items-center gap-2 text-xs">
                             <span className="text-gray-500 font-medium">Year:</span>
-                            <select
-                                value={filterYear}
-                                onChange={(e) => applyFilters({ year: e.target.value })}
-                                className="text-xs font-semibold py-1 px-2.5 rounded-lg border border-gray-300 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 bg-white"
-                            >
-                                {(availableYears && availableYears.length > 0 ? availableYears : [2026, 2025, 2024, 2023]).map((y) => (
-                                    <option key={y} value={y}>{y}</option>
-                                ))}
-                            </select>
+                            <ComboSelect
+                                size="sm"
+                                className="w-28"
+                                value={filterYear !== undefined && filterYear !== null ? String(filterYear) : ''}
+                                onChange={(val) => applyFilters({ year: val ?? '' })}
+                                items={(availableYears && availableYears.length > 0 ? availableYears : [2026, 2025, 2024, 2023]).map((y) => ({
+                                    value: String(y),
+                                    label: String(y),
+                                }))}
+                                clearable={false}
+                            />
                             <div className="h-4 w-px bg-gray-200 mx-1 hidden sm:block" />
                             <span className="text-gray-500 font-medium hidden sm:inline">Rows:</span>
                             <div className="inline-flex rounded-lg border border-gray-200 p-0.5 bg-gray-50">
@@ -927,19 +930,16 @@ export default function Index({ payments, summary, monthCounts, availableYears, 
                                                 </div>
                                             </div>
                                         ) : (
-                                            <select
-                                                value={formData.staff_id}
-                                                onChange={(e) => handleTeacherChange(e.target.value)}
+                                            <ComboSelect
+                                                value={formData.staff_id !== undefined && formData.staff_id !== null ? String(formData.staff_id) : ''}
+                                                onChange={(val) => handleTeacherChange(val ?? '')}
+                                                items={filteredTeachers.map((teacher) => ({
+                                                    value: String(teacher.id),
+                                                    label: `${teacher.name} (${teacher.employee_id}) - ${teacher.designation} - Salary: ৳${formatAmount(teacher.salary)}`,
+                                                }))}
+                                                placeholder="Select Teacher"
                                                 required={!bulkPayment}
-                                                className="w-full px-3 py-2 text-sm border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 bg-white"
-                                            >
-                                                <option value="">Select Teacher</option>
-                                                {filteredTeachers.map((teacher) => (
-                                                    <option key={teacher.id} value={teacher.id}>
-                                                        {teacher.name} ({teacher.employee_id}) - {teacher.designation} - Salary: ৳{formatAmount(teacher.salary)}
-                                                    </option>
-                                                ))}
-                                            </select>
+                                            />
                                         )}
                                     </div>
 
@@ -949,31 +949,31 @@ export default function Index({ payments, summary, monthCounts, availableYears, 
                                             <label className="block text-sm font-medium text-gray-700 mb-2">
                                                 Month <span className="text-red-500">*</span>
                                             </label>
-                                            <select
-                                                value={formData.month}
-                                                onChange={(e) => setFormData({ ...formData, month: parseInt(e.target.value) })}
+                                            <ComboSelect
+                                                value={formData.month !== undefined && formData.month !== null ? String(formData.month) : ''}
+                                                onChange={(val) => setFormData({ ...formData, month: parseInt(val ?? '1') })}
+                                                items={[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map(m => ({
+                                                    value: String(m),
+                                                    label: getMonthName(m),
+                                                }))}
+                                                clearable={false}
                                                 required
-                                                className="w-full px-3 py-2 text-sm border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 bg-white"
-                                            >
-                                                {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map(m => (
-                                                    <option key={m} value={m}>{getMonthName(m)}</option>
-                                                ))}
-                                            </select>
+                                            />
                                         </div>
                                         <div>
                                             <label className="block text-sm font-medium text-gray-700 mb-2">
                                                 Year <span className="text-red-500">*</span>
                                             </label>
-                                            <select
-                                                value={formData.year}
-                                                onChange={(e) => setFormData({ ...formData, year: parseInt(e.target.value) })}
+                                            <ComboSelect
+                                                value={formData.year !== undefined && formData.year !== null ? String(formData.year) : ''}
+                                                onChange={(val) => setFormData({ ...formData, year: parseInt(val ?? String(new Date().getFullYear())) })}
+                                                items={[2023, 2024, 2025, 2026].map(y => ({
+                                                    value: String(y),
+                                                    label: String(y),
+                                                }))}
+                                                clearable={false}
                                                 required
-                                                className="w-full px-3 py-2 text-sm border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 bg-white"
-                                            >
-                                                {[2023, 2024, 2025, 2026].map(y => (
-                                                    <option key={y} value={y}>{y}</option>
-                                                ))}
-                                            </select>
+                                            />
                                         </div>
                                     </div>
 
@@ -1085,19 +1085,16 @@ export default function Index({ payments, summary, monthCounts, availableYears, 
                                         <label className="block text-sm font-medium text-gray-700 mb-2">
                                             Payment Account <span className="text-red-500">*</span>
                                         </label>
-                                        <select
-                                            value={formData.account_id}
-                                            onChange={(e) => setFormData({ ...formData, account_id: e.target.value })}
+                                        <ComboSelect
+                                            value={formData.account_id !== undefined && formData.account_id !== null ? String(formData.account_id) : ''}
+                                            onChange={(val) => setFormData({ ...formData, account_id: val ?? '' })}
+                                            items={accounts.map((account) => ({
+                                                value: String(account.id),
+                                                label: `${account.account_name} (${account.account_number})`,
+                                            }))}
+                                            placeholder="Select Account"
                                             required
-                                            className="w-full px-3 py-2 text-sm border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 bg-white"
-                                        >
-                                            <option value="">Select Account</option>
-                                            {accounts.map((account) => (
-                                                <option key={account.id} value={account.id}>
-                                                    {account.account_name} ({account.account_number})
-                                                </option>
-                                            ))}
-                                        </select>
+                                        />
                                     </div>
 
                                     <div className="grid grid-cols-2 gap-4">
@@ -1105,16 +1102,17 @@ export default function Index({ payments, summary, monthCounts, availableYears, 
                                             <label className="block text-sm font-medium text-gray-700 mb-2">
                                                 Payment Method <span className="text-red-500">*</span>
                                             </label>
-                                            <select
-                                                value={formData.payment_method}
-                                                onChange={(e) => setFormData({ ...formData, payment_method: e.target.value })}
+                                            <ComboSelect
+                                                value={formData.payment_method !== undefined && formData.payment_method !== null ? String(formData.payment_method) : ''}
+                                                onChange={(val) => setFormData({ ...formData, payment_method: val ?? 'cash' })}
+                                                items={[
+                                                    { value: 'cash', label: 'Cash' },
+                                                    { value: 'bank_transfer', label: 'Bank Transfer' },
+                                                    { value: 'cheque', label: 'Cheque' },
+                                                ]}
+                                                clearable={false}
                                                 required
-                                                className="w-full px-3 py-2 text-sm border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 bg-white"
-                                            >
-                                                <option value="cash">Cash</option>
-                                                <option value="bank_transfer">Bank Transfer</option>
-                                                <option value="cheque">Cheque</option>
-                                            </select>
+                                            />
                                         </div>
                                         <div>
                                             <label className="block text-sm font-medium text-gray-700 mb-2">
@@ -1238,36 +1236,36 @@ export default function Index({ payments, summary, monthCounts, availableYears, 
                                                         <label className="block text-[11px] font-medium text-gray-600 mb-1">
                                                             Current Month <span className="text-red-500">*</span>
                                                         </label>
-                                                        <select
-                                                            value={shiftData.from_month}
-                                                            onChange={(e) => setShiftData({ ...shiftData, from_month: Number(e.target.value) })}
-                                                            required
-                                                            className="w-full px-3 py-2 text-xs border border-gray-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-indigo-500 bg-white"
-                                                        >
-                                                            {MONTH_NAMES.map((m) => {
+                                                        <ComboSelect
+                                                            size="sm"
+                                                            value={shiftData.from_month !== undefined && shiftData.from_month !== null ? String(shiftData.from_month) : ''}
+                                                            onChange={(val) => setShiftData({ ...shiftData, from_month: Number(val) })}
+                                                            items={MONTH_NAMES.map((m) => {
                                                                 const count = monthCounts?.[m.value]?.count ?? 0;
-                                                                return (
-                                                                    <option key={m.value} value={m.value}>
-                                                                        {m.name} {count > 0 ? `(${count} records)` : ''}
-                                                                    </option>
-                                                                );
+                                                                return {
+                                                                    value: String(m.value),
+                                                                    label: `${m.name} ${count > 0 ? `(${count} records)` : ''}`.trim(),
+                                                                };
                                                             })}
-                                                        </select>
+                                                            clearable={false}
+                                                            required
+                                                        />
                                                     </div>
                                                     <div>
                                                         <label className="block text-[11px] font-medium text-gray-600 mb-1">
                                                             Current Year <span className="text-red-500">*</span>
                                                         </label>
-                                                        <select
-                                                            value={shiftData.from_year}
-                                                            onChange={(e) => setShiftData({ ...shiftData, from_year: Number(e.target.value) })}
+                                                        <ComboSelect
+                                                            size="sm"
+                                                            value={shiftData.from_year !== undefined && shiftData.from_year !== null ? String(shiftData.from_year) : ''}
+                                                            onChange={(val) => setShiftData({ ...shiftData, from_year: Number(val) })}
+                                                            items={[2023, 2024, 2025, 2026, 2027, 2028, 2029, 2030].map((y) => ({
+                                                                value: String(y),
+                                                                label: String(y),
+                                                            }))}
+                                                            clearable={false}
                                                             required
-                                                            className="w-full px-3 py-2 text-xs border border-gray-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-indigo-500 bg-white"
-                                                        >
-                                                            {[2023, 2024, 2025, 2026, 2027, 2028, 2029, 2030].map((y) => (
-                                                                <option key={y} value={y}>{y}</option>
-                                                            ))}
-                                                        </select>
+                                                        />
                                                     </div>
                                                 </div>
                                             </div>
@@ -1283,34 +1281,34 @@ export default function Index({ payments, summary, monthCounts, availableYears, 
                                                 <label className="block text-[11px] font-medium text-gray-700 mb-1">
                                                     Target Month <span className="text-red-500">*</span>
                                                 </label>
-                                                <select
-                                                    value={shiftData.target_month}
-                                                    onChange={(e) => setShiftData({ ...shiftData, target_month: Number(e.target.value) })}
+                                                <ComboSelect
+                                                    size="sm"
+                                                    value={shiftData.target_month !== undefined && shiftData.target_month !== null ? String(shiftData.target_month) : ''}
+                                                    onChange={(val) => setShiftData({ ...shiftData, target_month: Number(val) })}
+                                                    items={MONTH_NAMES.map((m) => ({
+                                                        value: String(m.value),
+                                                        label: m.name,
+                                                    }))}
+                                                    clearable={false}
                                                     required
-                                                    className="w-full px-3 py-2 text-xs border border-gray-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-amber-500 bg-white font-medium"
-                                                >
-                                                    {MONTH_NAMES.map((m) => (
-                                                        <option key={m.value} value={m.value}>
-                                                            {m.name}
-                                                        </option>
-                                                    ))}
-                                                </select>
+                                                />
                                             </div>
 
                                             <div>
                                                 <label className="block text-[11px] font-medium text-gray-700 mb-1">
                                                     Target Year <span className="text-red-500">*</span>
                                                 </label>
-                                                <select
-                                                    value={shiftData.target_year}
-                                                    onChange={(e) => setShiftData({ ...shiftData, target_year: Number(e.target.value) })}
+                                                <ComboSelect
+                                                    size="sm"
+                                                    value={shiftData.target_year !== undefined && shiftData.target_year !== null ? String(shiftData.target_year) : ''}
+                                                    onChange={(val) => setShiftData({ ...shiftData, target_year: Number(val) })}
+                                                    items={[2023, 2024, 2025, 2026, 2027, 2028, 2029, 2030].map((y) => ({
+                                                        value: String(y),
+                                                        label: String(y),
+                                                    }))}
+                                                    clearable={false}
                                                     required
-                                                    className="w-full px-3 py-2 text-xs border border-gray-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-amber-500 bg-white font-medium"
-                                                >
-                                                    {[2023, 2024, 2025, 2026, 2027, 2028, 2029, 2030].map((y) => (
-                                                        <option key={y} value={y}>{y}</option>
-                                                    ))}
-                                                </select>
+                                                />
                                             </div>
                                         </div>
                                     </div>
@@ -1406,35 +1404,33 @@ export default function Index({ payments, summary, monthCounts, availableYears, 
                                             <label className="block text-xs font-semibold text-gray-700 mb-1">
                                                 Month <span className="text-red-500">*</span>
                                             </label>
-                                            <select
-                                                value={editFormData.month}
-                                                onChange={(e) => setEditFormData({ ...editFormData, month: Number(e.target.value) })}
+                                            <ComboSelect
+                                                size="sm"
+                                                value={editFormData.month !== undefined && editFormData.month !== null ? String(editFormData.month) : ''}
+                                                onChange={(val) => setEditFormData({ ...editFormData, month: Number(val) })}
+                                                items={[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map((m) => ({
+                                                    value: String(m),
+                                                    label: getMonthName(m),
+                                                }))}
+                                                clearable={false}
                                                 required
-                                                className="w-full px-3 py-2 text-xs border border-gray-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-indigo-500 bg-white"
-                                            >
-                                                {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map((m) => (
-                                                    <option key={m} value={m}>
-                                                        {getMonthName(m)}
-                                                    </option>
-                                                ))}
-                                            </select>
+                                            />
                                         </div>
                                         <div>
                                             <label className="block text-xs font-semibold text-gray-700 mb-1">
                                                 Year <span className="text-red-500">*</span>
                                             </label>
-                                            <select
-                                                value={editFormData.year}
-                                                onChange={(e) => setEditFormData({ ...editFormData, year: Number(e.target.value) })}
+                                            <ComboSelect
+                                                size="sm"
+                                                value={editFormData.year !== undefined && editFormData.year !== null ? String(editFormData.year) : ''}
+                                                onChange={(val) => setEditFormData({ ...editFormData, year: Number(val) })}
+                                                items={[2023, 2024, 2025, 2026, 2027, 2028, 2029, 2030].map((y) => ({
+                                                    value: String(y),
+                                                    label: String(y),
+                                                }))}
+                                                clearable={false}
                                                 required
-                                                className="w-full px-3 py-2 text-xs border border-gray-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-indigo-500 bg-white"
-                                            >
-                                                {[2023, 2024, 2025, 2026, 2027, 2028, 2029, 2030].map((y) => (
-                                                    <option key={y} value={y}>
-                                                        {y}
-                                                    </option>
-                                                ))}
-                                            </select>
+                                            />
                                         </div>
                                     </div>
 
@@ -1480,33 +1476,34 @@ export default function Index({ payments, summary, monthCounts, availableYears, 
                                             <label className="block text-xs font-semibold text-gray-700 mb-1">
                                                 Account <span className="text-red-500">*</span>
                                             </label>
-                                            <select
-                                                value={editFormData.account_id}
-                                                onChange={(e) => setEditFormData({ ...editFormData, account_id: e.target.value })}
+                                            <ComboSelect
+                                                size="sm"
+                                                value={editFormData.account_id !== undefined && editFormData.account_id !== null ? String(editFormData.account_id) : ''}
+                                                onChange={(val) => setEditFormData({ ...editFormData, account_id: val ?? '' })}
+                                                items={accounts.map((a) => ({
+                                                    value: String(a.id),
+                                                    label: a.account_name,
+                                                }))}
+                                                clearable={false}
                                                 required
-                                                className="w-full px-3 py-2 text-xs border border-gray-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-indigo-500 bg-white"
-                                            >
-                                                {accounts.map((a) => (
-                                                    <option key={a.id} value={a.id}>
-                                                        {a.account_name}
-                                                    </option>
-                                                ))}
-                                            </select>
+                                            />
                                         </div>
                                         <div>
                                             <label className="block text-xs font-semibold text-gray-700 mb-1">
                                                 Method <span className="text-red-500">*</span>
                                             </label>
-                                            <select
-                                                value={editFormData.payment_method}
-                                                onChange={(e) => setEditFormData({ ...editFormData, payment_method: e.target.value })}
+                                            <ComboSelect
+                                                size="sm"
+                                                value={editFormData.payment_method !== undefined && editFormData.payment_method !== null ? String(editFormData.payment_method) : ''}
+                                                onChange={(val) => setEditFormData({ ...editFormData, payment_method: val ?? 'bank_transfer' })}
+                                                items={[
+                                                    { value: 'bank_transfer', label: 'Bank Transfer' },
+                                                    { value: 'cash', label: 'Cash' },
+                                                    { value: 'cheque', label: 'Cheque' },
+                                                ]}
+                                                clearable={false}
                                                 required
-                                                className="w-full px-3 py-2 text-xs border border-gray-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-indigo-500 bg-white"
-                                            >
-                                                <option value="bank_transfer">Bank Transfer</option>
-                                                <option value="cash">Cash</option>
-                                                <option value="cheque">Cheque</option>
-                                            </select>
+                                            />
                                         </div>
                                     </div>
 

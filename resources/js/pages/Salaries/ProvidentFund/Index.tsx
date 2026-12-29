@@ -5,6 +5,7 @@ import { Head, Link, router } from '@inertiajs/react';
 import { useReactToPrint } from 'react-to-print';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import Input from '@/Components/Input';
+import ComboSelect from '@/Components/ComboSelect';
 import Badge from '@/Components/Badge';
 import IndexPagination from '@/Components/IndexPagination';
 import PrintProvidentFundIndex from './PrintProvidentFundIndex';
@@ -195,18 +196,15 @@ export default function Index({ teacherSummary, summary, allTeachers, filters }:
                             {/* Teacher Filter */}
                             <div>
                                 <label className="block text-xs font-semibold text-emerald-800/70 uppercase tracking-wider mb-2">Select Teacher</label>
-                                <select
-                                    value={teacherId}
-                                    onChange={(e) => setTeacherId(e.target.value)}
-                                    className="w-full text-sm bg-white"
-                                >
-                                    <option value="">All Teachers</option>
-                                    {allTeachers.map((teacher) => (
-                                        <option key={teacher.id} value={teacher.id}>
-                                            {teacher.name} ({teacher.employee_id})
-                                        </option>
-                                    ))}
-                                </select>
+                                <ComboSelect
+                                    value={teacherId !== undefined && teacherId !== null ? String(teacherId) : ''}
+                                    onChange={(val) => setTeacherId(val ?? '')}
+                                    items={allTeachers.map((teacher) => ({
+                                        value: String(teacher.id),
+                                        label: `${teacher.name} (${teacher.employee_id})`,
+                                    }))}
+                                    placeholder="All Teachers"
+                                />
                             </div>
 
                             {/* From Date */}

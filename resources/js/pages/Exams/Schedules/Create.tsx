@@ -6,6 +6,7 @@ import Input from '@/Components/Input';
 import FormPageHeader from '@/Components/FormPageHeader';
 import FormCard from '@/Components/FormCard';
 import PresetPills from '@/Components/PresetPills';
+import ComboSelect from '@/Components/ComboSelect';
 import { Save, Calendar, Clock, BookOpen, Layers, Building } from 'lucide-react';
 import { Exam, SchoolClass, Subject } from '@/types/exam';
 
@@ -103,19 +104,17 @@ export default function Create({ exams, classes, subjects }: CreateProps) {
                                     <label className="block text-sm font-medium text-slate-700 mb-1">
                                         Target Examination <span className="text-red-500">*</span>
                                     </label>
-                                    <select
-                                        value={formData.exam_id}
-                                        onChange={(e) => handleExamChange(e.target.value)}
+                                    <ComboSelect
+                                        value={formData.exam_id !== undefined && formData.exam_id !== null ? String(formData.exam_id) : ''}
+                                        onChange={(val) => handleExamChange(val ?? '')}
+                                        items={exams.map((exam) => ({
+                                            value: String(exam.id),
+                                            label: exam.name,
+                                        }))}
+                                        placeholder="Select Exam"
+                                        clearable={false}
                                         required
-                                        className="w-full px-3.5 py-2.5 text-sm bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition-all text-slate-900"
-                                    >
-                                        <option value="">Select Exam</option>
-                                        {exams.map((exam) => (
-                                            <option key={exam.id} value={exam.id}>
-                                                {exam.name}
-                                            </option>
-                                        ))}
-                                    </select>
+                                    />
                                     {errors.exam_id && (
                                         <p className="text-xs text-red-600 mt-1">{errors.exam_id}</p>
                                     )}
@@ -125,21 +124,19 @@ export default function Create({ exams, classes, subjects }: CreateProps) {
                                     <label className="block text-sm font-medium text-slate-700 mb-1">
                                         Academic Class <span className="text-red-500">*</span>
                                     </label>
-                                    <select
-                                        value={formData.class_id}
-                                        onChange={(e) =>
-                                            setFormData({ ...formData, class_id: e.target.value })
+                                    <ComboSelect
+                                        value={formData.class_id !== undefined && formData.class_id !== null ? String(formData.class_id) : ''}
+                                        onChange={(val) =>
+                                            setFormData({ ...formData, class_id: val ?? '' })
                                         }
+                                        items={classes.map((cls) => ({
+                                            value: String(cls.id),
+                                            label: cls.name,
+                                        }))}
+                                        placeholder="Select Class"
+                                        clearable={false}
                                         required
-                                        className="w-full px-3.5 py-2.5 text-sm bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition-all text-slate-900"
-                                    >
-                                        <option value="">Select Class</option>
-                                        {classes.map((cls) => (
-                                            <option key={cls.id} value={cls.id}>
-                                                {cls.name}
-                                            </option>
-                                        ))}
-                                    </select>
+                                    />
                                     {errors.class_id && (
                                         <p className="text-xs text-red-600 mt-1">{errors.class_id}</p>
                                     )}
@@ -152,21 +149,19 @@ export default function Create({ exams, classes, subjects }: CreateProps) {
                                     <label className="block text-sm font-medium text-slate-700 mb-1">
                                         Subject / Course <span className="text-red-500">*</span>
                                     </label>
-                                    <select
-                                        value={formData.subject_id}
-                                        onChange={(e) =>
-                                            setFormData({ ...formData, subject_id: e.target.value })
+                                    <ComboSelect
+                                        value={formData.subject_id !== undefined && formData.subject_id !== null ? String(formData.subject_id) : ''}
+                                        onChange={(val) =>
+                                            setFormData({ ...formData, subject_id: val ?? '' })
                                         }
+                                        items={subjects.map((sub) => ({
+                                            value: String(sub.id),
+                                            label: `${sub.name}${sub.code ? ` (${sub.code})` : ''}`,
+                                        }))}
+                                        placeholder="Select Subject"
+                                        clearable={false}
                                         required
-                                        className="w-full px-3.5 py-2.5 text-sm bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition-all text-slate-900"
-                                    >
-                                        <option value="">Select Subject</option>
-                                        {subjects.map((sub) => (
-                                            <option key={sub.id} value={sub.id}>
-                                                {sub.name} {sub.code ? `(${sub.code})` : ''}
-                                            </option>
-                                        ))}
-                                    </select>
+                                    />
                                     {errors.subject_id && (
                                         <p className="text-xs text-red-600 mt-1">{errors.subject_id}</p>
                                     )}

@@ -3,6 +3,7 @@ import React, { useState } from 'react';
 import { Head, Link, router } from '@inertiajs/react';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import IndexPagination from '@/Components/IndexPagination';
+import ComboSelect from '@/Components/ComboSelect';
 import { Plus, Search, Eye, Edit, Trash2, Building2, RefreshCw } from 'lucide-react';
 import { formatCurrency } from '@/lib/formatCurrency';
 import { FixedAsset, PaginatedData } from '@/types/accounting';
@@ -90,16 +91,18 @@ export default function Index({ assets, filters, stats }: IndexProps) {
                             onChange={(e) => setCategory(e.target.value)}
                             className="text-sm max-w-[140px] w-full px-2.5 py-1.5 border border-gray-300 rounded focus:ring-1 focus:ring-emerald-500"
                         />
-                        <select
-                            value={status}
-                            onChange={(e) => setStatus(e.target.value)}
-                            className="text-sm max-w-[120px] w-full px-2.5 py-1.5 border border-gray-300 rounded focus:ring-1 focus:ring-emerald-500"
-                        >
-                            <option value="">All Status</option>
-                            <option value="active">Active</option>
-                            <option value="disposed">Disposed</option>
-                            <option value="damaged">Damaged</option>
-                        </select>
+                        <ComboSelect
+                            size="sm"
+                            value={status !== undefined && status !== null ? String(status) : ''}
+                            onChange={(val) => setStatus(val ?? '')}
+                            placeholder="All Status"
+                            className="max-w-[140px]"
+                            items={[
+                                { value: 'active', label: 'Active' },
+                                { value: 'disposed', label: 'Disposed' },
+                                { value: 'damaged', label: 'Damaged' },
+                            ]}
+                        />
                         <button type="button" onClick={handleFilter} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-emerald-800 bg-emerald-50 border border-emerald-200 rounded hover:bg-emerald-100">
                             <Search className="w-3.5 h-3.5" /> Filter
                         </button>

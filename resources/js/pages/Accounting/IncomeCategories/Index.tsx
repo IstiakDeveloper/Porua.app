@@ -3,6 +3,7 @@ import { Head, Link, router } from '@inertiajs/react';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import Button from '@/Components/Button';
 import Input from '@/Components/Input';
+import ComboSelect from '@/Components/ComboSelect';
 import { Plus, Edit, Trash2, TrendingUp } from 'lucide-react';
 
 interface Category {
@@ -126,14 +127,16 @@ export default function Index({ categories }: IndexProps) {
                             />
                             <div>
                                 <label className="block text-xs font-medium text-gray-600 mb-1">Status</label>
-                                <select
-                                    value={formData.status}
-                                    onChange={(e) => setFormData({ ...formData, status: e.target.value })}
-                                    className="w-full text-sm px-2.5 py-1.5 border border-gray-300 rounded focus:ring-1 focus:ring-emerald-500"
-                                >
-                                    <option value="active">Active</option>
-                                    <option value="inactive">Inactive</option>
-                                </select>
+                                <ComboSelect
+                                    value={formData.status !== undefined && formData.status !== null ? String(formData.status) : ''}
+                                    onChange={(val) => setFormData({ ...formData, status: val ?? 'active' })}
+                                    items={[
+                                        { value: 'active', label: 'Active' },
+                                        { value: 'inactive', label: 'Inactive' },
+                                    ]}
+                                    size="sm"
+                                    clearable={false}
+                                />
                             </div>
                         </div>
                         <div className="flex items-center gap-2 mt-3">
