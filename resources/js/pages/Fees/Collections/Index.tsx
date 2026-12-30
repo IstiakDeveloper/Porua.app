@@ -243,6 +243,7 @@ export default function Index({
     const [dateFrom, setDateFrom] = useState(filters.date_from || '');
     const [dateTo, setDateTo] = useState(filters.date_to || '');
     const [searchTerm, setSearchTerm] = useState(filters.search || '');
+    const lastServerSearchRef = useRef(filters.search || '');
 
     useEffect(() => {
         setFilterAcademicYear(filters.academic_year_id?.toString() || 'all');
@@ -252,7 +253,12 @@ export default function Index({
         setFilterStatus(filters.status || 'all');
         setDateFrom(filters.date_from || '');
         setDateTo(filters.date_to || '');
-        setSearchTerm(filters.search || '');
+
+        const serverSearch = filters.search || '';
+        if (serverSearch !== lastServerSearchRef.current) {
+            lastServerSearchRef.current = serverSearch;
+            setSearchTerm(serverSearch);
+        }
     }, [filters]);
 
     const switchTab = (newTab: 'paid' | 'dues') => {
@@ -264,11 +270,12 @@ export default function Index({
                 class_id: filterClass !== 'all' ? filterClass : undefined,
                 section_id: filterSection !== 'all' ? filterSection : undefined,
                 fee_type_id: filterFeeType !== 'all' ? filterFeeType : undefined,
-                search: searchTerm || undefined,
+                search: searchTerm.trim() || undefined,
             },
             {
                 preserveState: true,
                 preserveScroll: true,
+                only: ['collections', 'stats', 'filters', 'activeTab'],
             }
         );
     };
@@ -293,7 +300,7 @@ export default function Index({
             const nextStatus = overrides.status ?? filterStatus;
             const nextDateFrom = overrides.date_from ?? dateFrom;
             const nextDateTo = overrides.date_to ?? dateTo;
-            const nextSearch = overrides.search ?? searchTerm;
+            const nextSearch = (overrides.search ?? searchTerm).trim();
 
             const params: Record<string, any> = { tab: currentTab };
 
@@ -309,6 +316,7 @@ export default function Index({
             router.get('/fee-collections', params, {
                 preserveState: true,
                 preserveScroll: true,
+                only: ['collections', 'stats', 'filters', 'activeTab'],
             });
         },
         [currentTab, dateFrom, dateTo, filterAcademicYear, filterClass, filterFeeType, filterSection, filterStatus, searchTerm]
@@ -321,12 +329,16 @@ export default function Index({
             return;
         }
 
+        if (searchTerm.trim() === (filters.search || '').trim()) {
+            return;
+        }
+
         const timer = setTimeout(() => {
-            applyFilters();
-        }, 300);
+            applyFilters({ search: searchTerm });
+        }, 550);
 
         return () => clearTimeout(timer);
-    }, [searchTerm]);
+    }, [searchTerm, filters.search, applyFilters]);
 
     const handleFilterChange = () => {
         applyFilters();
@@ -718,6 +730,12 @@ export default function Index({
                                 }
                                 value={searchTerm}
                                 onChange={(e) => setSearchTerm(e.target.value)}
+                                onKeyDown={(e) => {
+                                    if (e.key === 'Enter') {
+                                        e.preventDefault();
+                                        applyFilters({ search: searchTerm });
+                                    }
+                                }}
                                 className="w-full pr-7 py-1.5 text-xs rounded-md border border-slate-300 bg-white text-slate-900 focus:ring-1 focus:ring-indigo-500 focus:border-indigo-500 placeholder:text-slate-400"
                             />
                             {searchTerm && (
@@ -923,10 +941,17 @@ export default function Index({
                                                 </div>
                                             </div>
 
-                                            <div className="flex items-center justify-between text-[11px] text-slate-500 pt-1.5 border-t border-slate-100">
-                                                <span className="truncate max-w-[200px] text-slate-700 font-medium">
-                                                    {item.fee_items_summary}
-                                                </span>
+                                            <div className="flex items-center justify-between gap-2 text-[11px] text-slate-500 pt-1.5 border-t border-slate-100">
+                                                <div className="flex items-center gap-1.5 min-w-0">
+                                                    <span className="truncate max-w-[160px] text-slate-700 font-medium">
+                                                        {item.fee_items_summary}
+                                                    </span>
+                                                    {item.academic_year_name && (
+                                                        <span className="text-[9.5px] font-semibold px-1.5 py-0.2 rounded bg-slate-100 text-slate-700 border border-slate-200 shrink-0">
+                                                            {item.academic_year_name}
+                                                        </span>
+                                                    )}
+                                                </div>
                                                 <span className="font-mono text-[10px] shrink-0 text-slate-400">
                                                     {item.payment_date}{item.created_time ? ` · ${item.created_time}` : ''}
                                                 </span>
@@ -1026,8 +1051,13 @@ export default function Index({
 
                                                     {/* Fee Items Collected */}
                                                     <td className="py-2 px-3">
-                                                        <div className="font-medium text-slate-900 leading-tight">
-                                                            {item.fee_items_summary}
+                                                        <div className="font-medium text-slate-900 leading-tight flex flex-wrap items-center gap-1.5">
+                                                            <span>{item.fee_items_summary}</span>
+                                                            {item.academic_year_name && (
+                                                                <span className="text-[10px] font-semibold px-1.5 py-0.2 rounded bg-slate-100 text-slate-700 border border-slate-200">
+                                                                    {item.academic_year_name}
+                                                                </span>
+                                                            )}
                                                         </div>
                                                     </td>
 
@@ -1117,9 +1147,16 @@ export default function Index({
                                                     </div>
                                                 </div>
 
-                                                <div className="flex items-center justify-between text-[11px] bg-slate-50 p-2 rounded-lg border border-slate-100">
-                                                    <span className="font-semibold text-slate-800">{item.fee_type_name}</span>
-                                                    <span className="text-slate-500 font-mono text-[10px]">
+                                                <div className="flex items-center justify-between gap-2 text-[11px] bg-slate-50 p-2 rounded-lg border border-slate-100">
+                                                    <div className="flex items-center gap-1.5 min-w-0">
+                                                        <span className="font-semibold text-slate-800 truncate">{item.fee_type_name}</span>
+                                                        {item.academic_year_name && (
+                                                            <span className="text-[9.5px] font-semibold px-1.5 py-0.2 rounded bg-white text-slate-700 border border-slate-200 shrink-0">
+                                                                {item.academic_year_name}
+                                                            </span>
+                                                        )}
+                                                    </div>
+                                                    <span className="text-slate-500 font-mono text-[10px] shrink-0">
                                                         {item.period} {item.due_date ? `(Due: ${item.due_date})` : ''}
                                                     </span>
                                                 </div>
@@ -1194,7 +1231,14 @@ export default function Index({
 
                                                         {/* Fee Type */}
                                                         <td className="py-2 px-3 font-medium text-slate-900">
-                                                            {item.fee_type_name}
+                                                            <div className="flex flex-wrap items-center gap-1.5">
+                                                                <span>{item.fee_type_name}</span>
+                                                                {item.academic_year_name && (
+                                                                    <span className="text-[10px] font-semibold px-1.5 py-0.2 rounded bg-slate-100 text-slate-700 border border-slate-200">
+                                                                        {item.academic_year_name}
+                                                                    </span>
+                                                                )}
+                                                            </div>
                                                         </td>
 
                                                         {/* Due Period */}

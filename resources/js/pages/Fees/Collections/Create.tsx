@@ -63,6 +63,7 @@ interface DueFee {
     id: number;
     fee_type_id: number;
     fee_type: string;
+    academic_year_name?: string | null;
     month: number | null;
     year: number | null;
     month_name: string;
@@ -110,6 +111,7 @@ interface RecentReceipt {
     total_paid: number;
     items_count: number;
     fee_names: string;
+    academic_year_name?: string | null;
     months_label?: string;
     status?: string;
 }
@@ -837,10 +839,15 @@ export default function Create({
                                                             />
                                                         </div>
                                                         <div>
-                                                            <div className="flex items-center gap-1.5">
+                                                            <div className="flex flex-wrap items-center gap-1.5">
                                                                 <span className="text-xs font-bold text-slate-900">
                                                                     {fee.fee_type}
                                                                 </span>
+                                                                {fee.academic_year_name && (
+                                                                    <span className="text-[10px] font-semibold px-1.5 py-0.2 rounded bg-slate-100 text-slate-700 border border-slate-200">
+                                                                        {fee.academic_year_name}
+                                                                    </span>
+                                                                )}
                                                                 {fee.month_name !== 'N/A' && (
                                                                     <span className="text-[10px] font-semibold px-1.5 py-0.2 rounded bg-blue-50 text-blue-700 border border-blue-100">
                                                                         {fee.month_name}
@@ -1101,6 +1108,11 @@ export default function Create({
                                                         >
                                                             {rcp.status === 'partial' ? 'Partial' : 'Paid'}
                                                         </span>
+                                                        {rcp.academic_year_name && (
+                                                            <span className="px-1.5 py-0.2 rounded text-[9.5px] font-semibold bg-slate-100 text-slate-700 border border-slate-200">
+                                                                {rcp.academic_year_name}
+                                                            </span>
+                                                        )}
                                                     </div>
                                                     {(rcp.fee_names || rcp.months_label) && (
                                                         <p className="text-slate-700 font-medium text-[10.5px] truncate mt-0.5">

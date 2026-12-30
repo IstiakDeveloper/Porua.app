@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Fee;
 
 use App\Rules\FinancialPostingDate;
 use App\Http\Controllers\Controller;
+use App\Models\AcademicYear;
 use App\Models\Account;
 use App\Models\FeeCollection;
 use App\Models\FeeStructure;
@@ -101,6 +102,7 @@ class FeeCollectionController extends Controller
                 'schoolClass',
                 'section',
                 'feeType',
+                'academicYear:id,name',
             ])
                 ->whereHas('student')
                 ->outstanding()
@@ -135,6 +137,7 @@ class FeeCollectionController extends Controller
                     'class_name' => $placement['class_name'],
                     'section_name' => $placement['section_name'],
                     'fee_type_name' => $fee->feeType->name ?? 'Fee',
+                    'academic_year_name' => $fee->academicYear?->name ?? ($fee->year ? (string) $fee->year : null),
                     'period' => $period,
                     'month' => $fee->month,
                     'year' => $fee->year,
@@ -148,19 +151,8 @@ class FeeCollectionController extends Controller
                 ];
             });
         } else {
-            // PAID MONEY RECEIPTS TAB: Clean cash-in receipts ledger
-            $paidQuery = FeeCollection::with([
-                'student.user',
-                'student.schoolClass',
-                'student.section',
-                'student.sessions.schoolClass',
-                'student.sessions.section',
-                'schoolClass',
-                'section',
-                'feeType',
-                'account',
-                'collector',
-            ])
+            // PAID MONEY RECEIPTS TAB: SQL-level receipt pagination (only hydrate 20 receipts per page)
+            $paidBaseQuery = FeeCollection::query()
                 ->where('status', 'paid')
                 ->whereNotNull('receipt_number')
                 ->whereHas('student')
@@ -176,12 +168,47 @@ class FeeCollectionController extends Controller
                             ->orWhereHas('student', fn ($s) => $s->where('admission_number', 'like', "%{$search}%")->orWhere('roll_number', 'like', "%{$search}%"))
                             ->orWhere('receipt_number', 'like', "%{$search}%");
                     });
-                })
-                ->orderBy('created_at', 'desc')
-                ->orderBy('id', 'desc')
-                ->get();
+                });
 
-            $groupedReceipts = $paidQuery->groupBy('receipt_number')->map(function ($group) {
+            $receiptPaginator = (clone $paidBaseQuery)
+                ->selectRaw('receipt_number, MAX(created_at) as max_created_at, MAX(id) as max_id')
+                ->groupBy('receipt_number')
+                ->orderByDesc('max_created_at')
+                ->orderByDesc('max_id')
+                ->paginate(20)
+                ->withQueryString();
+
+            $pageReceiptNumbers = $receiptPaginator->getCollection()->pluck('receipt_number')->all();
+
+            $paidRows = empty($pageReceiptNumbers)
+                ? collect()
+                : FeeCollection::with([
+                    'student.user',
+                    'student.schoolClass',
+                    'student.section',
+                    'student.sessions.schoolClass',
+                    'student.sessions.section',
+                    'schoolClass',
+                    'section',
+                    'feeType',
+                    'academicYear:id,name',
+                    'account',
+                    'collector',
+                ])
+                    ->where('status', 'paid')
+                    ->whereIn('receipt_number', $pageReceiptNumbers)
+                    ->orderBy('created_at', 'desc')
+                    ->orderBy('id', 'desc')
+                    ->get();
+
+            $groupedByReceipt = $paidRows->groupBy('receipt_number');
+
+            $mappedReceipts = collect($pageReceiptNumbers)->map(function ($receiptNumber) use ($groupedByReceipt) {
+                $group = $groupedByReceipt->get($receiptNumber);
+                if (! $group || $group->isEmpty()) {
+                    return null;
+                }
+
                 $sortedGroup = $group->sortByDesc('created_at')->sortByDesc('id');
                 $first = $sortedGroup->first();
                 $placement = $first->resolvedPlacement();
@@ -208,6 +235,7 @@ class FeeCollectionController extends Controller
                     'class_name' => $placement['class_name'],
                     'section_name' => $placement['section_name'],
                     'fee_items_summary' => $feeNames,
+                    'academic_year_name' => $first->academicYear?->name ?? ($first->year ? (string) $first->year : null),
                     'items_count' => $itemsCount,
                     'amount' => (float) $group->sum('amount'),
                     'late_fee' => (float) $group->sum('late_fee'),
@@ -219,20 +247,10 @@ class FeeCollectionController extends Controller
                     'collector_name' => $first->collector->name ?? 'Cashier',
                     'status' => 'paid',
                 ];
-            })
-            ->sortByDesc(fn ($item) => [$item['created_at_raw'], $item['max_id']])
-            ->values();
+            })->filter()->values();
 
-            $page = (int) $request->get('page', 1);
-            $perPage = 20;
-            $total = $groupedReceipts->count();
-            $collections = new \Illuminate\Pagination\LengthAwarePaginator(
-                $groupedReceipts->slice(($page - 1) * $perPage, $perPage)->values(),
-                $total,
-                $perPage,
-                $page,
-                ['path' => $request->url(), 'query' => $request->query()]
-            );
+            $receiptPaginator->setCollection($mappedReceipts);
+            $collections = $receiptPaginator;
         }
 
         $duesByAcademicYear = FeeCollection::query()
@@ -262,9 +280,6 @@ class FeeCollectionController extends Controller
 
         return Inertia::render('Fees/Collections/Index', [
             'collections' => $collections,
-            'students' => Student::with(['user', 'schoolClass'])
-                ->where('status', 'active')
-                ->get(),
             'accounts' => $this->getActiveAccounts(),
             'defaultAccountId' => $this->getDefaultFeeAccountId(),
             'classes' => \App\Models\SchoolClass::where('status', 'active')
@@ -897,6 +912,17 @@ class FeeCollectionController extends Controller
                 $this->reverseAccountingTransaction($trx->id);
             }
 
+            $targetAcademicYearId = $validated['academic_year_id'] ?? null;
+            $targetYear = null;
+            if ($targetAcademicYearId) {
+                $targetAcademicYear = AcademicYear::find($targetAcademicYearId);
+                if ($targetAcademicYear) {
+                    $targetYear = is_numeric($targetAcademicYear->name)
+                        ? (int) $targetAcademicYear->name
+                        : ($targetAcademicYear->start_date ? (int) Carbon::parse($targetAcademicYear->start_date)->year : null);
+                }
+            }
+
             $totalAmount = 0;
             $allProcessedFees = [];
 
@@ -915,9 +941,13 @@ class FeeCollectionController extends Controller
                     throw new \Exception('Discount cannot exceed amount plus late fee.');
                 }
 
+                $newAcademicYearId = $targetAcademicYearId ?? $fee->academic_year_id;
+                $newYear = $targetYear ?? $fee->year;
+
                 $fee->update([
                     'account_id' => $validated['account_id'],
-                    'academic_year_id' => $validated['academic_year_id'] ?? $fee->academic_year_id,
+                    'academic_year_id' => $newAcademicYearId,
+                    'year' => $newYear,
                     'amount' => $amount,
                     'late_fee' => $lateFee,
                     'discount' => $discount,
@@ -928,13 +958,31 @@ class FeeCollectionController extends Controller
                     'remarks' => $validated['remarks'] ?? null,
                 ]);
 
+                // Cancel any duplicate pending/overdue bill in the target academic year/period
+                $isNonMonthly = in_array($fee->feeType?->frequency, ['yearly', 'one_time'], true) || $fee->month === null;
+                FeeCollection::query()
+                    ->where('id', '!=', $fee->id)
+                    ->where('student_id', $fee->student_id)
+                    ->where('fee_type_id', $fee->fee_type_id)
+                    ->whereIn('status', ['pending', 'overdue'])
+                    ->where(function ($q) use ($newAcademicYearId, $newYear) {
+                        if ($newAcademicYearId) {
+                            $q->where('academic_year_id', $newAcademicYearId);
+                        }
+                        if ($newYear) {
+                            $q->orWhere('year', $newYear);
+                        }
+                    })
+                    ->when(! $isNonMonthly && $fee->month !== null, fn ($q) => $q->where('month', $fee->month))
+                    ->update(['status' => 'cancelled']);
+
                 $totalAmount += $paidAmount;
                 $allProcessedFees[] = [
                     'fee_type_id' => $fee->fee_type_id,
                     'fee_type_name' => $fee->feeType->name,
                     'amount' => $paidAmount,
                     'month' => $fee->month,
-                    'year' => $fee->year,
+                    'year' => $newYear,
                 ];
             }
 
@@ -1139,7 +1187,7 @@ class FeeCollectionController extends Controller
         }
 
         // Get student pending/overdue/partial dues
-        $dues = FeeCollection::with(['feeType'])
+        $dues = FeeCollection::with(['feeType', 'academicYear:id,name'])
             ->where('student_id', $studentId)
             ->outstanding()
             ->orderBy('year', 'asc')
@@ -1155,6 +1203,7 @@ class FeeCollectionController extends Controller
                     'id' => $fee->id,
                     'fee_type_id' => $fee->fee_type_id,
                     'fee_type' => $fee->feeType->name ?? 'Fee',
+                    'academic_year_name' => $fee->academicYear?->name ?? ($fee->year ? (string) $fee->year : null),
                     'month' => $fee->month,
                     'year' => $fee->year,
                     'month_name' => $monthName,
@@ -1253,7 +1302,7 @@ class FeeCollectionController extends Controller
             ]);
 
         // Recent paid / partially paid bills (last 10 receipts)
-        $recentReceipts = FeeCollection::with('feeType')
+        $recentReceipts = FeeCollection::with(['feeType', 'academicYear:id,name'])
             ->where('student_id', $studentId)
             ->where('paid_amount', '>', 0)
             ->where('status', '!=', 'cancelled')
@@ -1280,6 +1329,7 @@ class FeeCollectionController extends Controller
                     'total_paid' => (float) $group->sum('paid_amount'),
                     'items_count' => $group->count(),
                     'fee_names' => $group->map(fn ($f) => $f->feeType->name ?? 'Fee')->unique()->join(', '),
+                    'academic_year_name' => $first->academicYear?->name ?? ($first->year ? (string) $first->year : null),
                     'months_label' => $months,
                     'status' => $hasPartial ? 'partial' : 'paid',
                 ];
