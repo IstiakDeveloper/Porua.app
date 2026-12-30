@@ -61,6 +61,7 @@ class DashboardController extends Controller
             : 'MONTH(payment_date)';
 
         $feesBaseQuery = FeeCollection::query()
+            ->whereHas('student', fn ($q) => $q->where('status', 'active'))
             ->where('status', '!=', 'cancelled')
             ->when($academicYear, function ($q) use ($academicYearId, $academicYearName) {
                 $q->where(function ($sq) use ($academicYearId, $academicYearName) {
@@ -80,6 +81,7 @@ class DashboardController extends Controller
                 COALESCE(SUM(amount + late_fee), 0) as total_gross,
                 COALESCE(SUM(discount), 0) as total_discount,
                 COALESCE(SUM(paid_amount), 0) as total_paid,
+                COALESCE(SUM(CASE WHEN (amount + late_fee - discount - paid_amount) > 0 THEN (amount + late_fee - discount - paid_amount) ELSE 0 END), 0) as total_due,
                 COALESCE(SUM(CASE WHEN DATE(payment_date) = ? THEN paid_amount ELSE 0 END), 0) as today_collection,
                 COALESCE(SUM(CASE WHEN DATE(payment_date) >= ? AND DATE(payment_date) <= ? THEN paid_amount ELSE 0 END), 0) as this_month_collection
             ', [$todayStr, $monthStart, $monthEnd])
@@ -89,7 +91,7 @@ class DashboardController extends Controller
         $totalDiscount = round((float) ($feeTotals->total_discount ?? 0));
         $totalNet = max($totalGross - $totalDiscount, 0);
         $totalPaid = round((float) ($feeTotals->total_paid ?? 0));
-        $totalDue = max($totalNet - $totalPaid, 0);
+        $totalDue = round((float) ($feeTotals->total_due ?? 0));
         $todayCollection = (float) ($feeTotals->today_collection ?? 0);
         $thisMonthCollection = (float) ($feeTotals->this_month_collection ?? 0);
         $collectionRate = $totalNet > 0 ? round(($totalPaid / $totalNet) * 100, 1) : 0;
@@ -119,7 +121,8 @@ class DashboardController extends Controller
                 COALESCE(month, {$monthExpr}) as m,
                 COALESCE(SUM(amount + late_fee), 0) as gross,
                 COALESCE(SUM(discount), 0) as discount,
-                COALESCE(SUM(paid_amount), 0) as paid
+                COALESCE(SUM(paid_amount), 0) as paid,
+                COALESCE(SUM(CASE WHEN (amount + late_fee - discount - paid_amount) > 0 THEN (amount + late_fee - discount - paid_amount) ELSE 0 END), 0) as due
             ")
             ->groupByRaw("COALESCE(month, {$monthExpr})")
             ->get();
@@ -135,7 +138,7 @@ class DashboardController extends Controller
                 $monthlyTrends[$m]['discount'] = $discount;
                 $monthlyTrends[$m]['billed'] = $billed;
                 $monthlyTrends[$m]['paid'] = $paid;
-                $monthlyTrends[$m]['due'] = max($billed - $paid, 0);
+                $monthlyTrends[$m]['due'] = round((float) $row->due);
             }
         }
 
@@ -216,13 +219,17 @@ class DashboardController extends Controller
         $classFeeStats = empty($classIds) ? collect() : FeeCollection::query()
             ->join('students', 'students.id', '=', 'fee_collections.student_id')
             ->whereNull('students.deleted_at')
+            ->where('students.status', 'active')
             ->whereIn('students.class_id', $classIds)
             ->where('fee_collections.status', '!=', 'cancelled')
             ->when($academicYearId, function ($q) use ($academicYearId, $academicYearName) {
                 $q->where(function ($sq) use ($academicYearId, $academicYearName) {
                     $sq->where('fee_collections.academic_year_id', $academicYearId);
                     if (is_numeric($academicYearName)) {
-                        $sq->orWhere('fee_collections.year', (int) $academicYearName);
+                        $sq->orWhere(function ($yq) use ($academicYearName) {
+                            $yq->whereNull('fee_collections.academic_year_id')
+                                ->where('fee_collections.year', (int) $academicYearName);
+                        });
                     }
                 });
             })
@@ -230,7 +237,8 @@ class DashboardController extends Controller
                 students.class_id as class_id,
                 COALESCE(SUM(fee_collections.amount + fee_collections.late_fee), 0) as gross,
                 COALESCE(SUM(fee_collections.discount), 0) as discount,
-                COALESCE(SUM(fee_collections.paid_amount), 0) as paid
+                COALESCE(SUM(fee_collections.paid_amount), 0) as paid,
+                COALESCE(SUM(CASE WHEN (fee_collections.amount + fee_collections.late_fee - fee_collections.discount - fee_collections.paid_amount) > 0 THEN (fee_collections.amount + fee_collections.late_fee - fee_collections.discount - fee_collections.paid_amount) ELSE 0 END), 0) as due
             ')
             ->groupBy('students.class_id')
             ->get()
@@ -242,7 +250,7 @@ class DashboardController extends Controller
             $discount = round((float) ($row->discount ?? 0));
             $net = max($gross - $discount, 0);
             $paid = round((float) ($row->paid ?? 0));
-            $due = max($net - $paid, 0);
+            $due = round((float) ($row->due ?? 0));
             $rate = $net > 0 ? round(($paid / $net) * 100, 1) : 0;
 
             return [

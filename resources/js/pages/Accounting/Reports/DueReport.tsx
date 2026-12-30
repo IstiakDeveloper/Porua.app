@@ -149,14 +149,23 @@ interface MonthOption {
     full_name: string;
 }
 
+interface PaginationMeta {
+    current_page: number;
+    per_page: number;
+    total: number;
+    last_page: number;
+}
+
 interface DueReportProps {
     reportData: OrganizationReportData | ClassDueReportItem[] | StudentReportItem[];
     summary: Summary;
+    pagination?: PaginationMeta | null;
     filters: {
         academic_year_id: number | null;
         report_type: string;
         class_id: number | null;
         student_id: number | null;
+        due_only?: boolean;
         month_from?: number | null;
         month_to?: number | null;
     };
@@ -165,8 +174,7 @@ interface DueReportProps {
     academicYears: AcademicYear[];
     academicYear: AcademicYear | null;
     classes: SchoolClass[];
-    students: Student[];
-    allStudents?: StudentSearchItem[];
+    selectedStudent?: StudentSearchItem | null;
     schoolName?: string;
     schoolAddress?: string;
 }
@@ -254,14 +262,14 @@ const MONTH_NAMES = [
 export default function DueReport({
     reportData,
     summary,
+    pagination,
     filters,
     academicYears,
     academicYear,
     activeMonths,
     allMonthOptions,
     classes,
-    students,
-    allStudents = [],
+    selectedStudent: selectedStudentProp = null,
     schoolName,
     schoolAddress,
 }: DueReportProps) {
@@ -275,6 +283,7 @@ export default function DueReport({
     const [reportType, setReportType] = useState<string>(filters?.report_type || 'organization');
     const [selectedClass, setSelectedClass] = useState<string>(filters?.class_id?.toString() || '');
     const [selectedStudent, setSelectedStudent] = useState<string>(filters?.student_id?.toString() || '');
+    const [dueOnly, setDueOnly] = useState<boolean>(Boolean(filters?.due_only));
     const [selectedMonthFrom, setSelectedMonthFrom] = useState<string>(
         filters?.month_from ? filters.month_from.toString() : ''
     );
@@ -282,40 +291,55 @@ export default function DueReport({
         filters?.month_to ? filters.month_to.toString() : ''
     );
 
-    // Interactive Search & Select Combobox State
+    // Interactive Async Search & Select Combobox State
     const [studentSearchTerm, setStudentSearchTerm] = useState('');
     const [isStudentDropdownOpen, setIsStudentDropdownOpen] = useState(false);
+    const [searchedStudents, setSearchedStudents] = useState<StudentSearchItem[]>([]);
+    const [isSearchingStudents, setIsSearchingStudents] = useState(false);
     const [tableSearch, setTableSearch] = useState('');
     const studentDropdownRef = useRef<HTMLDivElement>(null);
 
-    // Selected student details from allStudents
-    const selectedStudentObj = useMemo(() => {
-        if (!selectedStudent || !allStudents) return null;
-        return allStudents.find((s) => s.id === Number(selectedStudent)) || null;
-    }, [selectedStudent, allStudents]);
+    const selectedStudentObj = selectedStudentProp;
 
-    // Filtered students for the search & select combobox
-    const filteredStudentList = useMemo(() => {
-        if (!allStudents || allStudents.length === 0) return [];
-        if (!studentSearchTerm.trim()) {
-            if (selectedClass) {
-                return allStudents.filter((s) => s.class_id === Number(selectedClass)).slice(0, 25);
+    // Debounced async student search (only queries backend when dropdown is open)
+    useEffect(() => {
+        if (!isStudentDropdownOpen) return;
+
+        const controller = new AbortController();
+        const timer = setTimeout(async () => {
+            setIsSearchingStudents(true);
+            try {
+                const params = new URLSearchParams();
+                if (studentSearchTerm.trim()) {
+                    params.set('q', studentSearchTerm.trim());
+                }
+                if (selectedClass) {
+                    params.set('class_id', selectedClass);
+                }
+                const res = await fetch(`/accounting/reports/due-report/search-students?${params.toString()}`, {
+                    signal: controller.signal,
+                    headers: { Accept: 'application/json' },
+                });
+                if (res.ok) {
+                    const data: StudentSearchItem[] = await res.json();
+                    setSearchedStudents(data);
+                }
+            } catch (err) {
+                if ((err as Error)?.name !== 'AbortError') {
+                    setSearchedStudents([]);
+                }
+            } finally {
+                if (!controller.signal.aborted) {
+                    setIsSearchingStudents(false);
+                }
             }
-            return allStudents.slice(0, 20);
-        }
-        const q = studentSearchTerm.toLowerCase().trim();
-        return allStudents
-            .filter((s) => {
-                if (selectedClass && s.class_id !== Number(selectedClass)) return false;
-                return (
-                    s.name.toLowerCase().includes(q) ||
-                    s.roll_number.toLowerCase().includes(q) ||
-                    s.student_id.toLowerCase().includes(q) ||
-                    s.class_name.toLowerCase().includes(q)
-                );
-            })
-            .slice(0, 25);
-    }, [allStudents, studentSearchTerm, selectedClass]);
+        }, 250);
+
+        return () => {
+            clearTimeout(timer);
+            controller.abort();
+        };
+    }, [isStudentDropdownOpen, studentSearchTerm, selectedClass]);
 
     // Close student dropdown when clicking outside
     useEffect(() => {
@@ -342,10 +366,14 @@ export default function DueReport({
                 report_type: 'student',
                 class_id: st.class_id,
                 student_id: st.id,
+                due_only: dueOnly ? 1 : undefined,
                 month_from: selectedMonthFrom || undefined,
                 month_to: selectedMonthTo || undefined,
             },
-            { preserveState: true }
+            {
+                preserveState: true,
+                only: ['reportData', 'summary', 'pagination', 'filters', 'selectedStudent', 'activeMonths'],
+            }
         );
     };
 
@@ -359,29 +387,16 @@ export default function DueReport({
                 report_type: reportType,
                 class_id: selectedClass || undefined,
                 student_id: undefined,
+                due_only: dueOnly ? 1 : undefined,
                 month_from: selectedMonthFrom || undefined,
                 month_to: selectedMonthTo || undefined,
             },
-            { preserveState: true }
+            {
+                preserveState: true,
+                only: ['reportData', 'summary', 'pagination', 'filters', 'selectedStudent', 'activeMonths'],
+            }
         );
     };
-
-    useEffect(() => {
-        if (selectedClass && reportType !== 'organization') {
-            router.get(
-                '/accounting/reports/due-report',
-                {
-                    academic_year_id: selectedAcademicYearId,
-                    report_type: reportType,
-                    class_id: selectedClass,
-                    student_id: selectedStudent,
-                    month_from: selectedMonthFrom || undefined,
-                    month_to: selectedMonthTo || undefined,
-                },
-                { preserveState: true, only: ['students'] }
-            );
-        }
-    }, [selectedClass]);
 
     const handleFilter = () => {
         router.get(
@@ -391,10 +406,55 @@ export default function DueReport({
                 report_type: reportType,
                 class_id: selectedClass || undefined,
                 student_id: selectedStudent || undefined,
+                due_only: dueOnly ? 1 : undefined,
                 month_from: selectedMonthFrom || undefined,
                 month_to: selectedMonthTo || undefined,
             },
-            { preserveState: true }
+            {
+                preserveState: true,
+                only: ['reportData', 'summary', 'pagination', 'filters', 'selectedStudent', 'activeMonths'],
+            }
+        );
+    };
+
+    const handleToggleDueOnly = () => {
+        const nextDueOnly = !dueOnly;
+        setDueOnly(nextDueOnly);
+        router.get(
+            '/accounting/reports/due-report',
+            {
+                academic_year_id: selectedAcademicYearId || undefined,
+                report_type: reportType,
+                class_id: selectedClass || undefined,
+                student_id: selectedStudent || undefined,
+                due_only: nextDueOnly ? 1 : undefined,
+                month_from: selectedMonthFrom || undefined,
+                month_to: selectedMonthTo || undefined,
+            },
+            {
+                preserveState: true,
+                only: ['reportData', 'summary', 'pagination', 'filters'],
+            }
+        );
+    };
+
+    const handlePageChange = (nextPage: number) => {
+        router.get(
+            '/accounting/reports/due-report',
+            {
+                academic_year_id: selectedAcademicYearId || undefined,
+                report_type: reportType,
+                class_id: selectedClass || undefined,
+                student_id: selectedStudent || undefined,
+                due_only: dueOnly ? 1 : undefined,
+                month_from: selectedMonthFrom || undefined,
+                month_to: selectedMonthTo || undefined,
+                page: nextPage,
+            },
+            {
+                preserveState: true,
+                only: ['reportData', 'pagination', 'filters'],
+            }
         );
     };
 
@@ -404,6 +464,7 @@ export default function DueReport({
         setReportType('organization');
         setSelectedClass('');
         setSelectedStudent('');
+        setDueOnly(false);
         setStudentSearchTerm('');
         setTableSearch('');
         setSelectedMonthFrom('');
@@ -420,6 +481,7 @@ export default function DueReport({
             {
                 academic_year_id: selectedAcademicYearId,
                 report_type: type,
+                due_only: dueOnly ? 1 : undefined,
                 month_from: selectedMonthFrom || undefined,
                 month_to: selectedMonthTo || undefined,
             },
@@ -773,12 +835,13 @@ export default function DueReport({
     /* ----------------------------------------------------
        2. REUSABLE 12-MONTH STUDENT MATRIX COMPONENT
     ---------------------------------------------------- */
-    const renderStudentMatrixTable = (studentsList: StudentReportItem[]) => {
+    const renderStudentMatrixTable = (studentsList: StudentReportItem[] = []) => {
+        const safeList = Array.isArray(studentsList) ? studentsList : [];
         const displayMonths = activeMonths && activeMonths.length > 0 ? activeMonths : MONTH_NAMES;
-        const showOtherFeesColumn = studentsList.some((s) => (s.one_time_fees?.length ?? 0) > 0);
+        const showOtherFeesColumn = safeList.some((s) => (s.one_time_fees?.length ?? 0) > 0);
 
         const filteredRows = tableSearch.trim()
-            ? studentsList.filter((s) => {
+            ? safeList.filter((s) => {
                 const q = tableSearch.toLowerCase().trim();
                 return (
                     s.student_name.toLowerCase().includes(q) ||
@@ -787,11 +850,11 @@ export default function DueReport({
                     (s.phone && s.phone.includes(q))
                 );
             })
-            : studentsList;
+            : safeList;
 
         return (
             <div className="border-2 border-slate-300 rounded-lg shadow-xs bg-white overflow-hidden">
-                {studentsList.length > 1 && (
+                {safeList.length > 1 && (
                     <div className="px-3 py-2 bg-slate-100/90 border-b-2 border-slate-300 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 no-print">
                         <div className="relative w-full sm:w-80">
                             <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -813,7 +876,7 @@ export default function DueReport({
                             )}
                         </div>
                         <span className="text-[11px] text-slate-600 font-mono">
-                            Showing <strong className="text-slate-900">{filteredRows.length}</strong> of {studentsList.length} students
+                            Showing <strong className="text-slate-900">{filteredRows.length}</strong> of {safeList.length} students
                         </span>
                     </div>
                 )}
@@ -940,9 +1003,10 @@ export default function DueReport({
         );
     };
 
-    const renderPrintStudentTable = (studentsList: StudentReportItem[]) => {
+    const renderPrintStudentTable = (studentsList: StudentReportItem[] = []) => {
+        const safeList = Array.isArray(studentsList) ? studentsList : [];
         const displayMonths = activeMonths && activeMonths.length > 0 ? activeMonths : MONTH_NAMES;
-        const showOther = studentsList.some((s) => (s.one_time_fees?.length ?? 0) > 0);
+        const showOther = safeList.some((s) => (s.one_time_fees?.length ?? 0) > 0);
 
         return (
             <table className="w-full border-collapse border border-black text-[7.5px]">
@@ -962,7 +1026,7 @@ export default function DueReport({
                     </tr>
                 </thead>
                 <tbody>
-                    {studentsList.map((st) => (
+                    {safeList.map((st) => (
                         <tr key={st.student_id}>
                             <td className="border border-black p-0.5 text-center font-mono">{st.roll_number}</td>
                             <td className="border border-black p-0.5 truncate">{st.student_name}</td>
@@ -1013,6 +1077,9 @@ export default function DueReport({
             );
         }
         const data = reportData as ClassDueReportItem[];
+        if (data.length > 0 && !Array.isArray(data[0]?.students)) {
+            return null;
+        }
 
         return (
             <div className="space-y-6">
@@ -1079,18 +1146,47 @@ export default function DueReport({
             );
         }
         const data = reportData as StudentReportItem[];
+        const totalStudentCount = pagination?.total ?? data.length;
 
         return (
             <div className="space-y-4">
                 <div className="flex items-center justify-between pb-1 border-b border-slate-200">
                     <h3 className="text-xs font-bold text-slate-800 uppercase tracking-wide flex items-center gap-1.5">
                         <Users className="w-3.5 h-3.5 text-purple-600" />
-                        Student-Wise 12-Month Due Ledger ({data.length} Students Listed)
+                        Student-Wise 12-Month Due Ledger ({totalStudentCount} {dueOnly ? 'Due ' : ''}Students)
                     </h3>
                 </div>
 
                 {data.length > 0 ? (
-                    renderStudentMatrixTable(data)
+                    <>
+                        {renderStudentMatrixTable(data)}
+                        {pagination && pagination.last_page > 1 && (
+                            <div className="flex flex-col sm:flex-row items-center justify-between gap-2 px-3 py-2 bg-white border border-slate-200 rounded-lg text-xs no-print">
+                                <span className="text-slate-600 font-mono">
+                                    Page <strong className="text-slate-900">{pagination.current_page}</strong> of{' '}
+                                    <strong className="text-slate-900">{pagination.last_page}</strong> ({pagination.total} total students)
+                                </span>
+                                <div className="flex items-center gap-1.5">
+                                    <button
+                                        type="button"
+                                        disabled={pagination.current_page <= 1}
+                                        onClick={() => handlePageChange(pagination.current_page - 1)}
+                                        className="px-2.5 py-1 rounded border border-slate-300 bg-white text-slate-700 font-semibold hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                                    >
+                                        Previous
+                                    </button>
+                                    <button
+                                        type="button"
+                                        disabled={pagination.current_page >= pagination.last_page}
+                                        onClick={() => handlePageChange(pagination.current_page + 1)}
+                                        className="px-2.5 py-1 rounded border border-slate-300 bg-white text-slate-700 font-semibold hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                                    >
+                                        Next
+                                    </button>
+                                </div>
+                            </div>
+                        )}
+                    </>
                 ) : (
                     <div className="text-center py-8 text-slate-500 text-xs">
                         No student due records found for the selected filter
@@ -1164,7 +1260,21 @@ export default function DueReport({
                             })}
                         </div>
 
-                        <div className="flex items-center gap-1.5">
+                        <div className="flex items-center gap-2">
+                            {reportType !== 'organization' && (
+                                <button
+                                    type="button"
+                                    onClick={handleToggleDueOnly}
+                                    className={`px-2.5 py-1 text-[11px] rounded-md font-semibold inline-flex items-center gap-1.5 border transition cursor-pointer ${
+                                        dueOnly
+                                            ? 'bg-rose-600 text-white border-rose-600 shadow-xs'
+                                            : 'bg-white text-slate-700 border-slate-300 hover:bg-rose-50 hover:text-rose-700 hover:border-rose-300'
+                                    }`}
+                                >
+                                    <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                                    {dueOnly ? 'Only Due Students (On)' : 'Only Due Students'}
+                                </button>
+                            )}
                             <button
                                 type="button"
                                 onClick={handleReset}
@@ -1311,8 +1421,12 @@ export default function DueReport({
                                             ref={studentDropdownRef}
                                             className="absolute z-50 left-0 right-0 mt-1 max-h-60 overflow-y-auto rounded-lg bg-white border-2 border-slate-300 shadow-xl py-1 text-xs"
                                         >
-                                            {filteredStudentList.length > 0 ? (
-                                                filteredStudentList.map((st) => (
+                                            {isSearchingStudents ? (
+                                                <div className="p-3 text-center text-slate-400 text-xs">
+                                                    Searching students...
+                                                </div>
+                                            ) : searchedStudents.length > 0 ? (
+                                                searchedStudents.map((st) => (
                                                     <button
                                                         key={st.id}
                                                         type="button"
@@ -1471,9 +1585,9 @@ export default function DueReport({
                         </span>
                     </div>
 
-                    {reportType === 'organization' && renderOrganizationMonthlyReport()}
-                    {reportType === 'class' && renderClassWiseReport()}
-                    {reportType === 'student' && renderStudentWiseReport()}
+                    {(filters?.report_type || reportType) === 'organization' && renderOrganizationMonthlyReport()}
+                    {(filters?.report_type || reportType) === 'class' && renderClassWiseReport()}
+                    {(filters?.report_type || reportType) === 'student' && renderStudentWiseReport()}
                 </div>
             </div>
 
@@ -1514,7 +1628,7 @@ export default function DueReport({
                 </div>
 
                 {/* PRINT TAB 1: ORGANIZATION 12 MONTHS SUMMARY */}
-                {reportType === 'organization' && !Array.isArray(reportData) && (
+                {(filters?.report_type || reportType) === 'organization' && !Array.isArray(reportData) && (
                     <table className="w-full border-collapse border border-black text-[9px] mb-4">
                         <thead>
                             <tr className="bg-gray-100 font-bold">
@@ -1566,9 +1680,9 @@ export default function DueReport({
                 )}
 
                 {/* PRINT TAB 2 & 3: CLASS & STUDENT PRINT MATRIX */}
-                {reportType !== 'organization' && (
+                {(filters?.report_type || reportType) !== 'organization' && (
                     <div className="text-[8px]">
-                        {reportType === 'class' && Array.isArray(reportData) && (reportData as ClassDueReportItem[]).map((cls, cIdx) => (
+                        {(filters?.report_type || reportType) === 'class' && Array.isArray(reportData) && (reportData as ClassDueReportItem[]).map((cls, cIdx) => (
                             <div key={cIdx} className="mb-4 page-break-inside-avoid">
                                 <div className="border border-black bg-gray-100 p-1 font-bold text-[9px] flex justify-between">
                                     <span>Class: {cls.class_name} ({cls.student_count} students)</span>
@@ -1577,7 +1691,7 @@ export default function DueReport({
                                 {renderPrintStudentTable(cls.students)}
                             </div>
                         ))}
-                        {reportType === 'student' && Array.isArray(reportData) && (
+                        {(filters?.report_type || reportType) === 'student' && Array.isArray(reportData) && (
                             <div className="mb-4">
                                 {renderPrintStudentTable(reportData as StudentReportItem[])}
                             </div>

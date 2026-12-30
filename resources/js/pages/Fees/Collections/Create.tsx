@@ -104,12 +104,14 @@ interface ActiveWaiver {
 
 interface RecentReceipt {
     id: number;
-    receipt_number: string;
+    receipt_number: string | null;
     payment_date: string;
     payment_method: string;
     total_paid: number;
     items_count: number;
     fee_names: string;
+    months_label?: string;
+    status?: string;
 }
 
 interface Props {
@@ -1062,41 +1064,72 @@ export default function Create({
                             </div>
                         )}
 
-                        {/* 4. Student Recent Receipts History */}
-                        {selectedStudent && recentReceipts.length > 0 && (
+                        {/* 4. Student Recent Paid Bills / Receipts History */}
+                        {selectedStudent && (
                             <div className="bg-white rounded-lg p-3.5 shadow-xs border border-slate-200">
-                                <h3 className="text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-2 flex items-center gap-1.5">
-                                    <Receipt className="w-3 h-3 shrink-0 text-slate-400" />
-                                    Recent Payment Receipts
-                                </h3>
-                                <div className="divide-y divide-slate-100">
-                                    {recentReceipts.map((rcp) => (
-                                        <div key={rcp.id} className="py-1.5 flex items-center justify-between text-[11px]">
-                                            <div>
-                                                <span className="font-mono font-bold text-indigo-600">
-                                                    #{formatReceiptNumber(rcp.receipt_number)}
-                                                </span>
-                                                <p className="text-slate-500 text-[10px]">
-                                                    {rcp.payment_date} • {rcp.payment_method}
-                                                </p>
-                                            </div>
-                                            <div className="flex items-center gap-2.5">
-                                                <span className="font-mono font-bold text-slate-900">
-                                                    ৳{formatAmount(rcp.total_paid)}
-                                                </span>
-                                                <a
-                                                    href={`/fee-collections/${rcp.id}/receipt`}
-                                                    target="_blank"
-                                                    rel="noreferrer"
-                                                    className="w-6 h-6 rounded border border-slate-200 hover:bg-slate-50 text-slate-600 inline-flex items-center justify-center shrink-0 transition"
-                                                    title="Print Receipt"
-                                                >
-                                                    <Printer className="w-3 h-3 shrink-0" />
-                                                </a>
-                                            </div>
-                                        </div>
-                                    ))}
+                                <div className="flex items-center justify-between mb-2">
+                                    <h3 className="text-[11px] font-bold uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
+                                        <Receipt className="w-3 h-3 shrink-0 text-slate-400" />
+                                        Recent Paid Bills
+                                    </h3>
+                                    {recentReceipts.length > 0 && (
+                                        <span className="text-[10px] font-mono text-slate-500">
+                                            Last {recentReceipts.length}
+                                        </span>
+                                    )}
                                 </div>
+
+                                {loadingDues ? (
+                                    <p className="text-[11px] text-slate-400 py-2">Loading recent paid bills...</p>
+                                ) : recentReceipts.length === 0 ? (
+                                    <p className="text-[11px] text-slate-400 py-2">No recent paid bills found for this student.</p>
+                                ) : (
+                                    <div className="divide-y divide-slate-100">
+                                        {recentReceipts.map((rcp) => (
+                                            <div key={rcp.id} className="py-2 flex items-center justify-between gap-2 text-[11px]">
+                                                <div className="min-w-0">
+                                                    <div className="flex items-center gap-1.5">
+                                                        <span className="font-mono font-bold text-indigo-600">
+                                                            #{rcp.receipt_number ? formatReceiptNumber(rcp.receipt_number) : rcp.id}
+                                                        </span>
+                                                        <span
+                                                            className={`px-1.5 py-0.2 rounded text-[9px] font-semibold uppercase ${
+                                                                rcp.status === 'partial'
+                                                                    ? 'bg-amber-50 text-amber-700 border border-amber-200'
+                                                                    : 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                                                            }`}
+                                                        >
+                                                            {rcp.status === 'partial' ? 'Partial' : 'Paid'}
+                                                        </span>
+                                                    </div>
+                                                    {(rcp.fee_names || rcp.months_label) && (
+                                                        <p className="text-slate-700 font-medium text-[10.5px] truncate mt-0.5">
+                                                            {rcp.fee_names}
+                                                            {rcp.months_label ? ` • ${rcp.months_label}` : ''}
+                                                        </p>
+                                                    )}
+                                                    <p className="text-slate-500 text-[10px]">
+                                                        {rcp.payment_date} • {rcp.payment_method}
+                                                    </p>
+                                                </div>
+                                                <div className="flex items-center gap-2.5 shrink-0">
+                                                    <span className="font-mono font-bold text-slate-900">
+                                                        ৳{formatAmount(rcp.total_paid)}
+                                                    </span>
+                                                    <a
+                                                        href={`/fee-collections/${rcp.id}/receipt`}
+                                                        target="_blank"
+                                                        rel="noreferrer"
+                                                        className="w-6 h-6 rounded border border-slate-200 hover:bg-slate-50 text-slate-600 inline-flex items-center justify-center shrink-0 transition"
+                                                        title="Print Receipt"
+                                                    >
+                                                        <Printer className="w-3 h-3 shrink-0" />
+                                                    </a>
+                                                </div>
+                                            </div>
+                                        ))}
+                                    </div>
+                                )}
                             </div>
                         )}
                     </div>

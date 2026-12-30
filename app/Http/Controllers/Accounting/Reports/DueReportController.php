@@ -58,6 +58,9 @@ class DueReportController extends Controller
         $reportType = $request->report_type ?? 'organization';
         $classId = $request->class_id ? (int) $request->class_id : null;
         $studentId = $request->student_id ? (int) $request->student_id : null;
+        $dueOnly = $request->boolean('due_only');
+        $page = max(1, (int) $request->input('page', 1));
+        $perPage = 30;
 
         // Auto switch to student report if student_id is specified
         if ($studentId && $reportType === 'organization') {
@@ -65,7 +68,7 @@ class DueReportController extends Controller
         }
 
         if ($studentId && ! $classId) {
-            $foundStudent = Student::find($studentId);
+            $foundStudent = Student::find($studentId, ['id', 'class_id']);
             if ($foundStudent) {
                 $classId = $foundStudent->class_id;
             }
@@ -86,18 +89,17 @@ class DueReportController extends Controller
 
         $classes = SchoolClass::active()->ordered()->get(['id', 'name']);
 
-        // All active students for instant search & select combobox
-        $allStudents = Student::with(['schoolClass', 'section', 'user'])
-            ->where('status', 'active')
-            ->orderBy('first_name')
-            ->get(['id', 'first_name', 'last_name', 'student_id', 'roll_number', 'class_id', 'section_id'])
-            ->map(function ($s) {
+        // Only fetch the currently selected student (lightweight) instead of loading all students on every request
+        $selectedStudent = null;
+        if ($studentId) {
+            $s = Student::with(['schoolClass:id,name', 'section:id,name', 'user:id,name'])
+                ->find($studentId, ['id', 'user_id', 'first_name', 'last_name', 'student_id', 'roll_number', 'class_id', 'section_id']);
+            if ($s) {
                 $name = trim(($s->first_name ?? '').' '.($s->last_name ?? ''));
                 if ($name === '') {
                     $name = $s->user->name ?? 'Student #'.$s->id;
                 }
-
-                return [
+                $selectedStudent = [
                     'id' => $s->id,
                     'name' => $name,
                     'student_id' => $s->student_id ?? '',
@@ -106,17 +108,10 @@ class DueReportController extends Controller
                     'class_name' => $s->schoolClass->name ?? '',
                     'section_name' => $s->section->name ?? '',
                 ];
-            });
-
-        $students = [];
-        if ($classId) {
-            $students = Student::where('class_id', $classId)
-                ->where('status', 'active')
-                ->orderBy('first_name')
-                ->get(['id', 'first_name', 'last_name', 'student_id', 'roll_number']);
+            }
         }
 
-        $baseQuery = $this->buildYearFeeQuery($selectedAcademicYear, $monthFrom, $monthTo);
+        $baseQuery = $this->buildYearFeeQuery($selectedAcademicYear, $monthFrom, $monthTo, $reportType);
 
         $summary = [
             'totalDue' => 0,
@@ -128,16 +123,31 @@ class DueReportController extends Controller
         ];
 
         $reportData = [];
+        $pagination = null;
 
         switch ($reportType) {
             case 'organization':
                 $reportData = $this->getOrganizationMonthlyReport($baseQuery->clone(), $summary, $monthFrom, $monthTo);
                 break;
             case 'class':
-                $reportData = $this->getClassWiseMonthlyReport($baseQuery->clone(), $classId, $summary, $monthFrom, $monthTo);
+                $reportData = $this->getClassWiseMonthlyReport($baseQuery->clone(), $classId, $summary, $monthFrom, $monthTo, $dueOnly);
                 break;
             case 'student':
-                $reportData = $this->getStudentWiseMonthlyReport($baseQuery->clone(), $classId, $studentId, $summary, $monthFrom, $monthTo);
+                $allStudentRows = $this->getStudentWiseMonthlyReport($baseQuery->clone(), $classId, $studentId, $summary, $monthFrom, $monthTo, $dueOnly);
+                if (! $studentId) {
+                    $totalRows = count($allStudentRows);
+                    $lastPage = max(1, (int) ceil($totalRows / $perPage));
+                    $page = min($page, $lastPage);
+                    $reportData = array_slice($allStudentRows, ($page - 1) * $perPage, $perPage);
+                    $pagination = [
+                        'current_page' => $page,
+                        'per_page' => $perPage,
+                        'total' => $totalRows,
+                        'last_page' => $lastPage,
+                    ];
+                } else {
+                    $reportData = $allStudentRows;
+                }
                 break;
         }
 
@@ -167,11 +177,13 @@ class DueReportController extends Controller
         return Inertia::render('Accounting/Reports/DueReport', [
             'reportData' => $reportData,
             'summary' => $summary,
+            'pagination' => $pagination,
             'filters' => [
                 'academic_year_id' => $selectedAcademicYear?->id,
                 'report_type' => $reportType,
                 'class_id' => $classId,
                 'student_id' => $studentId,
+                'due_only' => $dueOnly,
                 'month_from' => $monthFrom,
                 'month_to' => $monthTo,
             ],
@@ -180,32 +192,101 @@ class DueReportController extends Controller
             'academicYears' => $academicYears,
             'academicYear' => $selectedAcademicYear,
             'classes' => $classes,
-            'students' => $students,
-            'allStudents' => $allStudents,
+            'selectedStudent' => $selectedStudent,
             'schoolName' => $schoolName,
             'schoolAddress' => $schoolAddress,
         ]);
     }
 
     /**
+     * Lightweight async student search for Due Report combobox.
+     */
+    public function searchStudents(Request $request)
+    {
+        $this->authorize('manage_accounting');
+
+        $q = trim((string) $request->input('q', ''));
+        $classId = $request->class_id ? (int) $request->class_id : null;
+
+        $query = Student::with(['schoolClass:id,name', 'section:id,name', 'user:id,name'])
+            ->where('status', 'active');
+
+        if ($classId) {
+            $query->where('class_id', $classId);
+        }
+
+        if ($q !== '') {
+            $like = '%'.$q.'%';
+            $query->where(function (Builder $sub) use ($like) {
+                $sub->where('first_name', 'like', $like)
+                    ->orWhere('last_name', 'like', $like)
+                    ->orWhere('student_id', 'like', $like)
+                    ->orWhere('roll_number', 'like', $like)
+                    ->orWhereRaw("CONCAT(COALESCE(first_name, ''), ' ', COALESCE(last_name, '')) LIKE ?", [$like])
+                    ->orWhereHas('user', fn (Builder $u) => $u->where('name', 'like', $like));
+            });
+        }
+
+        $results = $query
+            ->orderBy('first_name')
+            ->limit(25)
+            ->get(['id', 'user_id', 'first_name', 'last_name', 'student_id', 'roll_number', 'class_id', 'section_id'])
+            ->map(function ($s) {
+                $name = trim(($s->first_name ?? '').' '.($s->last_name ?? ''));
+                if ($name === '') {
+                    $name = $s->user->name ?? 'Student #'.$s->id;
+                }
+
+                return [
+                    'id' => $s->id,
+                    'name' => $name,
+                    'student_id' => $s->student_id ?? '',
+                    'roll_number' => $s->roll_number ?? '',
+                    'class_id' => $s->class_id,
+                    'class_name' => $s->schoolClass->name ?? '',
+                    'section_name' => $s->section->name ?? '',
+                ];
+            });
+
+        return response()->json($results);
+    }
+
+    /**
      * Build base query for the selected Academic/Financial Year and optional month range.
      */
-    private function buildYearFeeQuery(?AcademicYear $selectedAcademicYear, ?int $monthFrom = null, ?int $monthTo = null): Builder
+    private function buildYearFeeQuery(?AcademicYear $selectedAcademicYear, ?int $monthFrom = null, ?int $monthTo = null, string $reportType = 'organization'): Builder
     {
-        $query = FeeCollection::with([
-            'student.schoolClass',
-            'student.section',
-            'student.sessions.schoolClass',
-            'student.sessions.section',
-            'student.user',
-            'schoolClass',
-            'section',
-            'feeType',
-        ])
+        $query = FeeCollection::query()
             ->whereHas('student', function (Builder $q) {
                 $q->where('status', 'active');
             })
             ->where('status', '!=', 'cancelled');
+
+        if ($reportType === 'organization') {
+            $query->with(['feeType:id,frequency'])
+                ->select([
+                    'id',
+                    'student_id',
+                    'fee_type_id',
+                    'month',
+                    'payment_date',
+                    'amount',
+                    'late_fee',
+                    'discount',
+                    'paid_amount',
+                ]);
+        } else {
+            $query->with([
+                'student.schoolClass',
+                'student.section',
+                'student.sessions.schoolClass',
+                'student.sessions.section',
+                'student.user',
+                'schoolClass',
+                'section',
+                'feeType',
+            ]);
+        }
 
         if ($selectedAcademicYear) {
             $yearName = (int) $selectedAcademicYear->name;
@@ -489,7 +570,7 @@ class DueReportController extends Controller
     /**
      * 2. CLASS WISE REPORT: Grouped by class, each student with months boxes
      */
-    private function getClassWiseMonthlyReport(Builder $query, ?int $classId, array &$summary, ?int $monthFrom = null, ?int $monthTo = null): array
+    private function getClassWiseMonthlyReport(Builder $query, ?int $classId, array &$summary, ?int $monthFrom = null, ?int $monthTo = null, bool $dueOnly = false): array
     {
         $this->applyStudentFilters($query, $classId, null);
 
@@ -550,6 +631,17 @@ class DueReportController extends Controller
         foreach ($classData as $class) {
             $studentList = array_values($class['students']);
 
+            if ($dueOnly) {
+                $studentList = array_values(array_filter($studentList, fn ($s) => $s['due_amount'] > 0));
+                if (count($studentList) === 0) {
+                    continue;
+                }
+                $class['total_gross'] = array_sum(array_column($studentList, 'total_amount'));
+                $class['total_discount'] = array_sum(array_column($studentList, 'discount_amount'));
+                $class['total_paid'] = array_sum(array_column($studentList, 'paid_amount'));
+                $class['total_remaining'] = array_sum(array_column($studentList, 'due_amount'));
+            }
+
             usort($studentList, function (array $a, array $b) {
                 $rollA = is_numeric($a['roll_number']) ? (int) $a['roll_number'] : PHP_INT_MAX;
                 $rollB = is_numeric($b['roll_number']) ? (int) $b['roll_number'] : PHP_INT_MAX;
@@ -567,6 +659,14 @@ class DueReportController extends Controller
             $result[] = $class;
         }
 
+        if ($dueOnly) {
+            $summary['totalDue'] = array_sum(array_column($result, 'total_gross'));
+            $summary['totalDiscount'] = array_sum(array_column($result, 'total_discount'));
+            $summary['totalPaid'] = array_sum(array_column($result, 'total_paid'));
+            $summary['totalRemaining'] = array_sum(array_column($result, 'total_remaining'));
+            $summary['uniqueStudents'] = array_sum(array_column($result, 'due_student_count'));
+        }
+
         usort($result, fn (array $a, array $b) => strcmp($a['class_name'], $b['class_name']));
 
         return $result;
@@ -575,7 +675,7 @@ class DueReportController extends Controller
     /**
      * 3. STUDENT WISE REPORT: Months matrix per student
      */
-    private function getStudentWiseMonthlyReport(Builder $query, ?int $classId, ?int $studentId, array &$summary, ?int $monthFrom = null, ?int $monthTo = null): array
+    private function getStudentWiseMonthlyReport(Builder $query, ?int $classId, ?int $studentId, array &$summary, ?int $monthFrom = null, ?int $monthTo = null, bool $dueOnly = false): array
     {
         $this->applyStudentFilters($query, $classId, $studentId);
 
@@ -617,6 +717,15 @@ class DueReportController extends Controller
         $this->finalizeSummary($summary);
 
         $result = array_values($studentData);
+
+        if ($dueOnly) {
+            $result = array_values(array_filter($result, fn ($s) => $s['due_amount'] > 0));
+            $summary['totalDue'] = array_sum(array_column($result, 'total_amount'));
+            $summary['totalDiscount'] = array_sum(array_column($result, 'discount_amount'));
+            $summary['totalPaid'] = array_sum(array_column($result, 'paid_amount'));
+            $summary['totalRemaining'] = array_sum(array_column($result, 'due_amount'));
+            $summary['uniqueStudents'] = count($result);
+        }
 
         usort($result, function (array $a, array $b) {
             $classCmp = strcmp($a['class_name'], $b['class_name']);

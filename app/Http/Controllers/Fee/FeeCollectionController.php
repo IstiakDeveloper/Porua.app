@@ -1252,17 +1252,25 @@ class FeeCollectionController extends Controller
                 'reason' => $w->reason,
             ]);
 
-        // Recent paid receipts (last 5 receipts)
+        // Recent paid / partially paid bills (last 10 receipts)
         $recentReceipts = FeeCollection::with('feeType')
             ->where('student_id', $studentId)
-            ->where('status', 'paid')
+            ->where('paid_amount', '>', 0)
+            ->where('status', '!=', 'cancelled')
             ->latest('payment_date')
             ->latest('id')
             ->get()
-            ->groupBy('receipt_number')
-            ->take(5)
+            ->groupBy(fn ($f) => $f->receipt_number ?: 'item-'.$f->id)
+            ->take(10)
             ->map(function ($group) {
                 $first = $group->first();
+                $months = $group
+                    ->filter(fn ($f) => $f->month && $f->year)
+                    ->map(fn ($f) => Carbon::create($f->year, $f->month, 1)->format('M Y'))
+                    ->unique()
+                    ->values()
+                    ->join(', ');
+                $hasPartial = $group->contains(fn ($f) => $f->status === 'partial');
 
                 return [
                     'id' => $first->id,
@@ -1272,6 +1280,8 @@ class FeeCollectionController extends Controller
                     'total_paid' => (float) $group->sum('paid_amount'),
                     'items_count' => $group->count(),
                     'fee_names' => $group->map(fn ($f) => $f->feeType->name ?? 'Fee')->unique()->join(', '),
+                    'months_label' => $months,
+                    'status' => $hasPartial ? 'partial' : 'paid',
                 ];
             })
             ->values();

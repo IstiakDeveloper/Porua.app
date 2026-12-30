@@ -556,6 +556,7 @@ Route::middleware(['auth'])->group(function () {
         Route::get('reports/income-expenditure', [IncomeExpenditureReportController::class, 'index'])->name('accounting.reports.income-expenditure');
         Route::get('reports/balance-sheet', [BalanceSheetReportController::class, 'index'])->name('accounting.reports.balance-sheet');
         Route::get('reports/due-report', [DueReportController::class, 'index'])->name('accounting.reports.due-report');
+        Route::get('reports/due-report/search-students', [DueReportController::class, 'searchStudents'])->name('accounting.reports.due-report.search-students');
         Route::get('reports/staff-welfare-loan-ledger', [StaffWelfareLoanLedgerReportController::class, 'index'])->name('accounting.reports.staff-welfare-loan-ledger');
     });
 

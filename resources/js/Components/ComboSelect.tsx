@@ -130,8 +130,21 @@ export default function ComboSelect({
 
     useEffect(() => {
         if (!open || !menuRef.current) return;
-        const highlightedEl = menuRef.current.querySelector(`[data-combo-idx="${highlight}"]`) as HTMLElement | null;
-        highlightedEl?.scrollIntoView({ block: 'nearest' });
+        const menuEl = menuRef.current;
+        const highlightedEl = menuEl.querySelector(`[data-combo-idx="${highlight}"]`) as HTMLElement | null;
+        if (!highlightedEl) return;
+
+        // Scroll only within the dropdown container so the outer page never jumps
+        const itemTop = highlightedEl.offsetTop;
+        const itemBottom = itemTop + highlightedEl.offsetHeight;
+        const viewTop = menuEl.scrollTop;
+        const viewBottom = viewTop + menuEl.clientHeight;
+
+        if (itemTop < viewTop) {
+            menuEl.scrollTop = itemTop;
+        } else if (itemBottom > viewBottom) {
+            menuEl.scrollTop = itemBottom - menuEl.clientHeight;
+        }
     }, [highlight, open]);
 
     const selectItem = (item: ComboSelectItem | null) => {
