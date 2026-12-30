@@ -993,16 +993,37 @@ class StudentController extends Controller
 
         DB::beginTransaction();
         try {
-            // Update user
-            $fullName = !empty($validated['name'])
-                ? $validated['name']
-                : trim($validated['first_name'].' '.$validated['last_name']);
-            $email = !empty($validated['email']) ? $validated['email'] : $student->user->email;
+            // Always derive user's display name from first_name + last_name so students and users never drift out of sync
+            $oldUserName = $student->user?->name;
+            $fullName = trim($validated['first_name'].' '.$validated['last_name']);
+            if ($fullName === '' && ! empty($validated['name'])) {
+                $fullName = $validated['name'];
+            }
+
+            $email = ! empty($validated['email']) ? $validated['email'] : $student->user->email;
             $student->user->update([
                 'name' => $fullName,
                 'email' => $email,
                 'phone' => $validated['phone'] ?? null,
             ]);
+
+            if ($oldUserName && $oldUserName !== $fullName) {
+                $receiptNumbers = \App\Models\FeeCollection::where('student_id', $student->id)
+                    ->whereNotNull('receipt_number')
+                    ->distinct()
+                    ->pluck('receipt_number');
+
+                if ($receiptNumbers->isNotEmpty()) {
+                    \App\Models\Transaction::whereIn('reference_number', $receiptNumbers)
+                        ->where('description', 'like', "%from {$oldUserName}%")
+                        ->get()
+                        ->each(function ($trx) use ($oldUserName, $fullName) {
+                            $trx->update([
+                                'description' => str_replace("from {$oldUserName}", "from {$fullName}", $trx->description),
+                            ]);
+                        });
+                }
+            }
 
             \Log::info('User updated successfully');
 
