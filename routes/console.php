@@ -10,6 +10,7 @@ Artisan::command('inspire', function () {
 
 // Attendance machines: user lists, waiting punches, absences
 Schedule::command('attendance:maintain')->everyFiveMinutes()->withoutOverlapping(10);
+Schedule::command('sms:send')->everyMinute()->withoutOverlapping(5);
 Schedule::command('attendance:maintain --clean')->dailyAt('02:00');
 
 // Auto-generate monthly fee records on the 1st of each month

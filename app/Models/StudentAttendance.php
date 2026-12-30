@@ -32,6 +32,21 @@ class StudentAttendance extends Model
         'device_sn',
     ];
 
+    /** Records before this date are kept but shown nowhere. */
+    public static function hiddenBefore(): ?string
+    {
+        return Setting::get('student_attendance_hidden_before') ?: null;
+    }
+
+    protected static function booted(): void
+    {
+        static::addGlobalScope('visible', function ($query) {
+            if ($date = self::hiddenBefore()) {
+                $query->where($query->getModel()->qualifyColumn('date'), '>=', $date);
+            }
+        });
+    }
+
     /** Share of school days attended. Late and half days count as attended. */
     public static function percentage(Collection $rows): float
     {

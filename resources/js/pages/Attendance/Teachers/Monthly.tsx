@@ -49,6 +49,11 @@ interface SectionOption {
     class_id: number;
 }
 
+interface ShiftOption {
+    id: number;
+    name: string;
+}
+
 interface Props {
     reportType?: AttendancePersonType;
     teachers: PaginatedTeachers;
@@ -59,6 +64,7 @@ interface Props {
     departments: string[];
     classes?: ClassOption[];
     sections?: SectionOption[];
+    shifts?: ShiftOption[];
     needsClass?: boolean;
     schoolName?: string;
     filters: {
@@ -67,6 +73,7 @@ interface Props {
         department?: string;
         class_id?: string | number | null;
         section_id?: string | number | null;
+        shift_id?: string | number | null;
         month?: string;
         per_page?: number | string;
     };
@@ -98,15 +105,17 @@ export default function Monthly({
     departments,
     classes = [],
     sections = [],
+    shifts = [],
     needsClass = false,
     filters,
 }: Props) {
     const isStudent = reportType === 'student';
-    const personLabel = isStudent ? 'student' : 'teacher';
+    const personLabel = { student: 'student', teacher: 'teacher', staff: 'staff' }[reportType];
     const [search, setSearch] = useState(filters.search || '');
     const [department, setDepartment] = useState(filters.department || '');
     const [classId, setClassId] = useState(filters.class_id ? String(filters.class_id) : '');
     const [sectionId, setSectionId] = useState(filters.section_id ? String(filters.section_id) : '');
+    const [shiftId, setShiftId] = useState(filters.shift_id ? String(filters.shift_id) : '');
     const rows = teachers.data || [];
 
     const sectionItems = useMemo(
@@ -125,6 +134,7 @@ export default function Monthly({
             department: nextType === 'teacher' ? (overrides.department ?? department) || undefined : undefined,
             class_id: nextType === 'student' ? (overrides.class_id ?? classId) || undefined : undefined,
             section_id: nextType === 'student' ? (overrides.section_id ?? sectionId) || undefined : undefined,
+            shift_id: nextType !== 'staff' ? (overrides.shift_id ?? shiftId) || undefined : undefined,
         }, { preserveState: true, preserveScroll: true });
     };
 
@@ -137,12 +147,14 @@ export default function Monthly({
         setDepartment('');
         setClassId('');
         setSectionId('');
+        setShiftId('');
         setSearch('');
         apply({
             report_type: next,
             department: '',
             class_id: '',
             section_id: '',
+            shift_id: '',
             search: '',
         });
     };
@@ -152,6 +164,7 @@ export default function Monthly({
         params.set('month', month);
         params.set('report_type', reportType);
         if (search) params.set('search', search);
+        if (shiftId && reportType !== 'staff') params.set('shift_id', shiftId);
         if (isStudent) {
             if (classId) params.set('class_id', classId);
             if (sectionId) params.set('section_id', sectionId);
@@ -178,7 +191,7 @@ export default function Monthly({
             <div className="space-y-5 print:hidden">
                 <AttendancePageHeader
                     title="Monthly View"
-                    subtitle={isStudent ? 'Status grid for every student in the selected month' : 'Status grid for every teacher in the selected month'}
+                    subtitle={`Status of every ${personLabel} in the month`}
                     current="monthly"
                     reportType={reportType}
                     onTypeChange={switchType}
@@ -192,7 +205,7 @@ export default function Monthly({
                 {/* Filter Panel */}
                 <div className="rounded-2xl border border-slate-200/80 bg-white p-4.5 shadow-sm ring-1 ring-slate-950/[0.02]">
                     <div className="grid grid-cols-1 items-end gap-3.5 md:grid-cols-12">
-                        <div className={isStudent ? 'md:col-span-4' : 'md:col-span-5'}>
+                        <div className={'md:col-span-3'}>
                             <label className={fieldLabel}>Search {personLabel}</label>
                             <div className="relative">
                                 <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
@@ -221,7 +234,7 @@ export default function Monthly({
                                         placeholder="All classes"
                                     />
                                 </div>
-                                <div className="md:col-span-3">
+                                <div className="md:col-span-2">
                                     <label className={fieldLabel}>Section</label>
                                     <ComboSelect
                                         value={sectionId || null}
@@ -234,8 +247,8 @@ export default function Monthly({
                                     />
                                 </div>
                             </>
-                        ) : (
-                            <div className="md:col-span-4">
+                        ) : reportType === 'teacher' && (
+                            <div className="md:col-span-3">
                                 <label className={fieldLabel}>Department</label>
                                 <ComboSelect
                                     value={department || null}
@@ -248,7 +261,21 @@ export default function Monthly({
                                 />
                             </div>
                         )}
-                        <div className="md:col-span-3">
+                        {reportType !== 'staff' && (
+                                <div className="md:col-span-2">
+                                    <label className={fieldLabel}>Shift</label>
+                                    <ComboSelect
+                                        value={shiftId || null}
+                                        onChange={(next) => {
+                                            setShiftId(next || '');
+                                            apply({ shift_id: next || '' });
+                                        }}
+                                        items={shifts.map((item) => ({ value: String(item.id), label: item.name }))}
+                                        placeholder="All shifts"
+                                    />
+                                </div>
+                        )}
+                        <div className="md:col-span-2">
                             <Button size="sm" className="h-9 w-full rounded-xl bg-slate-900 text-white hover:bg-slate-800" onClick={() => apply()}>Apply</Button>
                         </div>
                     </div>
@@ -305,7 +332,7 @@ export default function Monthly({
                             <thead className="bg-slate-50 border-b border-slate-200">
                                 <tr>
                                     <th className="sticky left-0 z-30 border-r border-slate-200 bg-slate-100 px-3 py-2 text-left text-xs font-bold uppercase tracking-wider text-slate-800 shadow-[2px_0_4px_-1px_rgba(0,0,0,0.06)]" style={{ minWidth: '160px' }}>
-                                        {isStudent ? 'Student' : 'Teacher / Staff'}
+                                        {{ student: 'Student', teacher: 'Teacher', staff: 'Staff' }[reportType]}
                                     </th>
                                     {Array.from({ length: daysInMonth }, (_, i) => i + 1).map((day) => {
                                         const d = new Date(Number(year), Number(month_number) - 1, day);
@@ -373,7 +400,7 @@ export default function Monthly({
                                                 <CalendarIcon className="h-6 w-6" />
                                             </div>
                                             <p className="text-sm font-medium text-slate-700">
-                                                {needsClass ? 'Select a class to load students' : `No ${personLabel} records found`}
+                                                {needsClass ? 'Choose a class or shift to see students' : `No ${personLabel} records found`}
                                             </p>
                                             <p className="mt-1 text-xs text-slate-400">Adjust your filter parameters above to view monthly data.</p>
                                         </td>

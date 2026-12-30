@@ -1,10 +1,10 @@
 import React from 'react';
 import { Link } from '@inertiajs/react';
-import { Calendar, ClipboardCheck, ClipboardList, FileText, GraduationCap, Plus, Settings, Users, CalendarClock } from 'lucide-react';
+import { Briefcase, Calendar, ClipboardCheck, ClipboardList, FileText, GraduationCap, Plus, Users, CalendarClock } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
-export type TeacherAttendancePage = 'daily' | 'monthly' | 'report' | 'sheet' | 'create';
-export type AttendancePersonType = 'teacher' | 'student';
+export type TeacherAttendancePage = 'daily' | 'monthly' | 'report' | 'sheet' | 'summary' | 'create';
+export type AttendancePersonType = 'teacher' | 'student' | 'staff';
 
 interface NavProps {
     current: TeacherAttendancePage;
@@ -20,15 +20,15 @@ interface HeaderProps extends NavProps {
 }
 
 const links: Array<{ key: TeacherAttendancePage; href: string; label: string; icon: typeof Calendar }> = [
-    { key: 'daily', href: '/teacher-attendance', label: 'Daily', icon: ClipboardCheck },
     { key: 'monthly', href: '/teacher-attendance/monthly', label: 'Monthly', icon: Calendar },
-    { key: 'report', href: '/teacher-attendance/report', label: 'Report', icon: FileText },
-    { key: 'sheet', href: '/teacher-attendance/sheet-report', label: 'Sheet', icon: ClipboardList },
+    { key: 'report', href: '/teacher-attendance/report', label: 'One person', icon: FileText },
+    { key: 'sheet', href: '/teacher-attendance/sheet-report', label: 'Date sheet', icon: ClipboardList },
+    { key: 'summary', href: '/attendance-summary', label: 'Student summary', icon: ClipboardCheck },
 ];
 
 export function withAttendanceType(href: string, reportType?: AttendancePersonType) {
-    if (reportType !== 'student') return href;
-    return `${href}${href.includes('?') ? '&' : '?'}report_type=student`;
+    if (!reportType || reportType === 'teacher' || href === '/attendance-summary') return href;
+    return `${href}${href.includes('?') ? '&' : '?'}report_type=${reportType}`;
 }
 
 export function AttendanceTypeToggle({
@@ -43,6 +43,7 @@ export function AttendanceTypeToggle({
             {([
                 { key: 'teacher', label: 'Teacher', icon: GraduationCap },
                 { key: 'student', label: 'Student', icon: Users },
+                { key: 'staff', label: 'Other Staff', icon: Briefcase },
             ] as const).map((option) => {
                 const Icon = option.icon;
                 const active = value === option.key;
@@ -76,10 +77,10 @@ export default function TeacherAttendanceNav({ current, date, extra, reportType 
 
     return (
         <div className="flex flex-wrap items-center gap-2">
-            <div className="inline-flex flex-wrap items-center gap-1 rounded-xl bg-slate-100/80 p-1 border border-slate-200/70">
+            {!dailyActive && <div className="inline-flex flex-wrap items-center gap-1 rounded-xl bg-slate-100/80 p-1 border border-slate-200/70">
                 {links.map((link) => {
                     const Icon = link.icon;
-                    const active = link.key === 'daily' ? dailyActive : current === link.key;
+                    const active = current === link.key;
 
                     return (
                         <Link
@@ -97,7 +98,7 @@ export default function TeacherAttendanceNav({ current, date, extra, reportType 
                         </Link>
                     );
                 })}
-            </div>
+            </div>}
             <Link
                 href="/leave-applications"
                 className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200/80 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 shadow-sm hover:bg-slate-50 hover:text-slate-900 transition-colors"
@@ -105,14 +106,7 @@ export default function TeacherAttendanceNav({ current, date, extra, reportType 
                 <CalendarClock className="h-3.5 w-3.5 text-slate-400" />
                 Leaves
             </Link>
-            <Link
-                href="/device-settings"
-                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200/80 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 shadow-sm hover:bg-slate-50 hover:text-slate-900 transition-colors"
-            >
-                <Settings className="h-3.5 w-3.5 text-slate-400" />
-                Settings
-            </Link>
-            {(current === 'daily' || current === 'create') && (
+            {dailyActive && reportType !== 'staff' && (
                 <Link
                     href={markHref}
                     className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-3.5 py-1.5 text-xs font-semibold text-white shadow-sm hover:bg-slate-800 transition-colors"

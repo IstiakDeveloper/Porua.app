@@ -17,8 +17,14 @@ interface SectionOption {
     class_id: number;
 }
 
+interface ShiftOption {
+    id: number;
+    name: string;
+}
+
 interface Props {
-    reportType?: 'teacher' | 'student';
+    reportType?: AttendancePersonType;
+    shifts?: ShiftOption[];
     departments: string[];
     classes?: ClassOption[];
     sections?: SectionOption[];
@@ -29,6 +35,7 @@ interface Props {
         department?: string;
         class_id?: string | number | null;
         section_id?: string | number | null;
+        shift_id?: string | number | null;
     };
 }
 
@@ -40,14 +47,17 @@ export default function SheetReport({
     departments,
     classes = [],
     sections = [],
+    shifts = [],
     filters,
 }: Props) {
-    const [type, setType] = useState<'teacher' | 'student'>(filters.report_type === 'student' || reportType === 'student' ? 'student' : 'teacher');
+    const [type, setType] = useState<AttendancePersonType>(reportType);
     const [startDate, setStartDate] = useState(filters.start_date);
     const [endDate, setEndDate] = useState(filters.end_date);
     const [department, setDepartment] = useState(filters.department || '');
     const [classId, setClassId] = useState(filters.class_id ? String(filters.class_id) : '');
     const [sectionId, setSectionId] = useState(filters.section_id ? String(filters.section_id) : '');
+
+    const [shiftId, setShiftId] = useState(filters.shift_id ? String(filters.shift_id) : '');
 
     const sectionItems = useMemo(
         () => sections
@@ -70,6 +80,7 @@ export default function SheetReport({
         setDepartment('');
         setClassId('');
         setSectionId('');
+        setShiftId('');
         router.get('/teacher-attendance/sheet-report', {
             report_type: next,
             start_date: startDate,
@@ -82,6 +93,7 @@ export default function SheetReport({
         params.set('report_type', type);
         params.set('start_date', startDate);
         params.set('end_date', endDate);
+        if (shiftId && type !== 'staff') params.set('shift_id', shiftId);
         if (type === 'student') {
             if (classId) params.set('class_id', classId);
             if (sectionId) params.set('section_id', sectionId);
@@ -98,7 +110,7 @@ export default function SheetReport({
             <div className="space-y-5">
                 <AttendancePageHeader
                     title="Attendance Sheet Report"
-                    subtitle={type === 'student' ? 'Printable date-range sheet for students' : 'Printable date-range sheet for teachers'}
+                    subtitle={'Printable list of everyone for each day'}
                     current="sheet"
                     reportType={type}
                     onTypeChange={switchType}
@@ -112,7 +124,7 @@ export default function SheetReport({
                         <div>
                             <h2 className="text-sm font-semibold text-slate-900">Sheet Parameters</h2>
                             <p className="mt-0.5 text-xs text-slate-500">
-                                {type === 'student' ? 'Generate a printable class / section attendance sheet for students.' : 'Generate a printable department attendance sheet for teachers.'}
+                                {{ student: 'All students, or one class, section or shift.', teacher: 'All teachers, or one department or shift.', staff: 'All other staff.' }[type]}
                             </p>
                         </div>
                     </div>
@@ -150,8 +162,8 @@ export default function SheetReport({
                                     />
                                 </div>
                             </>
-                        ) : (
-                            <div className="sm:col-span-2">
+                        ) : type === 'teacher' && (
+                            <div>
                                 <label className={fieldLabel}>Department</label>
                                 <ComboSelect
                                     value={department || null}
@@ -160,6 +172,19 @@ export default function SheetReport({
                                     placeholder="All departments"
                                 />
                             </div>
+                        )}
+                        {type !== 'staff' && (
+                                <div>
+                                    <label className={fieldLabel}>Shift</label>
+                                    <ComboSelect
+                                        value={shiftId || null}
+                                        onChange={(next) => {
+                                            setShiftId(next || '');
+                                        }}
+                                        items={shifts.map((item) => ({ value: String(item.id), label: item.name }))}
+                                        placeholder="All shifts"
+                                    />
+                                </div>
                         )}
                     </div>
 

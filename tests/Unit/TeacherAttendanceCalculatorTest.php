@@ -13,7 +13,7 @@ test('weekend uses carbon day of week friday saturday', function () {
 
 test('future dates without a record stay blank', function () {
     $status = TeacherAttendanceCalculator::determineStatus(
-        now()->addDay()->toDateString(),
+        now()->next('Monday')->toDateString(),
         null,
         null,
         [5, 6],

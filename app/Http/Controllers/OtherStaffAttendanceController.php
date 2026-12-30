@@ -2,8 +2,10 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\DeviceSetting;
 use App\Models\OtherStaff;
 use App\Models\OtherStaffAttendance;
+use App\Support\TeacherAttendanceCalculator;
 use Carbon\Carbon;
 use Carbon\CarbonPeriod;
 use Illuminate\Http\Request;
@@ -55,6 +57,7 @@ class OtherStaffAttendanceController extends Controller
             'early_leave' => OtherStaffAttendance::whereDate('date', $date)->where('status', 'early_leave')->count(),
             'absent' => OtherStaffAttendance::whereDate('date', $date)->where('status', 'absent')->count(),
             'weekend' => OtherStaffAttendance::whereDate('date', $date)->where('status', 'weekend')->count(),
+            'leave' => OtherStaffAttendance::whereDate('date', $date)->where('status', 'leave')->count(),
         ];
 
         return Inertia::render('OtherStaff/Attendance', [
@@ -78,7 +81,7 @@ class OtherStaffAttendanceController extends Controller
         $validated = $request->validate([
             'other_staff_id' => 'required|exists:other_staff,id',
             'date' => 'required|date',
-            'status' => 'required|in:present,late,early_leave,absent,weekend,holiday',
+            'status' => 'required|in:present,late,early_leave,absent,leave,half_day,weekend,holiday',
             'in_time' => 'nullable|string',
             'out_time' => 'nullable|string',
             'notes' => 'nullable|string',
@@ -126,6 +129,9 @@ class OtherStaffAttendanceController extends Controller
         }
         $staffMembers = $staffQuery->orderBy('name')->get();
 
+        $settings = DeviceSetting::current();
+        $holidayMap = TeacherAttendanceCalculator::holidayMap($startDateStr, $endDateStr);
+
         // Calculate metrics per staff member
         $calculatorResults = [];
         $overallStats = [
@@ -155,15 +161,19 @@ class OtherStaffAttendanceController extends Controller
             $staffWeekend = 0;
             $staffWorkMinutes = 0;
 
+            $staffLeave = 0;
+            $staffHoliday = 0;
+            $staffHalfDay = 0;
+            $staffSettings = $settings->forStaff($staff);
+
             $dailyDetails = [];
 
             foreach ($period as $dt) {
                 $dayStr = $dt->toDateString();
-                $isStaffWeekend = $staff->isWeekend($dayStr);
 
                 $rec = $records->get($dayStr);
 
-                $status = $rec ? $rec->status : ($isStaffWeekend ? 'weekend' : 'absent');
+                $status = TeacherAttendanceCalculator::resolveDay($dayStr, $rec, $staffSettings, $staffSettings->weekend_days, $holidayMap, personType: 'staff')['status'];
                 $inTimeFormatted = $rec && $rec->in_time ? Carbon::parse($rec->in_time)->format('h:i A') : '-';
                 $outTimeFormatted = $rec && $rec->out_time ? Carbon::parse($rec->out_time)->format('h:i A') : '-';
 
@@ -190,12 +200,21 @@ class OtherStaffAttendanceController extends Controller
                     case 'weekend':
                         $staffWeekend++;
                         break;
+                    case 'leave':
+                        $staffLeave++;
+                        break;
+                    case 'holiday':
+                        $staffHoliday++;
+                        break;
+                    case 'half_day':
+                        $staffHalfDay++;
+                        break;
                 }
 
                 $dailyDetails[] = [
                     'date' => $dayStr,
                     'day_name' => $dt->format('l'),
-                    'status' => $status,
+                    'status' => $status ?? 'pending',
                     'in_time' => $inTimeFormatted,
                     'out_time' => $outTimeFormatted,
                     'worked_hours' => round($workedMinutes / 60, 2),
@@ -203,7 +222,7 @@ class OtherStaffAttendanceController extends Controller
                 ];
             }
 
-            $totalWorkingDays = count($dailyDetails) - $staffWeekend;
+            $totalWorkingDays = $staffPresent + $staffLate + $staffEarlyLeave + $staffHalfDay + $staffAbsent + $staffLeave;
 
             $calculatorResults[] = [
                 'staff' => [
@@ -223,6 +242,9 @@ class OtherStaffAttendanceController extends Controller
                     'early_leave' => $staffEarlyLeave,
                     'absent' => $staffAbsent,
                     'weekend' => $staffWeekend,
+                    'leave' => $staffLeave,
+                    'holiday' => $staffHoliday,
+                    'half_day' => $staffHalfDay,
                     'total_worked_hours' => round($staffWorkMinutes / 60, 2),
                     'avg_daily_hours' => $totalWorkingDays > 0 ? round(($staffWorkMinutes / 60) / $totalWorkingDays, 2) : 0,
                 ],

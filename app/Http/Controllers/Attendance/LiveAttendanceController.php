@@ -3,13 +3,14 @@
 namespace App\Http\Controllers\Attendance;
 
 use App\Http\Controllers\Controller;
+use App\Models\AttendanceAlert;
 use App\Models\AttendanceDevice;
 use App\Models\AttendancePunch;
 use App\Models\AttendanceShift;
-use App\Models\Campus;
 use App\Models\OtherStaffAttendance;
 use App\Models\SchoolClass;
 use App\Models\StudentAttendance;
+use App\Models\Teacher;
 use App\Models\TeacherAttendance;
 use App\Services\Attendance\DeviceRoster;
 use Illuminate\Http\Request;
@@ -23,7 +24,6 @@ class LiveAttendanceController extends Controller
 
         $filters = $request->validate([
             'date' => 'nullable|date_format:Y-m-d',
-            'campus_id' => 'nullable|integer',
             'shift_id' => 'nullable|integer',
             'class_id' => 'nullable|integer',
             'type' => 'nullable|in:student,teacher,staff',
@@ -33,18 +33,19 @@ class LiveAttendanceController extends Controller
         $classes = SchoolClass::query()->active()->ordered()->get(['id', 'name', 'attendance_shift_id']);
         $shiftOf = $classes->pluck('attendance_shift_id', 'id');
         $names = $classes->pluck('name', 'id');
+        $teacherShifts = Teacher::query()->pluck('attendance_shift_id', 'id');
 
         $rows = [
             'student' => StudentAttendance::query()->whereDate('date', $date)->get()->keyBy('student_id'),
             'teacher' => TeacherAttendance::query()->whereDate('date', $date)->get()->keyBy('teacher_id'),
             'staff' => OtherStaffAttendance::query()->whereDate('date', $date)->get()->keyBy('other_staff_id'),
         ];
-        $punches = AttendancePunch::query()->with('device.campus')->where('status', 'processed')
+        $punches = AttendancePunch::query()->with('device:id,name')->where('status', 'processed')
             ->whereBetween('punched_at', [$date.' 00:00:00', $date.' 23:59:59'])->orderBy('punched_at')->get()
             ->groupBy(fn ($punch) => $punch->person_type.':'.$punch->person_id);
 
         $people = $roster->people()->values()
-            ->map(function ($person) use ($rows, $punches, $names) {
+            ->map(function ($person) use ($rows, $punches, $names, $shiftOf, $teacherShifts) {
                 $row = $rows[$person['type']]->get($person['id']);
                 $own = $punches->get($person['type'].':'.$person['id'], collect());
 
@@ -54,15 +55,14 @@ class LiveAttendanceController extends Controller
                     'status' => $row?->status ?? 'waiting',
                     'in_time' => $row?->in_time?->format('h:i A'),
                     'out_time' => $row?->out_time?->format('h:i A'),
-                    'campuses' => $own->map(fn ($punch) => $punch->device->campus?->name ?? $punch->device->name)->unique()->values(),
-                    'campus_ids' => $own->map(fn ($punch) => $punch->device->campus_id)->unique()->values(),
+                    'machines' => $own->map(fn ($punch) => $punch->device->name)->unique()->values(),
+                    'shift_id' => $person['type'] === 'teacher' ? ($teacherShifts[$person['id']] ?? null) : ($shiftOf[$person['class_id']] ?? null),
                     'last_punch' => $own->last()?->punched_at->format('H:i:s'),
                 ];
             })
             ->when($filters['type'] ?? null, fn ($c, $type) => $c->where('type', $type))
             ->when($filters['class_id'] ?? null, fn ($c, $id) => $c->where('class_id', (int) $id))
-            ->when($filters['shift_id'] ?? null, fn ($c, $id) => $c->filter(fn ($p) => $p['class_id'] && (int) ($shiftOf[$p['class_id']] ?? 0) === (int) $id))
-            ->when($filters['campus_id'] ?? null, fn ($c, $id) => $c->filter(fn ($p) => $p['campus_ids']->contains((int) $id)));
+            ->when($filters['shift_id'] ?? null, fn ($c, $id) => $c->filter(fn ($p) => (int) $p['shift_id'] === (int) $id));
 
         $stats = $people->countBy('status');
 
@@ -72,11 +72,11 @@ class LiveAttendanceController extends Controller
             'stats' => $stats,
             'total' => $people->count(),
             'filters' => ['date' => $date] + $filters,
-            'campuses' => Campus::query()->orderBy('id')->get(['id', 'name']),
+            'alerts' => AttendanceAlert::query()->open()->latest('id')->get(['id', 'message']),
             'shifts' => AttendanceShift::query()->orderBy('in_time')->get(['id', 'name']),
             'classes' => $classes->map->only(['id', 'name']),
-            'devices' => AttendanceDevice::query()->active()->with('campus:id,name')->get()->map(fn ($device) => [
-                'name' => $device->name, 'campus' => $device->campus?->name, 'online' => $device->isOnline(),
+            'devices' => AttendanceDevice::query()->active()->get()->map(fn ($device) => [
+                'name' => $device->name, 'online' => $device->isOnline(),
             ]),
         ]);
     }

@@ -1,15 +1,15 @@
-import { bdToday, bdDateTimeLabel } from '@/utils/datetime';
+import { bdToday } from '@/utils/datetime';
 import React, { useMemo, useState } from 'react';
 import { Head, Link, router } from '@inertiajs/react';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import Button from '@/Components/Button';
 import ComboSelect from '@/Components/ComboSelect';
+import Modal from '@/Components/Modal';
 import IndexPagination from '@/Components/IndexPagination';
 import { AttendancePageHeader, type AttendancePersonType } from '@/Components/TeacherAttendanceNav';
 import {
     Calendar,
     Users,
-    Trash2,
     Clock,
     UserCheck,
     UserX,
@@ -34,6 +34,7 @@ interface AttendanceRow {
     id: number | null;
     teacher_id: number;
     date: string;
+    manual: boolean;
     status: string | null;
     in_time: string | null;
     out_time: string | null;
@@ -45,10 +46,9 @@ interface AttendanceRow {
     teacher: Person;
 }
 
-interface DeviceSettingInfo {
-    device_name: string;
-    device_ip: string;
-    last_sync_at: string | null;
+interface ShiftOption {
+    id: number;
+    name: string;
 }
 
 interface ClassOption {
@@ -82,6 +82,7 @@ interface IndexProps {
         department?: string;
         class_id?: string | number | null;
         section_id?: string | number | null;
+        shift_id?: string | number | null;
         per_page?: number;
     };
     stats: {
@@ -99,7 +100,8 @@ interface IndexProps {
     classes?: ClassOption[];
     sections?: SectionOption[];
     needsClass?: boolean;
-    deviceSetting?: DeviceSettingInfo | null;
+    shifts?: ShiftOption[];
+    canEdit?: boolean;
 }
 
 const statusConfig: Record<string, { label: string; badge: string; dot: string }> = {
@@ -136,16 +138,20 @@ export default function Index({
     classes = [],
     sections = [],
     needsClass = false,
-    deviceSetting,
+    shifts = [],
+    canEdit = false,
 }: IndexProps) {
     const isStudent = reportType === 'student';
-    const personLabel = isStudent ? 'student' : 'teacher';
+    const personLabel = { student: 'student', teacher: 'teacher', staff: 'staff member' }[reportType];
     const [selectedDate, setSelectedDate] = useState(filters.date || bdToday());
     const [selectedStatus, setSelectedStatus] = useState(filters.status || '');
     const [search, setSearch] = useState(filters.search || '');
     const [department, setDepartment] = useState(filters.department || '');
     const [classId, setClassId] = useState(filters.class_id ? String(filters.class_id) : '');
     const [sectionId, setSectionId] = useState(filters.section_id ? String(filters.section_id) : '');
+
+    const [shiftId, setShiftId] = useState(filters.shift_id ? String(filters.shift_id) : '');
+    const [editing, setEditing] = useState<AttendanceRow | null>(null);
 
     const sectionItems = useMemo(
         () => sections
@@ -164,6 +170,7 @@ export default function Index({
             department: nextType === 'teacher' ? (overrides.department ?? department) || undefined : undefined,
             class_id: nextType === 'student' ? (overrides.class_id ?? classId) || undefined : undefined,
             section_id: nextType === 'student' ? (overrides.section_id ?? sectionId) || undefined : undefined,
+            shift_id: nextType !== 'staff' ? (overrides.shift_id ?? shiftId) || undefined : undefined,
         }, { preserveState: true, preserveScroll: true });
     };
 
@@ -171,20 +178,16 @@ export default function Index({
         setDepartment('');
         setClassId('');
         setSectionId('');
+        setShiftId('');
         setSearch('');
         applyFilters({
             report_type: next,
             department: '',
             class_id: '',
             section_id: '',
+            shift_id: '',
             search: '',
         });
-    };
-
-    const handleDelete = (id: number) => {
-        if (confirm('Are you sure you want to delete this attendance record?')) {
-            router.delete(isStudent ? `/student-attendance/${id}` : `/teacher-attendance/${id}`, { preserveScroll: true });
-        }
     };
 
     const markHref = isStudent
@@ -198,19 +201,11 @@ export default function Index({
             <div className="space-y-5">
                 <AttendancePageHeader
                     title="Daily Attendance"
-                    subtitle={isStudent ? 'All students for the selected date, including unmarked records' : 'All teachers for the selected date, including unmarked records'}
+                    subtitle={{ student: 'Choose a class or shift to see its students', teacher: 'All teachers for the selected date', staff: 'All other staff for the selected date' }[reportType]}
                     current="daily"
                     date={selectedDate}
                     reportType={reportType}
                     onTypeChange={switchType}
-                    extra={deviceSetting ? (
-                        <div className="hidden xl:flex items-center gap-1.5 rounded-xl border border-slate-200/80 bg-slate-50/80 px-3 py-1.5 text-[11px] text-slate-500 shadow-sm">
-                            <span className="font-semibold text-slate-700">{deviceSetting.device_name || 'Device'}</span>
-                            {deviceSetting.last_sync_at && (
-                                <span>· {bdDateTimeLabel(deviceSetting.last_sync_at)}</span>
-                            )}
-                        </div>
-                    ) : undefined}
                 />
                 {/* KPI Stat Cards */}
                 <div className="grid grid-cols-2 sm:grid-cols-4 xl:grid-cols-8 gap-2.5">
@@ -293,7 +288,7 @@ export default function Index({
                                     />
                                 </div>
                             </>
-                        ) : (
+                        ) : reportType === 'teacher' && (
                             <div className="md:col-span-2">
                                 <label className={fieldLabel}>Department</label>
                                 <ComboSelect
@@ -306,6 +301,20 @@ export default function Index({
                                     placeholder="All departments"
                                 />
                             </div>
+                        )}
+                        {reportType !== 'staff' && (
+                                <div className="md:col-span-2">
+                                    <label className={fieldLabel}>Shift</label>
+                                    <ComboSelect
+                                        value={shiftId || null}
+                                        onChange={(next) => {
+                                            setShiftId(next || '');
+                                            applyFilters({ shift_id: next || '' });
+                                        }}
+                                        items={shifts.map((item) => ({ value: String(item.id), label: item.name }))}
+                                        placeholder="All shifts"
+                                    />
+                                </div>
                         )}
                         <div className="md:col-span-2">
                             <label className={fieldLabel}>Status</label>
@@ -360,7 +369,7 @@ export default function Index({
                         <table className="w-full text-left">
                             <thead className="border-b border-slate-200 bg-slate-100/90">
                                 <tr>
-                                    {[isStudent ? 'Student' : 'Teacher', 'ID', isStudent ? 'Class' : 'Dept', 'Status', 'In', 'Out', 'Hours', 'Remarks', ''].map((heading, i) => (
+                                    {[{ student: 'Student', teacher: 'Teacher', staff: 'Staff' }[reportType], 'ID', { student: 'Class', teacher: 'Dept', staff: '' }[reportType] || ' ', 'Status', 'In', 'Out', 'Hours', 'Remarks', ''].map((heading, i) => (
                                         <th
                                             key={i}
                                             className={`px-3 py-2 text-[10px] font-bold uppercase tracking-wider text-slate-700 ${heading === '' ? 'text-right' : ''}`}
@@ -430,14 +439,14 @@ export default function Index({
                                                 {row.auto_remarks || row.remarks || '—'}
                                             </td>
                                             <td className="px-3 py-2 text-right">
-                                                <button
+                                                {canEdit && <button
                                                     type="button"
-                                                    onClick={() => openEditModal(row)}
+                                                    onClick={() => setEditing(row)}
                                                     className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2 py-1 text-[10px] font-semibold text-slate-700 hover:bg-slate-100 hover:text-slate-900 transition-colors shadow-2xs"
                                                 >
                                                     <Edit className="h-3 w-3" />
                                                     Edit
-                                                </button>
+                                                </button>}
                                             </td>
                                         </tr>
                                     );
@@ -447,13 +456,13 @@ export default function Index({
                                             <div className="mx-auto mb-2 flex h-10 w-10 items-center justify-center rounded-xl bg-slate-100 text-slate-400">
                                                 <Users className="h-5 w-5" />
                                             </div>
-                                            <p className="text-xs font-semibold text-slate-700">No attendance records found</p>
+                                            <p className="text-xs font-semibold text-slate-700">{needsClass ? 'Choose a class or shift' : 'No attendance records found'}</p>
                                             <p className="text-[11px] text-slate-400 mt-0.5">Try adjusting your date or filter options</p>
-                                            <Link href={markHref} className="mt-4 inline-block">
+                                            {reportType !== 'staff' && <Link href={markHref} className="mt-4 inline-block">
                                                 <Button size="sm" className="rounded-xl bg-slate-900 text-white hover:bg-slate-800" icon={<Plus className="h-3.5 w-3.5" />}>
                                                     Mark Attendance
                                                 </Button>
-                                            </Link>
+                                            </Link>}
                                         </td>
                                     </tr>
                                 )}
@@ -469,6 +478,79 @@ export default function Index({
                     />
                 </div>
             </div>
+            {editing && <EditEntry key={`${editing.teacher_id}-${editing.date}`} row={editing} type={reportType} close={() => setEditing(null)} />}
         </AuthenticatedLayout>
+    );
+}
+
+function EditEntry({ row, type, close }: { row: AttendanceRow; type: AttendancePersonType; close: () => void }) {
+    const clock = (value: string | null) => (value ? value.slice(11, 16) : '');
+    const [data, setData] = useState({
+        status: row.status && row.status !== 'weekend' ? row.status : 'present',
+        in_time: clock(row.in_time),
+        out_time: clock(row.out_time),
+        reason: row.remarks ?? '',
+    });
+    const [errors, setErrors] = useState<Record<string, string>>({});
+    const [busy, setBusy] = useState(false);
+    const target = { type, person_id: row.teacher_id, date: row.date };
+    const options = { preserveScroll: true, onStart: () => setBusy(true), onFinish: () => setBusy(false), onError: setErrors, onSuccess: close };
+    const withTimes = !['absent', 'leave', 'holiday'].includes(data.status);
+    const allowed = statusItems.filter((item) => item.value !== 'weekend' && !(type === 'student' && item.value === 'early_leave'));
+
+    return (
+        <Modal show onClose={close} title={`${row.teacher.name}, ${row.date}`} maxWidth="md">
+            <form
+                className="space-y-4 p-5"
+                onSubmit={(e) => {
+                    e.preventDefault();
+                    router.put('/attendance-entry', { ...target, ...data, in_time: withTimes ? data.in_time : '', out_time: withTimes ? data.out_time : '' }, options);
+                }}
+            >
+                <label className="block">
+                    <span className={fieldLabel}>Status</span>
+                    <select className={dateInput} value={data.status} onChange={(e) => setData({ ...data, status: e.target.value })}>
+                        {allowed.map((item) => (
+                            <option key={item.value} value={item.value}>
+                                {item.label}
+                            </option>
+                        ))}
+                    </select>
+                </label>
+                {withTimes && (
+                    <div className="grid grid-cols-2 gap-3">
+                        <label className="block">
+                            <span className={fieldLabel}>In</span>
+                            <input type="time" className={dateInput} value={data.in_time} onChange={(e) => setData({ ...data, in_time: e.target.value })} />
+                        </label>
+                        <label className="block">
+                            <span className={fieldLabel}>Out</span>
+                            <input type="time" className={dateInput} value={data.out_time} onChange={(e) => setData({ ...data, out_time: e.target.value })} />
+                        </label>
+                    </div>
+                )}
+                <label className="block">
+                    <span className={fieldLabel}>Reason</span>
+                    <input className={dateInput} value={data.reason} onChange={(e) => setData({ ...data, reason: e.target.value })} />
+                </label>
+                {Object.values(errors).map((message) => (
+                    <p key={message} className="text-xs text-rose-600">
+                        {message}
+                    </p>
+                ))}
+                <div className="flex justify-between gap-2">
+                    {row.manual ? (
+                        <Button type="button" size="sm" variant="outline" disabled={busy} onClick={() => router.delete('/attendance-entry', { ...options, data: target })}>
+                            Use machine record
+                        </Button>
+                    ) : (
+                        <span />
+                    )}
+                    <Button type="submit" size="sm" loading={busy}>
+                        Save
+                    </Button>
+                </div>
+            </form>
+        </Modal>
     );
 }

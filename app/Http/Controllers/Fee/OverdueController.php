@@ -9,6 +9,8 @@ use App\Models\FeeType;
 use App\Models\SchoolClass;
 use App\Models\Section;
 use App\Models\Student;
+use App\Models\SmsSetting;
+use App\Services\Sms\SmsService;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
@@ -243,34 +245,35 @@ class OverdueController extends Controller
     /**
      * Send reminder to student/parent.
      */
-    public function sendReminder(Request $request)
+    public function sendReminder(Request $request, SmsService $sms)
     {
-        $request->validate([
-            'student_id' => 'required|exists:students,id',
-            'fee_collection_id' => 'nullable|exists:fee_collections,id',
-            'reminder_type' => 'required|in:email,sms,both',
-        ]);
+        $request->validate(['student_id' => 'required|exists:students,id']);
 
-        $student = Student::with(['user', 'parent'])->findOrFail($request->student_id);
-        $studentName = $student->full_name ?: ($student->user->name ?? 'Student');
+        return $this->remind($sms, Student::whereKey($request->student_id)->get());
+    }
 
-        $channel = match ($request->reminder_type) {
-            'email' => 'via email',
-            'sms' => 'via SMS',
-            'both' => 'via SMS & email',
-            default => '',
-        };
+    private function remind(SmsService $sms, $students)
+    {
+        if (! SmsSetting::current()->isReady()) {
+            return back()->with('error', 'No SMS was sent. Turn on SMS in Attendance > Settings > SMS first.');
+        }
+        $result = $sms->queueFeeReminders($students);
+        $details = collect([
+            'no_phone' => 'without a phone number',
+            'already' => 'already reminded today',
+            'nothing_due' => 'with nothing overdue',
+        ])->filter(fn ($text, $key) => $result[$key] > 0)->map(fn ($text, $key) => "{$result[$key]} {$text}")->implode(', ');
+        $message = "{$result['queued']} fee reminder SMS queued.".($details ? " Skipped: {$details}." : '');
 
-        return back()->with('success', "Reminder dispatched to {$studentName} {$channel} successfully.");
+        return back()->with($result['queued'] > 0 ? 'success' : 'error', $message);
     }
 
     /**
      * Bulk send reminders to filtered students or selected fee collections.
      */
-    public function bulkReminder(Request $request)
+    public function bulkReminder(Request $request, SmsService $sms)
     {
         $request->validate([
-            'reminder_type' => 'required|in:email,sms,both',
             'days_filter' => 'nullable|string',
             'class_id' => 'nullable',
             'section_id' => 'nullable',
@@ -293,16 +296,8 @@ class OverdueController extends Controller
             $this->applyFilters($query, $request, $today);
         }
 
-        $reminderCount = $query->count();
-
-        $channelText = match ($request->reminder_type) {
-            'email' => 'via Email',
-            'sms' => 'via SMS',
-            'both' => 'via SMS & Email',
-            default => '',
-        };
-
-        return back()->with('success', "Dispatched reminders to {$reminderCount} students {$channelText} successfully.");
+        // One SMS per student with the whole overdue amount, however many fees are selected.
+        return $this->remind($sms, Student::whereIn('id', $query->pluck('student_id')->unique())->get());
     }
 
     /**

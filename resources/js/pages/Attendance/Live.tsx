@@ -12,18 +12,18 @@ type Person = {
     status: string;
     in_time: string | null;
     out_time: string | null;
-    campuses: string[];
+    machines: string[];
 };
-type Filters = { date: string } & Partial<Record<'campus_id' | 'shift_id' | 'class_id' | 'type' | 'status', string>>;
+type Filters = { date: string } & Partial<Record<'shift_id' | 'class_id' | 'type' | 'status', string>>;
 type Props = {
     people: Person[];
     stats: Record<string, number>;
     total: number;
     filters: Filters;
-    campuses: Option[];
+    alerts: { id: number; message: string }[];
     shifts: Option[];
     classes: Option[];
-    devices: { name: string; campus: string | null; online: boolean }[];
+    devices: { name: string; online: boolean }[];
 };
 
 const input = 'w-full rounded-lg border border-gray-300 px-3 py-2 text-sm';
@@ -44,7 +44,7 @@ const colors: Record<string, string> = {
     absent: 'bg-red-100 text-red-700',
 };
 
-export default function Live({ people, stats, total, filters, campuses, shifts, classes, devices }: Props) {
+export default function Live({ people, stats, total, filters, alerts, shifts, classes, devices }: Props) {
     usePoll(20000);
     const set = (key: string, value: string) =>
         router.get('/attendance-live', Object.fromEntries(Object.entries({ ...filters, [key]: value }).filter(([, v]) => v)), { preserveState: true, preserveScroll: true, replace: true });
@@ -70,11 +70,16 @@ export default function Live({ people, stats, total, filters, campuses, shifts, 
                     <div className="flex flex-wrap gap-2 text-xs">
                         {devices.map((device) => (
                             <span key={device.name} className={`rounded-full px-2.5 py-1 font-semibold ${device.online ? 'bg-emerald-100 text-emerald-800' : 'bg-red-100 text-red-700'}`}>
-                                {device.campus ?? device.name}: {device.online ? 'online' : 'offline'}
+                                {device.name}: {device.online ? 'online' : 'offline'}
                             </span>
                         ))}
                     </div>
                 </div>
+                {alerts.map((alert) => (
+                    <p key={alert.id} className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900" role="alert">
+                        {alert.message}
+                    </p>
+                ))}
                 <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
                     <button type="button" onClick={() => set('status', '')} className="rounded-lg border border-gray-200 bg-white p-3 text-left">
                         <div className="text-xs text-gray-500">Total</div>
@@ -93,14 +98,13 @@ export default function Live({ people, stats, total, filters, campuses, shifts, 
                     ))}
                 </div>
                 <Card>
-                    <div className="mb-4 grid gap-3 sm:grid-cols-3 lg:grid-cols-5">
+                    <div className="mb-4 grid gap-3 sm:grid-cols-3 lg:grid-cols-4">
                         <input type="date" aria-label="Date" className={input} value={filters.date} onChange={(e) => e.target.value && set('date', e.target.value)} />
                         {select('type', 'Everyone', [
                             { value: 'student', label: 'Students' },
                             { value: 'teacher', label: 'Teachers' },
                             { value: 'staff', label: 'Other staff' },
                         ])}
-                        {select('campus_id', 'All campuses', named(campuses))}
                         {select('shift_id', 'All shifts', named(shifts))}
                         {select('class_id', 'All classes', named(classes))}
                     </div>
@@ -108,7 +112,7 @@ export default function Live({ people, stats, total, filters, campuses, shifts, 
                         <table className="min-w-full divide-y divide-gray-200 text-sm">
                             <thead>
                                 <tr>
-                                    {['Name', 'No.', 'Class', 'Status', 'In', 'Out', 'Campus'].map((label) => (
+                                    {['Name', 'No.', 'Class', 'Status', 'In', 'Out', 'Machine'].map((label) => (
                                         <th key={label} className="px-3 py-2 text-left text-xs font-semibold uppercase text-gray-500">
                                             {label}
                                         </th>
@@ -126,7 +130,7 @@ export default function Live({ people, stats, total, filters, campuses, shifts, 
                                         </td>
                                         <td className="px-3 py-2">{person.in_time ?? '-'}</td>
                                         <td className="px-3 py-2">{person.out_time ?? '-'}</td>
-                                        <td className="px-3 py-2">{person.campuses.join(', ') || '-'}</td>
+                                        <td className="px-3 py-2">{person.machines.join(', ') || '-'}</td>
                                     </tr>
                                 ))}
                             </tbody>

@@ -46,7 +46,7 @@ interface AttendanceRecord {
     date: string;
     in_time: string | null;
     out_time: string | null;
-    status: 'present' | 'late' | 'early_leave' | 'absent' | 'weekend' | 'holiday';
+    status: 'present' | 'late' | 'early_leave' | 'absent' | 'weekend' | 'holiday' | 'leave' | 'half_day' | 'pending';
     device_sn: string | null;
     notes: string | null;
     other_staff?: StaffItem;
@@ -69,6 +69,8 @@ interface CalculatorSummary {
     early_leave: number;
     absent: number;
     weekend: number;
+    leave: number;
+    holiday: number;
     total_worked_hours: number;
     avg_daily_hours: number;
 }
@@ -76,7 +78,7 @@ interface CalculatorSummary {
 interface DailyDetail {
     date: string;
     day_name: string;
-    status: 'present' | 'late' | 'early_leave' | 'absent' | 'weekend' | 'holiday';
+    status: 'present' | 'late' | 'early_leave' | 'absent' | 'weekend' | 'holiday' | 'leave' | 'half_day' | 'pending';
     in_time: string;
     out_time: string;
     worked_hours: number;
@@ -358,6 +360,8 @@ export default function OtherStaffAttendance({
                                         <option value="early_leave">Early Leave</option>
                                         <option value="absent">Absent</option>
                                         <option value="weekend">Weekend</option>
+                                        <option value="leave">Leave</option>
+                                        <option value="holiday">Holiday</option>
                                     </Select>
                                 </div>
                                 <div className="flex items-end gap-2 pt-4">
@@ -580,6 +584,12 @@ export default function OtherStaffAttendance({
                                             <span className="px-2 py-0.5 rounded bg-blue-100 text-blue-900">
                                                 Weekend: {item.summary.weekend}
                                             </span>
+                                            <span className="px-2 py-0.5 rounded bg-sky-100 text-sky-900">
+                                                Leave: {item.summary.leave}
+                                            </span>
+                                            <span className="px-2 py-0.5 rounded bg-gray-100 text-gray-800">
+                                                Holiday: {item.summary.holiday}
+                                            </span>
                                             <span className="px-2 py-0.5 rounded bg-indigo-100 text-indigo-900">
                                                 Hours: {item.summary.total_worked_hours}h ({item.summary.avg_daily_hours}h/day)
                                             </span>
@@ -685,6 +695,8 @@ export default function OtherStaffAttendance({
                                     <option value="absent">Absent</option>
                                     <option value="weekend">Weekend</option>
                                     <option value="holiday">Holiday</option>
+                                    <option value="leave">Leave</option>
+                                    <option value="half_day">Half Day</option>
                                 </Select>
                             </div>
                         </div>

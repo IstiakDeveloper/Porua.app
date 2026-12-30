@@ -10,6 +10,11 @@ class Teacher extends Model
 {
     use HasFactory, SoftDeletes;
 
+    public function attendanceShift()
+    {
+        return $this->belongsTo(AttendanceShift::class);
+    }
+
     protected $fillable = [
         'user_id',
         'employee_id',
@@ -58,6 +63,7 @@ class Teacher extends Model
         return [
             'date_of_birth' => 'date:Y-m-d',
             'joining_date' => 'date:Y-m-d',
+            'attendance_shift_from' => 'date:Y-m-d',
             'leaving_date' => 'date:Y-m-d',
             'salary' => 'decimal:2',
         ];

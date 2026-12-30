@@ -388,7 +388,7 @@ class PromotionService
                 && in_array($fee->status, ['pending', 'overdue'], true)
                 && (float) $fee->paid_amount === 0.0
                 && $fee->accounting_transaction_id === null;
-            $hasAttendance = StudentAttendance::query()
+            $hasAttendance = StudentAttendance::withoutGlobalScope('visible')
                 ->where('student_id', $student->id)
                 ->where('academic_year_id', $promotion->to_academic_year_id)
                 ->exists();

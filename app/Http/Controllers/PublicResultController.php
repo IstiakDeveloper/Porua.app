@@ -201,6 +201,7 @@ class PublicResultController extends Controller
         if ($yearId) {
             $rows = StudentAttendance::query()
                 ->where('student_id', $student->id)
+                ->whereNotIn('status', ['weekend', 'holiday'])
                 ->where('academic_year_id', $yearId);
             $days = (clone $rows)->count();
             $attended = (clone $rows)->whereIn('status', ['present', 'late', 'half_day'])->count();

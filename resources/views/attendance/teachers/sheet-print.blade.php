@@ -36,7 +36,7 @@
         <h1>{{ $schoolName }}</h1>
         @if(!empty($schoolAddress))<p>{{ $schoolAddress }}</p>@endif
         <h2>{{ $reportTitle ?? 'TEACHER ATTENDANCE SHEET' }}</h2>
-        <p>{{ $startDate }} to {{ $endDate }}@if(!empty($department)) · {{ $department }}@endif · {{ $teacherCount }} {{ ($reportType ?? 'teacher') === 'student' ? 'students' : 'teachers' }}</p>
+        <p>{{ $startDate }} to {{ $endDate }}@if(!empty($department)) · {{ $department }}@endif · {{ $teacherCount }} {{ ['student' => 'students', 'staff' => 'staff'][$reportType ?? ''] ?? 'teachers' }}</p>
     </div>
 
     <table class="overall">

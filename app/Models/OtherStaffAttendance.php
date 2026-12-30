@@ -36,6 +36,12 @@ class OtherStaffAttendance extends Model
         ];
     }
 
+    /** Same name as on the student and teacher records. */
+    public function getReasonAttribute(): ?string
+    {
+        return $this->notes;
+    }
+
     public function otherStaff()
     {
         return $this->belongsTo(OtherStaff::class, 'other_staff_id');

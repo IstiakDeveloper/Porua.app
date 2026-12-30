@@ -59,10 +59,10 @@ export default function Index() {
             color: 'bg-yellow-100 text-yellow-600',
         },
         {
-            title: 'Attendance Rules',
-            description: 'Working times, weekends, holidays and attendance machines',
+            title: 'Attendance Settings',
+            description: 'Machines, times, shifts, holidays and SMS',
             icon: <Server className="w-6 h-6" />,
-            href: '/device-settings',
+            href: '/attendance-devices',
             color: 'bg-indigo-100 text-indigo-600',
         },
         {

@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Symfony\Component\HttpFoundation\IpUtils;
 
 class AttendanceDevice extends Model
 {
@@ -30,11 +31,6 @@ class AttendanceDevice extends Model
 
     public const ONLINE_MINUTES = 5;
 
-    public function campus()
-    {
-        return $this->belongsTo(Campus::class);
-    }
-
     public function users()
     {
         return $this->hasMany(AttendanceDeviceUser::class);
@@ -58,6 +54,14 @@ class AttendanceDevice extends Model
     public function isOnline(): bool
     {
         return (bool) $this->last_seen_at?->gte(now()->subMinutes(self::ONLINE_MINUTES));
+    }
+
+    /** Empty list: any address may connect. */
+    public function acceptsIp(?string $ip): bool
+    {
+        $allowed = preg_split('/[\s,]+/', (string) $this->allowed_ips, -1, PREG_SPLIT_NO_EMPTY) ?: [];
+
+        return $allowed === [] || ($ip !== null && IpUtils::checkIp($ip, $allowed));
     }
 
     public function markSeen(?string $ip): void

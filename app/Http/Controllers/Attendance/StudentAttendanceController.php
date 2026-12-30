@@ -57,7 +57,7 @@ class StudentAttendanceController extends Controller
         $this->authorize('mark_attendance');
 
         $validated = $request->validate([
-            'date' => 'required|date',
+            'date' => ['required', 'date', ...(($hidden = StudentAttendance::hiddenBefore()) ? ['after_or_equal:'.$hidden] : [])],
             'class_id' => 'required|exists:classes,id',
             'section_id' => 'required|exists:sections,id',
             'attendances' => 'required|array',

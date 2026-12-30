@@ -14,7 +14,8 @@ class ExamYearSheetService
     {
         $base = StudentAttendance::query()
             ->where('student_id', $studentId)
-            ->where('academic_year_id', $yearId);
+            ->whereNotIn('status', ['weekend', 'holiday'])
+                ->where('academic_year_id', $yearId);
 
         $total = (clone $base)->count();
         if ($total === 0) {

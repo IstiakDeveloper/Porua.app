@@ -166,7 +166,7 @@ class DashboardController extends Controller
         $studentAbsent = (int) ($studentCounts['absent'] ?? 0);
         $studentLate = (int) ($studentCounts['late'] ?? 0);
         $studentTotal = (int) $studentCounts->sum();
-        $studentRate = $studentTotal > 0 ? round(($studentPresent / $studentTotal) * 100, 1) : 0;
+        $studentRate = $studentTotal > 0 ? round((($studentPresent + $studentLate) / $studentTotal) * 100, 1) : 0;
 
         $teacherCounts = TeacherAttendance::where('date', $attendanceDate)
             ->selectRaw('status, COUNT(*) as cnt')

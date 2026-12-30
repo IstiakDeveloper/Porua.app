@@ -39,14 +39,14 @@
     <div class="header">
         <h1>{{ $schoolName }}</h1>
         @if(!empty($schoolAddress))<p>{{ $schoolAddress }}</p>@endif
-        <h2>{{ ($reportType ?? 'teacher') === 'student' ? 'STUDENT' : 'TEACHER' }} ATTENDANCE — MONTHLY VIEW</h2>
+        <h2>{{ strtoupper($reportType ?? 'teacher') }} ATTENDANCE — MONTHLY VIEW</h2>
         <p>{{ $monthLabel }}</p>
     </div>
 
     <table>
         <thead>
             <tr>
-                <th class="name">{{ ($reportType ?? 'teacher') === 'student' ? 'Student' : 'Teacher' }}</th>
+                <th class="name">{{ ucfirst($reportType ?? 'teacher') }}</th>
                 @for($day = 1; $day <= $daysInMonth; $day++)
                     <th>{{ $day }}</th>
                 @endfor

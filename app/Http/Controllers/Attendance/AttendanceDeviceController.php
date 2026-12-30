@@ -3,19 +3,29 @@
 namespace App\Http\Controllers\Attendance;
 
 use App\Http\Controllers\Controller;
+use App\Models\AttendanceAlert;
 use App\Models\AttendanceDevice;
 use App\Models\AttendanceDeviceCommand;
 use App\Models\AttendancePin;
 use App\Models\AttendancePunch;
 use App\Models\AttendanceShift;
-use App\Models\Campus;
 use App\Models\DeviceSetting;
+use App\Models\Holiday;
 use App\Models\SchoolClass;
+use App\Models\Setting;
+use App\Models\SmsMessage;
+use App\Models\SmsSetting;
+use App\Models\Student;
+use App\Models\StudentAttendance;
+use App\Models\Teacher;
 use App\Services\Attendance\DeviceLogCleaner;
 use App\Services\Attendance\DeviceRoster;
 use App\Services\Attendance\DeviceUserSync;
 use App\Services\Attendance\PunchRecorder;
+use App\Services\Sms\SmsService;
+use App\Support\BdPhone;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 
@@ -32,7 +42,7 @@ class AttendanceDeviceController extends Controller
     {
         $settings = DeviceSetting::current();
         $people = $roster->people();
-        $devices = AttendanceDevice::query()->with(['campus:id,name', 'users'])->orderBy('id')->get();
+        $devices = AttendanceDevice::query()->with('users')->orderBy('id')->get();
         $commandCounts = AttendanceDeviceCommand::query()
             ->selectRaw('attendance_device_id, status, count(*) as total')->groupBy('attendance_device_id', 'status')->get()
             ->groupBy('attendance_device_id')->map(fn ($rows) => $rows->pluck('total', 'status'));
@@ -43,10 +53,9 @@ class AttendanceDeviceController extends Controller
 
         return Inertia::render('Attendance/Devices', [
             'devices' => $devices->map(fn (AttendanceDevice $device) => [
-                ...$device->only(['id', 'campus_id', 'name', 'model', 'serial_number', 'status', 'timezone_offset', 'user_sync_enabled',
-                    'log_clean_enabled', 'log_clean_days', 'last_ip', 'firmware', 'removal_hold', 'clean_note']),
+                ...$device->only(['id', 'name', 'model', 'serial_number', 'status', 'timezone_offset', 'user_sync_enabled',
+                    'log_clean_enabled', 'log_clean_days', 'last_ip', 'allowed_ips', 'firmware', 'removal_hold', 'clean_note']),
                 'accept_from' => $device->accept_from?->toDateString(),
-                'campus' => $device->campus?->name,
                 'online' => $device->isOnline(),
                 'last_seen_at' => $device->last_seen_at?->toIso8601String(),
                 'last_punch_at' => $device->last_punch_at?->toIso8601String(),
@@ -57,7 +66,6 @@ class AttendanceDeviceController extends Controller
                 'pending' => ($commandCounts[$device->id]['pending'] ?? 0) + ($commandCounts[$device->id]['sent'] ?? 0),
                 'failed' => $commandCounts[$device->id]['failed'] ?? 0,
             ]),
-            'campuses' => Campus::query()->orderBy('id')->get(['id', 'name', 'address', 'is_active']),
             'shifts' => AttendanceShift::query()->orderBy('in_time')->get(),
             'classes' => $classes->map(fn (SchoolClass $class) => [
                 ...$class->only(['id', 'name', 'attendance_shift_id']),
@@ -85,8 +93,86 @@ class AttendanceDeviceController extends Controller
                 'absent_after' => substr((string) $settings->auto_mark_absent_after, 0, 5),
                 'staff_start' => $settings->staff_attendance_start_date?->toDateString(),
                 'auto_absent' => $settings->auto_mark_absent,
+                'hidden_before' => StudentAttendance::hiddenBefore(),
+                'last_run' => Cache::get('attendance:last_run'),
+                'your_ip' => $request->ip(),
             ],
+            'teachers' => Teacher::query()->with('user:id,name')->where('status', 'active')->orderBy('id')->get()->map(fn (Teacher $teacher) => [
+                'id' => $teacher->id,
+                'name' => $roster->name('teacher', $teacher),
+                'employee_id' => $teacher->employee_id,
+                'shift_id' => $teacher->attendance_shift_id,
+                'shift_from' => $teacher->attendance_shift_from?->toDateString(),
+            ]),
+            'rules' => [
+                ...collect(['teacher_in_time', 'teacher_late_time', 'teacher_out_time', 'student_in_time', 'student_late_time'])
+                    ->mapWithKeys(fn ($field) => [$field => substr((string) $settings->{$field}, 0, 5)]),
+                'weekend_days' => array_map('strval', $settings->weekend_days ?? []),
+                'auto_mark_late' => $settings->auto_mark_late,
+                'auto_mark_early_leave' => $settings->auto_mark_early_leave,
+            ],
+            'holidays' => Holiday::query()->orderBy('date')->get()->map(fn (Holiday $holiday) => [
+                ...$holiday->only(['id', 'name', 'type', 'is_active']), 'date' => $holiday->date->toDateString(),
+            ]),
+            'alerts' => AttendanceAlert::query()->open()->latest('id')->get(['id', 'kind', 'message', 'created_at']),
+            'sms' => $this->smsPayload($people),
         ]);
+    }
+
+    private function smsPayload($people): array
+    {
+        $sms = SmsSetting::current();
+        $studentIds = $people->where('type', 'student')->pluck('id');
+        $classes = SchoolClass::query()->withTrashed()->pluck('name', 'id');
+
+        return [
+            'settings' => [
+                ...$sms->only(['enabled', 'gateway_url', 'method', 'body_type', 'success_text', 'sender_id', 'school_label', 'daily_limit',
+                    'on_absent', 'on_late', 'on_in', 'on_out', 'alert_phones']),
+                'params' => $sms->params ?? [],
+                'headers' => $sms->headers ?? [],
+                'send_from' => substr($sms->send_from, 0, 5),
+                'send_until' => substr($sms->send_until, 0, 5),
+                'has_api_key' => filled($sms->api_key),
+                'templates' => collect(SmsSetting::TEMPLATES)->map(fn ($text, $type) => $sms->template($type)),
+            ],
+            'default_label' => (string) (Setting::get('school_name') ?: config('app.name')),
+            'sent_today' => app(SmsService::class)->sentToday(),
+            'messages' => SmsMessage::query()->with('student')->latest('id')->limit(100)->get()->map(fn (SmsMessage $message) => [
+                ...$message->only(['id', 'type', 'phone', 'body', 'status', 'note', 'gateway_response']),
+                'student' => $message->student?->full_name,
+                'time' => ($message->attempted_at ?? $message->created_at)->format('d M, h:i A'),
+            ]),
+            'no_phone' => Student::query()->whereIn('id', $studentIds)->orderBy('class_id')->get()
+                ->filter(fn (Student $student) => BdPhone::forStudent($student) === null)
+                ->map(fn (Student $student) => [
+                    'id' => $student->id, 'name' => $student->full_name, 'admission_number' => $student->admission_number, 'class' => $classes[$student->class_id] ?? null,
+                ])->values(),
+        ];
+    }
+
+    public function dismissAlert(AttendanceAlert $alert)
+    {
+        $alert->update(['resolved_at' => now()]);
+
+        return back();
+    }
+
+    public function saveTeacherShift(Request $request)
+    {
+        $data = $request->validate([
+            'teacher_ids' => 'required|array|min:1',
+            'teacher_ids.*' => 'exists:teachers,id',
+            'shift_id' => 'nullable|exists:attendance_shifts,id',
+            'from' => 'required|date',
+        ]);
+        Teacher::query()->whereIn('id', $data['teacher_ids'])->update([
+            'attendance_shift_id' => $data['shift_id'] ?? null,
+            'attendance_shift_from' => $data['from'],
+        ]);
+        logActivity('update', 'Changed attendance shift of '.count($data['teacher_ids']).' teachers', Teacher::class);
+
+        return back()->with('success', 'Teacher shifts saved.');
     }
 
     public function store(Request $request)
@@ -147,28 +233,6 @@ class AttendanceDeviceController extends Controller
         return $message;
     }
 
-    public function saveCampus(Request $request, ?Campus $campus = null)
-    {
-        $data = $request->validate([
-            'name' => ['required', 'string', 'max:100', Rule::unique('campuses')->ignore($campus)],
-            'address' => 'nullable|string|max:255',
-            'is_active' => 'boolean',
-        ]);
-        ($campus ?? new Campus)->fill($data)->save();
-
-        return back()->with('success', 'Campus saved.');
-    }
-
-    public function destroyCampus(Campus $campus)
-    {
-        if ($campus->devices()->exists()) {
-            return back()->with('error', 'Move this campus\'s machines first.');
-        }
-        $campus->delete();
-
-        return back()->with('success', 'Campus deleted.');
-    }
-
     public function saveShift(Request $request, ?AttendanceShift $shift = null)
     {
         $data = $request->validate([
@@ -185,9 +249,10 @@ class AttendanceDeviceController extends Controller
 
     public function destroyShift(AttendanceShift $shift)
     {
+        Teacher::query()->where('attendance_shift_id', $shift->id)->update(['attendance_shift_from' => today()]);
         $shift->delete();
 
-        return back()->with('success', 'Shift deleted. Its classes now use the school-wide times.');
+        return back()->with('success', 'Shift deleted. Its classes and teachers now use the school-wide times.');
     }
 
     public function saveClasses(Request $request)
@@ -224,7 +289,10 @@ class AttendanceDeviceController extends Controller
             'auto_mark_absent_after' => self::TIME,
             'staff_attendance_start_date' => 'nullable|date',
             'auto_mark_absent' => 'required|boolean',
+            'hidden_before' => 'nullable|date_format:Y-m-d',
         ]);
+        Setting::set('student_attendance_hidden_before', $data['hidden_before'] ?? '');
+        unset($data['hidden_before']);
         DeviceSetting::current()->update($data);
 
         return back()->with('success', 'Settings saved.');
@@ -246,7 +314,14 @@ class AttendanceDeviceController extends Controller
             'name' => 'required|string|max:100',
             'model' => 'nullable|string|max:100',
             'serial_number' => ['required', 'regex:/^[A-Z0-9_-]{4,64}$/', Rule::unique('attendance_devices')->ignore($device)],
-            'campus_id' => 'required_if:status,active|nullable|exists:campuses,id',
+            'allowed_ips' => ['nullable', 'string', 'max:500', function ($attribute, $value, $fail) {
+                foreach (preg_split('/[\s,]+/', (string) $value, -1, PREG_SPLIT_NO_EMPTY) as $ip) {
+                    [$address, $bits] = array_pad(explode('/', $ip, 2), 2, null);
+                    if (! filter_var($address, FILTER_VALIDATE_IP) || ($bits !== null && (! ctype_digit($bits) || (int) $bits > (str_contains($address, ':') ? 128 : 32)))) {
+                        $fail("{$ip} is not an IP address.");
+                    }
+                }
+            }],
             'status' => 'required|in:pending,active,inactive',
             'timezone_offset' => 'required|numeric|between:-12,14',
             'accept_from' => 'required|date',

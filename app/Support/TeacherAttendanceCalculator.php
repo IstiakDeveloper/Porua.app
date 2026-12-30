@@ -5,6 +5,7 @@ namespace App\Support;
 use App\Models\AcademicYear;
 use App\Models\DeviceSetting;
 use App\Models\Holiday;
+use App\Models\OtherStaffAttendance;
 use App\Models\SchoolClass;
 use App\Models\StudentAttendance;
 use App\Models\TeacherAttendance;
@@ -81,6 +82,14 @@ class TeacherAttendanceCalculator
         return self::inCurrentYear($date);
     }
 
+    /** Teachers and other staff have one start date together. */
+    private static function staffNotStarted(string $date): bool
+    {
+        $start = once(fn () => DeviceSetting::query()->first()?->staff_attendance_start_date?->toDateString());
+
+        return (! $start || $date < $start) && self::inCurrentYear($date);
+    }
+
     private static function inCurrentYear(string $date): bool
     {
         $start = once(fn () => AcademicYear::query()->where('is_current', true)->value('start_date'));
@@ -88,9 +97,29 @@ class TeacherAttendanceCalculator
         return $start && $date >= Carbon::parse($start)->toDateString();
     }
 
+    /** No record, but calling it absent would be a guess. */
+    private static function notYetKnown(string $date, CarbonInterface $now, ?DeviceSetting $settings, string $personType, ?int $classId): bool
+    {
+        if ($date > $now->toDateString()) {
+            return true;
+        }
+        if ($personType === 'student') {
+            $hiddenBefore = once(fn () => StudentAttendance::hiddenBefore());
+            if ($hiddenBefore && $date < $hiddenBefore) {
+                return true;
+            }
+        }
+        if ($personType === 'student' ? self::notStarted($classId, $date) : self::staffNotStarted($date)) {
+            return true;
+        }
+
+        return $date === $now->toDateString()
+            && $now->format('H:i:s') < Carbon::parse($settings?->auto_mark_absent_after ?: '10:00:00')->format('H:i:s');
+    }
+
     public static function resolveDay(
         string $date,
-        TeacherAttendance|StudentAttendance|null $record,
+        TeacherAttendance|StudentAttendance|OtherStaffAttendance|null $record,
         ?DeviceSetting $settings,
         array $weekendDays,
         array $holidayMap,
@@ -118,7 +147,7 @@ class TeacherAttendanceCalculator
             }
         }
 
-        $status = ! $record && $personType === 'student' && self::notStarted($classId, $date) && ! isset($holidayMap[$date]) && ! self::isWeekend($date, $weekendDays)
+        $status = ! $record && ! isset($holidayMap[$date]) && ! self::isWeekend($date, $weekendDays) && self::notYetKnown($date, $today, $settings, $personType, $classId)
             ? null
             : self::determineStatus($date, $record, $settings, $weekendDays, $holidayMap, $isFuture, $personType, $outTime);
 
@@ -148,7 +177,7 @@ class TeacherAttendanceCalculator
 
     public static function determineStatus(
         string $date,
-        TeacherAttendance|StudentAttendance|null $record,
+        TeacherAttendance|StudentAttendance|OtherStaffAttendance|null $record,
         ?DeviceSetting $settings,
         array $weekendDays,
         array $holidayMap,
@@ -163,6 +192,11 @@ class TeacherAttendanceCalculator
         }
 
         if (in_array($stored, ['leave', 'half_day'], true)) {
+            return $stored;
+        }
+
+        // What a person entered by hand stands.
+        if ($stored && $record->marked_by && self::inCurrentYear($date)) {
             return $stored;
         }
 
@@ -317,9 +351,9 @@ class TeacherAttendanceCalculator
         };
     }
 
-    private static function minutesLabel(int $minutes): string
+    private static function minutesLabel(float $minutes): string
     {
-        $minutes = max(0, $minutes);
+        $minutes = max(0, (int) $minutes);
         $hours = intdiv($minutes, 60);
         $mins = $minutes % 60;
 

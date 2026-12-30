@@ -152,7 +152,6 @@ export default function Index({
     // Reminder Modals state
     const [showBulkReminderModal, setShowBulkReminderModal] = useState(false);
     const [singleReminderTarget, setSingleReminderTarget] = useState<OverdueItem | null>(null);
-    const [reminderType, setReminderType] = useState<'sms' | 'email' | 'both'>('sms');
     const [isSubmitting, setIsSubmitting] = useState(false);
 
     // Sync state when props filters change
@@ -285,7 +284,6 @@ export default function Index({
             {
                 student_id: singleReminderTarget.student_id,
                 fee_collection_id: singleReminderTarget.fee_collection_id,
-                reminder_type: reminderType,
             },
             {
                 preserveScroll: true,
@@ -303,7 +301,6 @@ export default function Index({
         router.post(
             '/overdue-fees/bulk-reminder',
             {
-                reminder_type: reminderType,
                 days_filter: filterDays !== 'all' ? filterDays : undefined,
                 class_id: filterClass !== 'all' ? filterClass : undefined,
                 section_id: filterSection !== 'all' ? filterSection : undefined,
@@ -963,7 +960,6 @@ export default function Index({
                                                             type="button"
                                                             onClick={() => {
                                                                 setSingleReminderTarget(item);
-                                                                setReminderType(item.student_phone ? 'sms' : 'email');
                                                             }}
                                                             className="p-1.5 text-indigo-600 hover:text-indigo-800 hover:bg-indigo-50 rounded border border-indigo-200 transition cursor-pointer"
                                                             title="Send payment reminder to this student/parent"
@@ -1028,88 +1024,15 @@ export default function Index({
                                 </div>
                             </div>
 
-                            {/* Channel Selector */}
-                            <div>
-                                <label className="block text-xs font-bold text-slate-700 mb-2">
-                                    Delivery Channel
-                                </label>
-                                <div className="grid grid-cols-3 gap-2">
-                                    <label
-                                        className={`flex flex-col items-center justify-center p-2.5 rounded-lg border text-xs font-semibold cursor-pointer transition ${
-                                            reminderType === 'sms'
-                                                ? 'bg-indigo-50 border-indigo-500 text-indigo-700 shadow-xs'
-                                                : 'border-slate-200 text-slate-600 hover:bg-slate-50'
-                                        }`}
-                                    >
-                                        <input
-                                            type="radio"
-                                            name="single_reminder_type"
-                                            value="sms"
-                                            checked={reminderType === 'sms'}
-                                            onChange={() => setReminderType('sms')}
-                                            className="sr-only"
-                                        />
-                                        <MessageSquare className="w-4 h-4 mb-1" />
-                                        <span>SMS Only</span>
-                                        <span className="text-[10px] font-normal text-slate-400 mt-0.5 truncate max-w-full">
-                                            {singleReminderTarget.student_phone || 'No Phone'}
-                                        </span>
-                                    </label>
-
-                                    <label
-                                        className={`flex flex-col items-center justify-center p-2.5 rounded-lg border text-xs font-semibold cursor-pointer transition ${
-                                            reminderType === 'email'
-                                                ? 'bg-indigo-50 border-indigo-500 text-indigo-700 shadow-xs'
-                                                : 'border-slate-200 text-slate-600 hover:bg-slate-50'
-                                        }`}
-                                    >
-                                        <input
-                                            type="radio"
-                                            name="single_reminder_type"
-                                            value="email"
-                                            checked={reminderType === 'email'}
-                                            onChange={() => setReminderType('email')}
-                                            className="sr-only"
-                                        />
-                                        <Mail className="w-4 h-4 mb-1" />
-                                        <span>Email Only</span>
-                                        <span className="text-[10px] font-normal text-slate-400 mt-0.5 truncate max-w-full">
-                                            {singleReminderTarget.student_email || 'No Email'}
-                                        </span>
-                                    </label>
-
-                                    <label
-                                        className={`flex flex-col items-center justify-center p-2.5 rounded-lg border text-xs font-semibold cursor-pointer transition ${
-                                            reminderType === 'both'
-                                                ? 'bg-indigo-50 border-indigo-500 text-indigo-700 shadow-xs'
-                                                : 'border-slate-200 text-slate-600 hover:bg-slate-50'
-                                        }`}
-                                    >
-                                        <input
-                                            type="radio"
-                                            name="single_reminder_type"
-                                            value="both"
-                                            checked={reminderType === 'both'}
-                                            onChange={() => setReminderType('both')}
-                                            className="sr-only"
-                                        />
-                                        <Send className="w-4 h-4 mb-1" />
-                                        <span>Both SMS &amp; Mail</span>
-                                        <span className="text-[10px] font-normal text-slate-400 mt-0.5">
-                                            Multi-channel
-                                        </span>
-                                    </label>
-                                </div>
-                            </div>
 
                             {/* Message Preview Box */}
                             <div className="bg-amber-50/70 border border-amber-200 rounded-lg p-3 text-[11px] text-amber-900">
                                 <div className="font-semibold mb-1 flex items-center gap-1 text-amber-800">
                                     <AlertCircle className="w-3.5 h-3.5" />
-                                    <span>Sample Notification Notice</span>
+                                    <span>SMS to the guardian</span>
                                 </div>
-                                <p className="italic text-slate-700">
-                                    &quot;Dear Guardian, this is a reminder from {institute.name} regarding overdue fee of ৳{formatAmount(singleReminderTarget.amount)} for {singleReminderTarget.student_name} ({singleReminderTarget.fee_type}). Please clear the dues at your earliest convenience.&quot;
+                                <p className="text-slate-700">
+                                    One SMS with the student&apos;s whole overdue amount goes to the guardian. The text is in Attendance &gt; Settings &gt; SMS.
                                 </p>
                             </div>
 
@@ -1162,76 +1085,12 @@ export default function Index({
                             </p>
                         </div>
 
-                        {/* Channel Selector */}
-                        <div>
-                            <label className="block text-xs font-bold text-slate-700 mb-2">
-                                Delivery Channel
-                            </label>
-                            <div className="grid grid-cols-3 gap-2">
-                                <label
-                                    className={`flex flex-col items-center justify-center p-3 rounded-lg border text-xs font-semibold cursor-pointer transition ${
-                                        reminderType === 'sms'
-                                            ? 'bg-indigo-50 border-indigo-500 text-indigo-700 shadow-xs'
-                                            : 'border-slate-200 text-slate-600 hover:bg-slate-50'
-                                    }`}
-                                >
-                                    <input
-                                        type="radio"
-                                        name="bulk_reminder_type"
-                                        value="sms"
-                                        checked={reminderType === 'sms'}
-                                        onChange={() => setReminderType('sms')}
-                                        className="sr-only"
-                                    />
-                                    <MessageSquare className="w-4 h-4 mb-1" />
-                                    <span>SMS Only</span>
-                                </label>
-
-                                <label
-                                    className={`flex flex-col items-center justify-center p-3 rounded-lg border text-xs font-semibold cursor-pointer transition ${
-                                        reminderType === 'email'
-                                            ? 'bg-indigo-50 border-indigo-500 text-indigo-700 shadow-xs'
-                                            : 'border-slate-200 text-slate-600 hover:bg-slate-50'
-                                    }`}
-                                >
-                                    <input
-                                        type="radio"
-                                        name="bulk_reminder_type"
-                                        value="email"
-                                        checked={reminderType === 'email'}
-                                        onChange={() => setReminderType('email')}
-                                        className="sr-only"
-                                    />
-                                    <Mail className="w-4 h-4 mb-1" />
-                                    <span>Email Only</span>
-                                </label>
-
-                                <label
-                                    className={`flex flex-col items-center justify-center p-3 rounded-lg border text-xs font-semibold cursor-pointer transition ${
-                                        reminderType === 'both'
-                                            ? 'bg-indigo-50 border-indigo-500 text-indigo-700 shadow-xs'
-                                            : 'border-slate-200 text-slate-600 hover:bg-slate-50'
-                                    }`}
-                                >
-                                    <input
-                                        type="radio"
-                                        name="bulk_reminder_type"
-                                        value="both"
-                                        checked={reminderType === 'both'}
-                                        onChange={() => setReminderType('both')}
-                                        className="sr-only"
-                                    />
-                                    <Send className="w-4 h-4 mb-1" />
-                                    <span>Both SMS &amp; Mail</span>
-                                </label>
-                            </div>
-                        </div>
 
                         {/* Confirmation note */}
                         <div className="bg-slate-50 border border-slate-200 rounded-lg p-3 text-[11px] text-slate-600">
-                            <span className="font-semibold text-slate-800">Institute Notification Notice:</span>
+                            <span className="font-semibold text-slate-800">SMS:</span>
                             <p className="mt-0.5">
-                                Automated reminders will use the institute SMS gateway and official email address configured in settings.
+                                Each student gets one SMS a day at most, with the whole overdue amount.
                             </p>
                         </div>
 

@@ -92,6 +92,45 @@ class DeviceSetting extends Model
         $settings->student_in_time = $shift->in_time;
         $settings->student_out_time = $shift->out_time;
         $settings->student_late_time = $shift->late_time;
+        $settings->auto_mark_absent_after = $shift->absent_after;
+
+        return $settings;
+    }
+
+    /** Null for days before the teacher's shift was last changed: those keep their saved status. */
+    public function forTeacher(Teacher $teacher, string $date): ?static
+    {
+        if ($teacher->attendance_shift_from && $date < $teacher->attendance_shift_from->toDateString()) {
+            return null;
+        }
+        $shift = $teacher->attendanceShift;
+        if (! $shift) {
+            return $this;
+        }
+
+        $settings = clone $this;
+        $settings->teacher_in_time = $shift->in_time;
+        $settings->teacher_out_time = $shift->out_time;
+        $settings->teacher_late_time = $shift->late_time;
+        $settings->auto_mark_absent_after = $shift->absent_after;
+
+        return $settings;
+    }
+
+    /** Other staff have their own times and weekend. */
+    public function forStaff(OtherStaff $staff): static
+    {
+        $clock = fn ($time) => $time ? Carbon::parse($time)->format('H:i:s') : null;
+        $settings = clone $this;
+        $settings->teacher_in_time = $clock($staff->in_time);
+        $settings->teacher_out_time = $clock($staff->out_time);
+        $settings->teacher_late_time = $clock($staff->late_time);
+        $settings->weekend_days = array_values(array_filter(range(0, 6), fn ($day) => $staff->isWeekend(Carbon::parse('2023-01-01')->addDays($day))));
+
+        // Someone who starts in the afternoon is not absent at ten.
+        $default = $clock($this->auto_mark_absent_after) ?: '10:00:00';
+        $late = $settings->teacher_late_time ?: $settings->teacher_in_time;
+        $settings->auto_mark_absent_after = $late ? max($default, min('23:00:00', Carbon::parse($late)->addHour()->format('H:i:s'))) : $default;
 
         return $settings;
     }

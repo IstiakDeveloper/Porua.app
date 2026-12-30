@@ -4,12 +4,14 @@ import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import { bdDateTimeLabel } from '@/utils/datetime';
 import { Head, router, useForm } from '@inertiajs/react';
 import { Pencil, Plus, Trash2 } from 'lucide-react';
-import { FormEvent, ReactNode, useMemo, useState } from 'react';
+import { FormEvent, useMemo, useState } from 'react';
+import { BASE, Check, Field, input, keep, td, th } from './settings/ui';
+import SmsTab, { type Sms } from './settings/SmsTab';
+import TimesTab, { HolidaysTab, type Holiday, type Rules } from './settings/TimesTab';
 
 type Device = {
     id: number;
-    campus_id: number | null;
-    campus: string | null;
+    allowed_ips: string | null;
     name: string;
     model: string | null;
     serial_number: string;
@@ -33,7 +35,8 @@ type Device = {
     pending: number;
     failed: number;
 };
-type Campus = { id: number; name: string; address: string | null; is_active: boolean };
+type Teacher = { id: number; name: string; employee_id: string; shift_id: number | null; shift_from: string | null };
+type Alert = { id: number; kind: string; message: string; created_at: string };
 type Shift = { id: number; name: string; in_time: string; late_time: string; out_time: string | null; absent_after: string };
 type ClassRow = { id: number; name: string; attendance_shift_id: number | null; attendance_start_date: string | null };
 type OnDevice = { on: boolean; finger?: boolean; face?: boolean; card?: boolean };
@@ -47,10 +50,17 @@ type Server = {
     absent_after: string;
     staff_start: string | null;
     auto_absent: boolean;
+    hidden_before: string | null;
+    last_run: string | null;
+    your_ip: string;
 };
 type Props = {
     devices: Device[];
-    campuses: Campus[];
+    alerts: Alert[];
+    teachers: Teacher[];
+    rules: Rules;
+    holidays: Holiday[];
+    sms: Sms;
     shifts: Shift[];
     classes: ClassRow[];
     people: Person[];
@@ -58,38 +68,12 @@ type Props = {
     server: Server;
 };
 
-const BASE = '/attendance-devices';
-const input = 'w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-transparent focus:ring-2 focus:ring-emerald-500';
-const th = 'px-3 py-2 text-left text-xs font-semibold uppercase text-gray-500';
-const td = 'px-3 py-2 text-sm text-gray-800';
-const keep = { preserveScroll: true, preserveState: true };
-
-function Field({ label, error, hint, children }: { label: string; error?: string; hint?: string; children: ReactNode }) {
-    return (
-        <label className="block">
-            <span className="mb-1 block text-sm font-medium text-gray-700">{label}</span>
-            {children}
-            {hint && <span className="mt-1 block text-xs text-gray-500">{hint}</span>}
-            {error && <span className="mt-1 block text-xs text-red-600">{error}</span>}
-        </label>
-    );
-}
-
-function Check({ label, checked, onChange }: { label: string; checked: boolean; onChange: (value: boolean) => void }) {
-    return (
-        <label className="flex items-center gap-2 text-sm text-gray-800">
-            <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} className="h-4 w-4 rounded" />
-            {label}
-        </label>
-    );
-}
-
-function DeviceForm({ device, campuses, close }: { device: Device | null; campuses: Campus[]; close: () => void }) {
+function DeviceForm({ device, yourIp, close }: { device: Device | null; yourIp: string; close: () => void }) {
     const form = useForm({
         name: device?.name ?? '',
         model: device?.model ?? 'MB460',
         serial_number: device?.serial_number ?? '',
-        campus_id: device?.campus_id ? String(device.campus_id) : '',
+        allowed_ips: device?.allowed_ips ?? '',
         status: device?.status === 'inactive' ? 'inactive' : 'active',
         timezone_offset: device?.timezone_offset ?? 6,
         accept_from: device?.accept_from ?? new Date().toLocaleDateString('en-CA'),
@@ -116,16 +100,6 @@ function DeviceForm({ device, campuses, close }: { device: Device | null; campus
                     </Field>
                     <Field label="Serial number" error={form.errors.serial_number} hint="Machine menu: System Info > Device Info">
                         <input className={input} value={form.data.serial_number} onChange={(e) => form.setData('serial_number', e.target.value)} required />
-                    </Field>
-                    <Field label="Campus" error={form.errors.campus_id}>
-                        <select className={input} value={form.data.campus_id} onChange={(e) => form.setData('campus_id', e.target.value)}>
-                            <option value="">Select</option>
-                            {campuses.map((campus) => (
-                                <option key={campus.id} value={campus.id}>
-                                    {campus.name}
-                                </option>
-                            ))}
-                        </select>
                     </Field>
                     <Field label="Status" error={form.errors.status}>
                         <select className={input} value={form.data.status} onChange={(e) => form.setData('status', e.target.value)}>
@@ -155,6 +129,13 @@ function DeviceForm({ device, campuses, close }: { device: Device | null; campus
                             onChange={(e) => form.setData('log_clean_days', Number(e.target.value))}
                         />
                     </Field>
+                    <Field
+                        label="Allowed IP addresses"
+                        error={form.errors.allowed_ips}
+                        hint={`Only for a fixed (static) internet line. Empty allows any. ${device?.last_ip ? `Machine now: ${device.last_ip}` : `You now: ${yourIp}`}`}
+                    >
+                        <input className={input} value={form.data.allowed_ips} onChange={(e) => form.setData('allowed_ips', e.target.value)} />
+                    </Field>
                     <div className="space-y-2 pt-6">
                         <Check label="Add and remove people automatically" checked={form.data.user_sync_enabled} onChange={(v) => form.setData('user_sync_enabled', v)} />
                         <Check label="Clean logs automatically" checked={form.data.log_clean_enabled} onChange={(v) => form.setData('log_clean_enabled', v)} />
@@ -173,7 +154,7 @@ function DeviceForm({ device, campuses, close }: { device: Device | null; campus
     );
 }
 
-function Machines({ devices, campuses, people, server }: Props) {
+function Machines({ devices, people, server }: Props) {
     const [editing, setEditing] = useState<Device | 'new' | null>(null);
     const act = (device: Device, action: string, question?: string) => {
         if (!question || confirm(question)) router.post(`${BASE}/${device.id}/action`, { action }, keep);
@@ -181,7 +162,7 @@ function Machines({ devices, campuses, people, server }: Props) {
 
     return (
         <div className="space-y-4">
-            <Card title="Enter this on the machine" subtitle="Comm. > Cloud Server Setting (ADMS)">
+            <Card title="Enter this on the machine" subtitle="Comm. > Cloud Server Setting (ADMS). Punches count the same on every machine.">
                 <div className="flex flex-wrap gap-8 text-sm">
                     <div>
                         <div className="text-gray-500">Server address</div>
@@ -203,7 +184,7 @@ function Machines({ devices, campuses, people, server }: Props) {
                 <DeviceForm
                     key={editing === 'new' ? 'new' : editing.id}
                     device={editing === 'new' ? null : editing}
-                    campuses={campuses}
+                    yourIp={server.your_ip}
                     close={() => setEditing(null)}
                 />
             )}
@@ -214,7 +195,7 @@ function Machines({ devices, campuses, people, server }: Props) {
                     <Card
                         key={device.id}
                         title={device.name}
-                        subtitle={[device.campus ?? 'No campus', device.model, device.serial_number].filter(Boolean).join(' · ')}
+                        subtitle={[device.model, device.serial_number].filter(Boolean).join(' · ')}
                         action={
                             <span
                                 className={`rounded-full px-2.5 py-1 text-xs font-semibold ${
@@ -306,7 +287,7 @@ function Machines({ devices, campuses, people, server }: Props) {
     );
 }
 
-function Classes({ shifts, classes }: Props) {
+function Classes({ shifts, classes, teachers }: Props) {
     const [shiftId, setShiftId] = useState<number | null>(null);
     const empty = { name: '', in_time: '08:00', late_time: '08:15', out_time: '', absent_after: '10:00' };
     const shift = useForm(empty);
@@ -336,7 +317,7 @@ function Classes({ shifts, classes }: Props) {
 
     return (
         <div className="space-y-4">
-            <Card title="Shifts" subtitle="A class without a shift uses the student times in Attendance Rules.">
+            <Card title="Shifts" subtitle="A class or teacher without a shift uses the times in Times & weekend.">
                 <form onSubmit={saveShift} className="grid items-start gap-3 sm:grid-cols-3 lg:grid-cols-6">
                     <Field label="Name" error={shift.errors.name}>
                         <input className={input} value={shift.data.name} placeholder="Morning" onChange={(e) => shift.setData('name', e.target.value)} required />
@@ -446,7 +427,83 @@ function Classes({ shifts, classes }: Props) {
                     </table>
                 </div>
             </Card>
+            <TeacherShifts teachers={teachers} shifts={shifts} />
         </div>
+    );
+}
+
+function TeacherShifts({ teachers, shifts }: { teachers: Teacher[]; shifts: Shift[] }) {
+    const form = useForm({ teacher_ids: [] as number[], shift_id: '', from: new Date().toLocaleDateString('en-CA') });
+    const picked = form.data.teacher_ids;
+
+    return (
+        <Card title="Teachers" subtitle="Other staff have their own times on the Other Staff page.">
+            <form
+                onSubmit={(e) => {
+                    e.preventDefault();
+                    form.put(`${BASE}/teachers`, { preserveScroll: true, onSuccess: () => form.setData('teacher_ids', []) });
+                }}
+                className="mb-4 grid items-start gap-3 sm:grid-cols-3"
+            >
+                <Field label="Shift" error={form.errors.shift_id}>
+                    <select className={input} value={form.data.shift_id} onChange={(e) => form.setData('shift_id', e.target.value)}>
+                        <option value="">School-wide times</option>
+                        {shifts.map((row) => (
+                            <option key={row.id} value={row.id}>
+                                {row.name}
+                            </option>
+                        ))}
+                    </select>
+                </Field>
+                <Field label="From date" error={form.errors.from} hint="Earlier days keep the status they were saved with.">
+                    <input type="date" className={input} value={form.data.from} onChange={(e) => form.setData('from', e.target.value)} required />
+                </Field>
+                <div className="sm:pt-6">
+                    <Button type="submit" size="sm" disabled={picked.length === 0} loading={form.processing}>
+                        Apply to {picked.length} teachers
+                    </Button>
+                </div>
+            </form>
+            <div className="max-h-96 overflow-auto">
+                <table className="min-w-full divide-y divide-gray-200">
+                    <thead className="sticky top-0 bg-white">
+                        <tr>
+                            <th className={th}>
+                                <input
+                                    type="checkbox"
+                                    aria-label="Select all teachers"
+                                    checked={picked.length === teachers.length && teachers.length > 0}
+                                    onChange={(e) => form.setData('teacher_ids', e.target.checked ? teachers.map((row) => row.id) : [])}
+                                />
+                            </th>
+                            <th className={th}>Teacher</th>
+                            <th className={th}>ID</th>
+                            <th className={th}>Shift</th>
+                        </tr>
+                    </thead>
+                    <tbody className="divide-y divide-gray-200">
+                        {teachers.map((row) => (
+                            <tr key={row.id}>
+                                <td className={td}>
+                                    <input
+                                        type="checkbox"
+                                        aria-label={`Select ${row.name}`}
+                                        checked={picked.includes(row.id)}
+                                        onChange={(e) => form.setData('teacher_ids', e.target.checked ? [...picked, row.id] : picked.filter((id) => id !== row.id))}
+                                    />
+                                </td>
+                                <td className={td}>{row.name}</td>
+                                <td className={`${td} font-mono`}>{row.employee_id}</td>
+                                <td className={td}>
+                                    {shifts.find((item) => item.id === row.shift_id)?.name ?? 'School-wide times'}
+                                    {row.shift_id && row.shift_from ? ` from ${row.shift_from}` : ''}
+                                </td>
+                            </tr>
+                        ))}
+                    </tbody>
+                </table>
+            </div>
+        </Card>
     );
 }
 
@@ -563,71 +620,18 @@ function Problems({ problems }: Props) {
     );
 }
 
-function SettingsTab({ campuses, server }: Props) {
-    const [campusId, setCampusId] = useState<number | null>(null);
-    const campus = useForm({ name: '', address: '' });
+function SettingsTab({ server }: Props) {
     const form = useForm({
         adms_host: server.custom_host ?? '',
         adms_port: server.custom_port ? String(server.custom_port) : '',
         auto_mark_absent_after: server.absent_after || '10:00',
         staff_attendance_start_date: server.staff_start ?? '',
         auto_mark_absent: server.auto_absent,
+        hidden_before: server.hidden_before ?? '',
     });
-    const edit = (row: Campus | null) => {
-        setCampusId(row?.id ?? null);
-        campus.setData({ name: row?.name ?? '', address: row?.address ?? '' });
-    };
-    const saveCampus = (e: FormEvent) => {
-        e.preventDefault();
-        const options = { preserveScroll: true, onSuccess: () => edit(null) };
-        if (campusId) campus.put(`${BASE}/campuses/${campusId}`, options);
-        else campus.post(`${BASE}/campuses`, options);
-    };
 
     return (
         <div className="space-y-4">
-            <Card title="Campuses">
-                <form onSubmit={saveCampus} className="grid items-end gap-3 sm:grid-cols-3">
-                    <Field label="Name" error={campus.errors.name}>
-                        <input className={input} value={campus.data.name} onChange={(e) => campus.setData('name', e.target.value)} required />
-                    </Field>
-                    <Field label="Address" error={campus.errors.address}>
-                        <input className={input} value={campus.data.address} onChange={(e) => campus.setData('address', e.target.value)} />
-                    </Field>
-                    <div className="flex gap-2">
-                        <Button type="submit" size="sm" loading={campus.processing}>
-                            {campusId ? 'Save' : 'Add'}
-                        </Button>
-                        {campusId && (
-                            <Button type="button" size="sm" variant="outline" onClick={() => edit(null)}>
-                                Cancel
-                            </Button>
-                        )}
-                    </div>
-                </form>
-                <div className="mt-4 divide-y divide-gray-200">
-                    {campuses.map((row) => (
-                        <div key={row.id} className="flex items-center justify-between py-2 text-sm">
-                            <span>
-                                <strong>{row.name}</strong> {row.address}
-                            </span>
-                            <span className="flex gap-1">
-                                <Button size="sm" variant="ghost" aria-label={`Edit ${row.name}`} onClick={() => edit(row)}>
-                                    <Pencil className="h-4 w-4" />
-                                </Button>
-                                <Button
-                                    size="sm"
-                                    variant="ghost"
-                                    aria-label={`Delete ${row.name}`}
-                                    onClick={() => confirm(`Delete ${row.name}?`) && router.delete(`${BASE}/campuses/${row.id}`, keep)}
-                                >
-                                    <Trash2 className="h-4 w-4 text-red-600" />
-                                </Button>
-                            </span>
-                        </div>
-                    ))}
-                </div>
-            </Card>
             <Card title="Server and absences">
                 <form
                     onSubmit={(e) => {
@@ -648,6 +652,13 @@ function SettingsTab({ campuses, server }: Props) {
                     <Field label="Teacher and staff start date" error={form.errors.staff_attendance_start_date} hint="Empty: teachers and staff are never marked absent automatically.">
                         <input type="date" className={input} value={form.data.staff_attendance_start_date} onChange={(e) => form.setData('staff_attendance_start_date', e.target.value)} />
                     </Field>
+                    <Field
+                        label="Hide student attendance before"
+                        error={form.errors.hidden_before}
+                        hint="Older records are kept but shown nowhere: reports, guardians, app and results. Empty shows everything."
+                    >
+                        <input type="date" className={input} value={form.data.hidden_before} onChange={(e) => form.setData('hidden_before', e.target.value)} />
+                    </Field>
                     <Check label="Mark absent automatically" checked={form.data.auto_mark_absent} onChange={(v) => form.setData('auto_mark_absent', v)} />
                     <div className="flex justify-end">
                         <Button type="submit" size="sm" loading={form.processing}>
@@ -660,26 +671,59 @@ function SettingsTab({ campuses, server }: Props) {
     );
 }
 
+function Alerts({ alerts, server }: Props) {
+    const cronStopped = !server.last_run || Date.now() - new Date(server.last_run).getTime() > 15 * 60 * 1000;
+    if (alerts.length === 0 && !cronStopped) return null;
+
+    return (
+        <div className="space-y-2" role="alert">
+            {cronStopped && (
+                <p className="rounded-lg bg-red-50 p-3 text-sm text-red-800">
+                    The server's scheduler (cron) is not running, so absences, SMS and alerts are not processed.
+                    {server.last_run && ` Last run: ${bdDateTimeLabel(server.last_run)}.`}
+                </p>
+            )}
+            {alerts.map((alert) => (
+                <div key={alert.id} className="flex items-start justify-between gap-3 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">
+                    <span>
+                        {alert.message} <span className="text-amber-700">({bdDateTimeLabel(alert.created_at)})</span>
+                    </span>
+                    <Button size="sm" variant="ghost" onClick={() => router.post(`${BASE}/alerts/${alert.id}/dismiss`, {}, keep)}>
+                        Dismiss
+                    </Button>
+                </div>
+            ))}
+        </div>
+    );
+}
+
 export default function Devices(props: Props) {
-    const [tab, setTab] = useState('machines');
     const tabs = [
         ['machines', 'Machines'],
-        ['classes', 'Shifts & classes'],
+        ['times', 'Times & weekend'],
+        ['classes', 'Shifts'],
+        ['holidays', 'Holidays'],
         ['people', 'People'],
+        ['sms', 'SMS'],
         ['problems', `Problems${props.problems.length ? ` (${props.problems.length})` : ''}`],
-        ['settings', 'Campuses & settings'],
+        ['settings', 'General'],
     ];
+    const [tab, setTab] = useState(() => {
+        const wanted = new URLSearchParams(window.location.search).get('tab');
+        return tabs.some(([key]) => key === wanted) ? (wanted as string) : 'machines';
+    });
 
     return (
         <AuthenticatedLayout>
-            <Head title="Attendance Machines" />
+            <Head title="Attendance Settings" />
             <div className="space-y-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                    <h1 className="text-xl font-bold text-gray-900">Attendance Machines</h1>
+                    <h1 className="text-xl font-bold text-gray-900">Attendance Settings</h1>
                     <Button size="sm" variant="outline" onClick={() => router.reload()}>
                         Refresh
                     </Button>
                 </div>
+                <Alerts {...props} />
                 <div className="flex gap-1 overflow-x-auto border-b border-gray-200" role="tablist">
                     {tabs.map(([key, label]) => (
                         <button
@@ -697,6 +741,9 @@ export default function Devices(props: Props) {
                     ))}
                 </div>
                 {tab === 'machines' && <Machines {...props} />}
+                {tab === 'times' && <TimesTab rules={props.rules} />}
+                {tab === 'holidays' && <HolidaysTab holidays={props.holidays} />}
+                {tab === 'sms' && <SmsTab sms={props.sms} />}
                 {tab === 'classes' && <Classes {...props} />}
                 {tab === 'people' && <People {...props} />}
                 {tab === 'problems' && <Problems {...props} />}

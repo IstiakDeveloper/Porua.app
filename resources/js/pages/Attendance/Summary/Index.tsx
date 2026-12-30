@@ -1,6 +1,7 @@
 import Button from '@/Components/Button';
 import Card from '@/Components/Card';
 import IndexPagination from '@/Components/IndexPagination';
+import TeacherAttendanceNav from '@/Components/TeacherAttendanceNav';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import { Head, router, useForm } from '@inertiajs/react';
 import { FormEvent } from 'react';
@@ -46,7 +47,10 @@ export default function Index({ summaries, filters, classes, academicYears }: Pr
         <AuthenticatedLayout>
             <Head title="Attendance Summary" />
             <div className="space-y-4">
-                <h1 className="text-xl font-bold text-gray-900">Attendance Summary</h1>
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                    <h1 className="text-xl font-bold text-gray-900">Attendance Summary</h1>
+                    <TeacherAttendanceNav current="summary" reportType="student" />
+                </div>
                 <Card>
                     <form onSubmit={generate} className="grid items-end gap-3 sm:grid-cols-3 lg:grid-cols-6">
                         <select className={input} aria-label="Class" value={form.data.class_id} onChange={(e) => form.setData('class_id', e.target.value)} required>

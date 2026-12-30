@@ -5,7 +5,6 @@ namespace App\Http\Controllers;
 use App\Models\DeviceSetting;
 use App\Models\Holiday;
 use Illuminate\Http\Request;
-use Inertia\Inertia;
 
 class DeviceSettingController extends Controller
 {
@@ -15,33 +14,11 @@ class DeviceSettingController extends Controller
     }
 
     /**
-     * Display device settings page
+     * The rules now live on the attendance settings page
      */
     public function index()
     {
-        $settings = DeviceSetting::current();
-
-        // Format time fields to H:i for frontend
-        $settings->teacher_in_time = substr($settings->teacher_in_time, 0, 5);
-        $settings->teacher_out_time = substr($settings->teacher_out_time, 0, 5);
-        $settings->teacher_late_time = substr($settings->teacher_late_time ?? '08:30:00', 0, 5);
-        $settings->student_in_time = substr($settings->student_in_time, 0, 5);
-        $settings->student_late_time = substr($settings->student_late_time ?? '09:00:00', 0, 5);
-
-        // Ensure weekend_days is an array of strings
-        if (is_string($settings->weekend_days)) {
-            $settings->weekend_days = json_decode($settings->weekend_days, true);
-        }
-        $settings->weekend_days = array_map('strval', $settings->weekend_days ?? ['5', '6']);
-
-        $holidays = Holiday::active()
-            ->orderBy('date')
-            ->get();
-
-        return Inertia::render('Settings/DeviceSettings', [
-            'settings' => $settings,
-            'holidays' => $holidays,
-        ]);
+        return redirect('/attendance-devices?tab=times');
     }
 
     /**
@@ -117,10 +94,6 @@ class DeviceSettingController extends Controller
             'auto_mark_absent' => 'boolean',
             'auto_mark_late' => 'boolean',
             'auto_mark_early_leave' => 'boolean',
-            'sms_on_present' => 'boolean',
-            'sms_on_absent' => 'boolean',
-            'sms_on_late' => 'boolean',
-            'sms_on_early_leave' => 'boolean',
         ]);
 
         $settings = DeviceSetting::current();

@@ -339,6 +339,8 @@ Route::middleware(['auth'])->group(function () {
         Route::get('teacher-attendance/sheet-report/pdf', [TeacherAttendanceController::class, 'sheetPdf'])->name('teacher-attendance.sheet-report.pdf');
         Route::resource('teacher-attendance', TeacherAttendanceController::class)->except(['edit', 'update', 'show']);
 
+        Route::put('attendance-entry', [\App\Http\Controllers\Attendance\AttendanceEntryController::class, 'update'])->name('attendance-entry.save');
+        Route::delete('attendance-entry', [\App\Http\Controllers\Attendance\AttendanceEntryController::class, 'reset'])->name('attendance-entry.reset');
         Route::get('attendance-live', \App\Http\Controllers\Attendance\LiveAttendanceController::class)->name('attendance-live');
         Route::controller(\App\Http\Controllers\Attendance\AttendanceDeviceController::class)
             ->prefix('attendance-devices')->name('attendance-devices.')->group(function () {
@@ -346,10 +348,12 @@ Route::middleware(['auth'])->group(function () {
                 Route::post('/', 'store')->name('store');
                 Route::put('server', 'saveServer')->name('server');
                 Route::put('classes', 'saveClasses')->name('classes');
+                Route::put('teachers', 'saveTeacherShift')->name('teachers');
+                Route::post('alerts/{alert}/dismiss', 'dismissAlert')->name('alerts.dismiss');
+                Route::put('sms', [\App\Http\Controllers\Attendance\SmsController::class, 'update'])->name('sms');
+                Route::post('sms/test', [\App\Http\Controllers\Attendance\SmsController::class, 'test'])->name('sms.test');
+                Route::post('sms/{message}/retry', [\App\Http\Controllers\Attendance\SmsController::class, 'retry'])->name('sms.retry');
                 Route::post('punches/retry', 'retryPunches')->name('punches.retry');
-                Route::post('campuses', 'saveCampus')->name('campuses.store');
-                Route::put('campuses/{campus}', 'saveCampus')->name('campuses.save');
-                Route::delete('campuses/{campus}', 'destroyCampus')->name('campuses.destroy');
                 Route::post('shifts', 'saveShift')->name('shifts.store');
                 Route::put('shifts/{shift}', 'saveShift')->name('shifts.save');
                 Route::delete('shifts/{shift}', 'destroyShift')->name('shifts.destroy');

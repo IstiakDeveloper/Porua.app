@@ -5,7 +5,6 @@ use App\Models\AttendanceDevice;
 use App\Models\AttendancePin;
 use App\Models\AttendancePunch;
 use App\Models\AttendanceShift;
-use App\Models\Campus;
 use App\Models\DeviceSetting;
 use App\Models\Holiday;
 use App\Models\SchoolClass;
@@ -19,48 +18,7 @@ use App\Services\Attendance\AbsentMarker;
 use App\Services\Attendance\DeviceUserSync;
 use Carbon\Carbon;
 
-// Monday 1 February 2027, a school day.
-const DAY = '2027-02-01';
-
-function at(string $time, string $date = DAY): void
-{
-    Carbon::setTestNow(Carbon::parse($date.' '.$time));
-}
-
-function newUser(string $name): User
-{
-    return User::create(['name' => $name, 'email' => uniqid().'@example.test', 'password' => 'x', 'status' => 'active']);
-}
-
-function newStudent(string $number, array $values = []): Student
-{
-    return Student::create($values + [
-        'user_id' => newUser('S'.$number)->id, 'academic_year_id' => test()->year->id, 'class_id' => test()->class->id,
-        'section_id' => test()->section->id, 'admission_number' => $number, 'first_name' => 'Student', 'last_name' => $number,
-        'date_of_birth' => '2018-01-01', 'gender' => 'male', 'present_address' => 'x', 'admission_date' => '2027-01-01', 'status' => 'active',
-    ]);
-}
-
-function newTeacher(string $number): Teacher
-{
-    return Teacher::create([
-        'user_id' => newUser('T'.$number)->id, 'employee_id' => $number, 'first_name' => 'Teacher', 'last_name' => $number,
-        'date_of_birth' => '1990-01-01', 'gender' => 'female', 'phone' => '0', 'present_address' => 'x', 'joining_date' => '2026-01-01', 'status' => 'active',
-    ]);
-}
-
-function machine(string $serial, int $campus): AttendanceDevice
-{
-    return AttendanceDevice::create([
-        'serial_number' => $serial, 'name' => $serial, 'campus_id' => Campus::orderBy('id')->skip($campus - 1)->first()->id,
-        'status' => 'active', 'accept_from' => '2027-01-01', 'users_read_at' => now()->subHour(),
-    ])->refresh();
-}
-
-function punch(AttendanceDevice $device, string $lines, string $stamp = '1')
-{
-    return test()->call('POST', "/iclock/cdata?SN={$device->serial_number}&table=ATTLOG&Stamp={$stamp}", content: $lines);
-}
+require_once __DIR__.'/AttendanceHelpers.php';
 
 function poll(AttendanceDevice $device): array
 {
@@ -76,11 +34,6 @@ function answer(AttendanceDevice $device, array $lines, int $return = 0): void
     test()->call('POST', "/iclock/devicecmd?SN={$device->serial_number}", content: $body)->assertOk();
 }
 
-function statusOf(Student $student, string $date = DAY): ?string
-{
-    return StudentAttendance::where('student_id', $student->id)->whereDate('date', $date)->value('status');
-}
-
 beforeEach(function () {
     at('07:00:00');
     $this->year = AcademicYear::create(['name' => '2027', 'start_date' => '2027-01-01', 'end_date' => '2027-12-31', 'is_current' => true, 'status' => 'active']);
@@ -90,8 +43,8 @@ beforeEach(function () {
         'teacher_in_time' => '08:00:00', 'teacher_out_time' => '13:00:00', 'teacher_late_time' => '08:45:00',
         'student_in_time' => '08:45:00', 'student_late_time' => '09:00:00', 'weekend_days' => [5, 6], 'auto_mark_absent' => true, 'auto_mark_absent_after' => '10:00:00',
     ]);
-    $this->one = machine('AAA1', 1);
-    $this->two = machine('BBB2', 2);
+    $this->one = machine('AAA1');
+    $this->two = machine('BBB2');
 });
 
 afterEach(fn () => Carbon::setTestNow());
@@ -114,7 +67,7 @@ test('a class uses the times of its own shift', function () {
     expect(statusOf($a))->toBe('present')->and(statusOf($b))->toBe('late');
 });
 
-test('punches at two campuses make one day, in any order and without duplicates', function () {
+test('punches at two machines make one day, in any order and without duplicates', function () {
     $student = newStudent('270001');
     at('16:00:00');
     punch($this->two, "270001\t".DAY.' 15:00:00');
@@ -247,13 +200,6 @@ test('non-numeric and clashing ids get their own number', function () {
         ->and($pin('student', $student->id))->toBe('900002')
         ->and($pin('teacher', $other->id))->toBe('900001');
 });
-
-function online(AttendanceDevice ...$devices): void
-{
-    foreach ($devices as $device) {
-        $device->update(['last_seen_at' => now(), 'online_since' => now()->subHours(3)]);
-    }
-}
 
 test('absent is marked only for started classes, after the cut-off, with every machine online', function () {
     [$came, $missing] = [newStudent('270001'), newStudent('270002')];

@@ -3,16 +3,19 @@
 namespace App\Http\Controllers\Attendance;
 
 use App\Http\Controllers\Controller;
+use App\Models\AcademicYear;
+use App\Models\AttendanceShift;
 use App\Models\DeviceSetting;
+use App\Models\OtherStaff;
 use App\Models\SchoolClass;
 use App\Models\Section;
 use App\Models\Setting;
 use App\Models\Student;
-use App\Models\StudentAttendance;
 use App\Models\Teacher;
 use App\Models\TeacherAttendance;
 use App\Support\TeacherAttendanceCalculator;
 use Carbon\Carbon;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;
@@ -21,6 +24,8 @@ use Inertia\Inertia;
 
 class TeacherAttendanceController extends Controller
 {
+    private const LABELS = ['teacher' => 'Teacher', 'student' => 'Student', 'staff' => 'Staff'];
+
     public function index(Request $request)
     {
         $this->authorize('mark_attendance');
@@ -30,39 +35,19 @@ class TeacherAttendanceController extends Controller
         $settings = DeviceSetting::first();
         $weekendDays = TeacherAttendanceCalculator::weekendDays($settings);
         $holidayMap = TeacherAttendanceCalculator::holidayMap($selectedDate, $selectedDate);
-        $isStudent = $reportType === 'student';
+        $people = $this->people($request, $reportType);
+        $records = $this->records($reportType, $people, $selectedDate, $selectedDate);
 
-        if ($isStudent) {
-            $people = $request->filled('class_id') ? $this->studentQuery($request)->get() : collect();
-            $records = StudentAttendance::where('date', $selectedDate)
-                ->whereIn('student_id', $people->pluck('id'))
-                ->get()
-                ->keyBy('student_id');
-        } else {
-            $people = $this->teacherQuery($request)->get();
-            $records = TeacherAttendance::with(['teacher' => fn ($q) => $q->withTrashed()->with('user')])
-                ->where('date', $selectedDate)
-                ->get()
-                ->keyBy('teacher_id');
-        }
-
-        $rows = $people->map(function ($person) use ($records, $settings, $weekendDays, $holidayMap, $selectedDate, $reportType, $isStudent) {
-            $resolved = TeacherAttendanceCalculator::resolveDay(
-                $selectedDate,
-                $records->get($person->id),
-                $settings,
-                $weekendDays,
-                $holidayMap,
-                personType: $reportType,
-                classId: $isStudent ? $person->class_id : null
-            );
-
-            $payload = $isStudent ? $this->studentPayload($person) : $this->teacherPayload($person);
+        $rows = $people->map(function ($person) use ($records, $settings, $weekendDays, $holidayMap, $selectedDate, $reportType) {
+            $record = $records->get($person->id)?->get($selectedDate);
+            $resolved = $this->resolve($reportType, $person, $selectedDate, $record, $settings, $weekendDays, $holidayMap);
+            $payload = $this->payload($reportType, $person);
 
             return [
                 'id' => $resolved['attendance_record_id'],
                 'teacher_id' => $person->id,
                 'date' => $selectedDate,
+                'manual' => (bool) $record?->marked_by,
                 'status' => $resolved['status'],
                 'in_time' => $resolved['in_time'],
                 'out_time' => $resolved['out_time'],
@@ -97,14 +82,16 @@ class TeacherAttendanceController extends Controller
                 'department' => $request->department,
                 'class_id' => $request->class_id,
                 'section_id' => $request->section_id,
+                'shift_id' => $request->shift_id,
                 'per_page' => (int) ($request->per_page ?? 50),
             ],
             'stats' => $stats,
             'departments' => $this->departments(),
             'classes' => $this->classOptions(),
             'sections' => $this->sectionOptions(),
-            'needsClass' => $isStudent && ! $request->filled('class_id'),
-            'deviceSetting' => $this->deviceSettingPayload($settings),
+            'shifts' => $this->shiftOptions(),
+            'needsClass' => $this->needsClass($request, $reportType),
+            'canEdit' => $request->user()->hasAnyPermission([$reportType === 'staff' ? 'mark_staff_attendance' : 'mark_attendance']),
         ]);
     }
 
@@ -158,6 +145,8 @@ class TeacherAttendanceController extends Controller
             'attendances.*.check_out_time' => 'nullable|date_format:H:i',
             'attendances.*.remarks' => 'nullable|string',
         ]);
+
+        abort_if(Teacher::where('user_id', auth()->id())->whereIn('id', array_column($validated['attendances'], 'teacher_id'))->exists(), 403, 'You cannot mark your own attendance.');
 
         DB::beginTransaction();
         try {
@@ -241,7 +230,7 @@ class TeacherAttendanceController extends Controller
 
         $payload = [
             'reportType' => $reportType,
-            'teachers' => $this->teacherOptions(),
+            'teachers' => $reportType === 'staff' ? $this->staffOptions() : $this->teacherOptions(),
             'students' => $this->studentOptions($classId, $sectionId),
             'classes' => $this->classOptions(),
             'sections' => $this->sectionOptions(),
@@ -260,10 +249,8 @@ class TeacherAttendanceController extends Controller
             'stats' => TeacherAttendanceCalculator::emptySummary(),
         ];
 
-        if ($reportType === 'student' && $studentId) {
-            $payload = array_merge($payload, $this->buildStudentReport($studentId, $fromDate, $toDate));
-        } elseif ($reportType === 'teacher' && $teacherId) {
-            $payload = array_merge($payload, $this->buildTeacherReport($teacherId, $fromDate, $toDate));
+        if ($personId = $reportType === 'student' ? $studentId : $teacherId) {
+            $payload = array_merge($payload, $this->buildPersonReport($reportType, $personId, $fromDate, $toDate));
         }
 
         return Inertia::render('Attendance/Teachers/Report', $payload);
@@ -278,19 +265,22 @@ class TeacherAttendanceController extends Controller
         $request->validate([
             'from_date' => 'required|date',
             'to_date' => 'required|date|after_or_equal:from_date',
-            'teacher_id' => $reportType === 'teacher' ? 'required|exists:teachers,id' : 'nullable',
+            'teacher_id' => ['teacher' => 'required|exists:teachers,id', 'staff' => 'required|exists:other_staff,id', 'student' => 'nullable'][$reportType],
             'student_id' => $reportType === 'student' ? 'required|exists:students,id' : 'nullable',
         ]);
 
-        $report = $reportType === 'student'
-            ? $this->buildStudentReport((int) $request->student_id, $request->from_date, $request->to_date)
-            : $this->buildTeacherReport((int) $request->teacher_id, $request->from_date, $request->to_date);
+        $report = $this->buildPersonReport(
+            $reportType,
+            (int) ($reportType === 'student' ? $request->student_id : $request->teacher_id),
+            $request->from_date,
+            $request->to_date
+        );
 
         return response()->view('attendance.teachers.report-print', array_merge($report, [
             'fromDate' => $request->from_date,
             'toDate' => $request->to_date,
             'reportType' => $reportType,
-            'reportTitle' => $reportType === 'student' ? 'STUDENT ATTENDANCE REPORT' : 'TEACHER ATTENDANCE REPORT',
+            'reportTitle' => strtoupper(self::LABELS[$reportType]).' ATTENDANCE REPORT',
         ], $this->schoolInfo()))
             ->header('Content-Type', 'text/html; charset=UTF-8');
     }
@@ -304,6 +294,7 @@ class TeacherAttendanceController extends Controller
             'departments' => $this->departments(),
             'classes' => $this->classOptions(),
             'sections' => $this->sectionOptions(),
+            'shifts' => $this->shiftOptions(),
             'filters' => [
                 'report_type' => $this->reportType($request),
                 'start_date' => $request->start_date ?? now()->subDays(6)->format('Y-m-d'),
@@ -311,6 +302,7 @@ class TeacherAttendanceController extends Controller
                 'department' => $request->department,
                 'class_id' => $request->class_id,
                 'section_id' => $request->section_id,
+                'shift_id' => $request->shift_id,
             ],
         ]);
     }
@@ -327,6 +319,7 @@ class TeacherAttendanceController extends Controller
             'department' => 'nullable|string',
             'class_id' => 'nullable|exists:classes,id',
             'section_id' => 'nullable|exists:sections,id',
+            'shift_id' => 'nullable|exists:attendance_shifts,id',
         ]);
 
         $start = Carbon::parse($validated['start_date'])->startOfDay();
@@ -343,55 +336,20 @@ class TeacherAttendanceController extends Controller
         $holidayMap = TeacherAttendanceCalculator::holidayMap($from, $to);
 
         $isStudent = $reportType === 'student';
-
-        if ($isStudent) {
-            $people = Student::with(['user', 'schoolClass', 'section'])
-                ->where('status', 'active')
-                ->when($validated['class_id'] ?? null, fn ($q, $classId) => $q->where('class_id', $classId))
-                ->when($validated['section_id'] ?? null, fn ($q, $sectionId) => $q->where('section_id', $sectionId))
-                ->orderBy('first_name')
-                ->get();
-
-            $records = StudentAttendance::whereBetween('date', [$from, $to])
-                ->whereIn('student_id', $people->pluck('id'))
-                ->get()
-                ->groupBy(fn ($row) => $row->date->format('Y-m-d'))
-                ->map(fn ($group) => $group->keyBy('student_id'));
-        } else {
-            $people = Teacher::with('user')
-                ->where('status', 'active')
-                ->when($validated['department'] ?? null, fn ($q, $dept) => $q->where('department', $dept))
-                ->orderBy('id')
-                ->get();
-
-            $records = TeacherAttendance::whereBetween('date', [$from, $to])
-                ->whereIn('teacher_id', $people->pluck('id'))
-                ->get()
-                ->groupBy(fn ($row) => $row->date->format('Y-m-d'))
-                ->map(fn ($group) => $group->keyBy('teacher_id'));
-        }
+        $people = $this->people($request, $reportType, wholeSchool: true);
+        $records = $this->records($reportType, $people, $from, $to);
 
         $days = [];
         $overall = TeacherAttendanceCalculator::emptySummary();
 
         for ($cursor = $start->copy(); $cursor->lte($end); $cursor->addDay()) {
             $ymd = $cursor->format('Y-m-d');
-            $dayRecords = $records->get($ymd, collect());
             $dayStats = TeacherAttendanceCalculator::emptySummary();
             $rows = [];
 
             foreach ($people as $person) {
-                $resolved = TeacherAttendanceCalculator::resolveDay(
-                    $ymd,
-                    $dayRecords->get($person->id),
-                    $settings,
-                    $weekendDays,
-                    $holidayMap,
-                    personType: $reportType,
-                classId: $isStudent ? $person->class_id : null
-                );
-
-                $personPayload = $isStudent ? $this->studentPayload($person) : $this->teacherPayload($person);
+                $resolved = $this->resolve($reportType, $person, $ymd, $records->get($person->id)?->get($ymd), $settings, $weekendDays, $holidayMap);
+                $personPayload = $this->payload($reportType, $person);
                 $rows[] = array_merge($resolved, [
                     'person' => $personPayload,
                     'teacher' => $personPayload,
@@ -409,12 +367,14 @@ class TeacherAttendanceController extends Controller
             ];
         }
 
+        $shift = AttendanceShift::find($validated['shift_id'] ?? null)?->name;
         $groupLabel = $isStudent
             ? collect([
                 optional(SchoolClass::find($validated['class_id'] ?? null))->name,
                 optional(Section::find($validated['section_id'] ?? null))->name,
+                $shift,
             ])->filter()->implode(' · ')
-            : ($validated['department'] ?? null);
+            : ($reportType === 'teacher' ? collect([$validated['department'] ?? null, $shift])->filter()->implode(' · ') : null);
 
         return response()->view('attendance.teachers.sheet-print', array_merge($this->schoolInfo(), [
             'startDate' => $from,
@@ -424,8 +384,8 @@ class TeacherAttendanceController extends Controller
             'stats' => $overall,
             'teacherCount' => $people->count(),
             'reportType' => $reportType,
-            'reportTitle' => $isStudent ? 'STUDENT ATTENDANCE SHEET' : 'TEACHER ATTENDANCE SHEET',
-            'entityLabel' => $isStudent ? 'Student' : 'Teacher',
+            'reportTitle' => strtoupper(self::LABELS[$reportType]).' ATTENDANCE SHEET',
+            'entityLabel' => self::LABELS[$reportType],
             'groupHeading' => $isStudent ? 'Class' : 'Dept',
         ]))->header('Content-Type', 'text/html; charset=UTF-8');
     }
@@ -433,7 +393,6 @@ class TeacherAttendanceController extends Controller
     private function buildMonthlyPayload(Request $request, Carbon $month, bool $paginate = true): array
     {
         $reportType = $this->reportType($request);
-        $isStudent = $reportType === 'student';
         $from = $month->copy()->startOfMonth()->format('Y-m-d');
         $to = $month->copy()->endOfMonth()->format('Y-m-d');
         $daysInMonth = $month->daysInMonth;
@@ -441,43 +400,22 @@ class TeacherAttendanceController extends Controller
         $weekendDays = TeacherAttendanceCalculator::weekendDays($settings);
         $holidayMap = TeacherAttendanceCalculator::holidayMap($from, $to);
 
-        if ($isStudent) {
-            $people = $request->filled('class_id') ? $this->studentQuery($request)->get() : collect();
-            $records = StudentAttendance::whereBetween('date', [$from, $to])
-                ->whereIn('student_id', $people->pluck('id'))
-                ->get()
-                ->groupBy('student_id')
-                ->map(fn ($group) => $group->keyBy(fn ($row) => $row->date->format('Y-m-d')));
-        } else {
-            $people = $this->teacherQuery($request)->get();
-            $records = TeacherAttendance::whereBetween('date', [$from, $to])
-                ->whereIn('teacher_id', $people->pluck('id'))
-                ->get()
-                ->groupBy('teacher_id')
-                ->map(fn ($group) => $group->keyBy(fn ($row) => $row->date->format('Y-m-d')));
-        }
+        $people = $this->people($request, $reportType);
+        $records = $this->records($reportType, $people, $from, $to);
 
-        $rows = $people->map(function ($person) use ($records, $settings, $weekendDays, $holidayMap, $month, $daysInMonth, $reportType, $isStudent) {
+        $rows = $people->map(function ($person) use ($records, $settings, $weekendDays, $holidayMap, $month, $daysInMonth, $reportType) {
             $personRecords = $records->get($person->id, collect());
             $grid = [];
             $summary = TeacherAttendanceCalculator::emptySummary();
 
             for ($day = 1; $day <= $daysInMonth; $day++) {
                 $ymd = sprintf('%s-%02d', $month->format('Y-m'), $day);
-                $resolved = TeacherAttendanceCalculator::resolveDay(
-                    $ymd,
-                    $personRecords->get($ymd),
-                    $settings,
-                    $weekendDays,
-                    $holidayMap,
-                    personType: $reportType,
-                classId: $isStudent ? $person->class_id : null
-                );
+                $resolved = $this->resolve($reportType, $person, $ymd, $personRecords->get($ymd), $settings, $weekendDays, $holidayMap);
                 $grid[$day] = $resolved;
                 TeacherAttendanceCalculator::incrementSummary($summary, $resolved['status']);
             }
 
-            $payload = $isStudent ? $this->studentPayload($person) : $this->teacherPayload($person);
+            $payload = $this->payload($reportType, $person);
 
             return [
                 'id' => $person->id,
@@ -511,118 +449,126 @@ class TeacherAttendanceController extends Controller
                 'department' => $request->department,
                 'class_id' => $request->class_id,
                 'section_id' => $request->section_id,
+                'shift_id' => $request->shift_id,
                 'month' => $month->format('Y-m'),
                 'per_page' => $request->per_page ?? 20,
             ],
-            'needsClass' => $isStudent && ! $request->filled('class_id'),
+            'shifts' => $this->shiftOptions(),
+            'needsClass' => $this->needsClass($request, $reportType),
             'schoolName' => $this->schoolInfo()['schoolName'],
         ];
     }
 
-    private function buildTeacherReport(int $teacherId, string $fromDate, string $toDate): array
+    private function buildPersonReport(string $type, int $id, string $fromDate, string $toDate): array
     {
-        $teacher = Teacher::withTrashed()->with('user')->findOrFail($teacherId);
+        $person = match ($type) {
+            'student' => Student::withTrashed()->with(['user', 'schoolClass', 'section']),
+            'staff' => OtherStaff::withTrashed(),
+            default => Teacher::withTrashed()->with(['user', 'attendanceShift']),
+        };
+        $person = $person->findOrFail($id);
         $settings = DeviceSetting::first();
         $weekendDays = TeacherAttendanceCalculator::weekendDays($settings);
         $holidayMap = TeacherAttendanceCalculator::holidayMap($fromDate, $toDate);
-
-        $records = TeacherAttendance::where('teacher_id', $teacherId)
-            ->whereBetween('date', [$fromDate, $toDate])
-            ->get()
-            ->keyBy(fn ($row) => $row->date->format('Y-m-d'));
+        $records = $this->records($type, collect([$person]), $fromDate, $toDate)->get($person->id, collect());
 
         $stats = TeacherAttendanceCalculator::emptySummary();
         $days = [];
-        $start = Carbon::parse($fromDate)->startOfDay();
+        $known = 0;
         $end = Carbon::parse($toDate)->startOfDay();
 
-        for ($cursor = $start->copy(); $cursor->lte($end); $cursor->addDay()) {
+        for ($cursor = Carbon::parse($fromDate)->startOfDay(); $cursor->lte($end); $cursor->addDay()) {
             $ymd = $cursor->format('Y-m-d');
-            $resolved = TeacherAttendanceCalculator::resolveDay(
-                $ymd,
-                $records->get($ymd),
-                $settings,
-                $weekendDays,
-                $holidayMap
-            );
-
-            $days[] = array_merge($resolved, [
-                'date' => $ymd,
-                'day' => $cursor->format('l'),
-            ]);
-
+            $resolved = $this->resolve($type, $person, $ymd, $records->get($ymd), $settings, $weekendDays, $holidayMap);
+            $days[] = array_merge($resolved, ['date' => $ymd, 'day' => $cursor->format('l')]);
+            $known += $resolved['status'] ? 1 : 0;
             TeacherAttendanceCalculator::incrementSummary($stats, $resolved['status']);
         }
 
-        $workingDays = max(1, count($days) - ($stats['weekend'] + $stats['holiday']));
+        // Days without a status (future, not started, hidden) are not school days.
+        $workingDays = max(1, $known - ($stats['weekend'] + $stats['holiday']));
         $attended = $stats['present'] + $stats['late'] + $stats['early_leave'] + $stats['half_day'];
         $stats['total'] = count($days);
         $stats['percentage'] = round(($attended / $workingDays) * 100, 1);
+        $payload = $this->payload($type, $person);
 
-        $person = $this->teacherPayload($teacher);
-
-        return [
-            'teacher' => $person,
-            'person' => $person,
-            'days' => $days,
-            'stats' => $stats,
-        ];
+        return ['teacher' => $payload, 'person' => $payload, 'days' => $days, 'stats' => $stats];
     }
 
-    private function buildStudentReport(int $studentId, string $fromDate, string $toDate): array
+    private function resolve(string $type, Model $person, string $date, ?Model $record, ?DeviceSetting $settings, array $weekendDays, array $holidayMap): array
     {
-        $student = Student::withTrashed()->with(['user', 'schoolClass', 'section'])->findOrFail($studentId);
-        $settings = DeviceSetting::first();
-        $weekendDays = TeacherAttendanceCalculator::weekendDays($settings);
-        $holidayMap = TeacherAttendanceCalculator::holidayMap($fromDate, $toDate);
-
-        $records = StudentAttendance::where('student_id', $studentId)
-            ->whereBetween('date', [$fromDate, $toDate])
-            ->get()
-            ->keyBy(fn ($row) => $row->date->format('Y-m-d'));
-
-        $stats = TeacherAttendanceCalculator::emptySummary();
-        $days = [];
-        $start = Carbon::parse($fromDate)->startOfDay();
-        $end = Carbon::parse($toDate)->startOfDay();
-
-        for ($cursor = $start->copy(); $cursor->lte($end); $cursor->addDay()) {
-            $ymd = $cursor->format('Y-m-d');
-            $resolved = TeacherAttendanceCalculator::resolveDay(
-                $ymd,
-                $records->get($ymd),
-                $settings,
-                $weekendDays,
-                $holidayMap,
-                personType: 'student',
-                classId: $student->class_id
-            );
-
-            $days[] = array_merge($resolved, [
-                'date' => $ymd,
-                'day' => $cursor->format('l'),
-            ]);
-
-            TeacherAttendanceCalculator::incrementSummary($stats, $resolved['status']);
+        if ($type === 'staff') {
+            $settings = ($settings ?? new DeviceSetting)->forStaff($person);
+            $weekendDays = $settings->weekend_days;
+        } elseif ($type === 'teacher') {
+            $settings = $settings?->forTeacher($person, $date);
         }
 
-        $workingDays = max(1, count($days) - ($stats['weekend'] + $stats['holiday']));
-        $attended = $stats['present'] + $stats['late'] + $stats['early_leave'] + $stats['half_day'];
-        $stats['total'] = count($days);
-        $stats['percentage'] = round(($attended / $workingDays) * 100, 1);
-        $person = $this->studentPayload($student);
+        return TeacherAttendanceCalculator::resolveDay(
+            $date,
+            $record,
+            $settings,
+            $weekendDays,
+            $holidayMap,
+            personType: $type,
+            classId: $type === 'student' ? $person->class_id : null
+        );
+    }
 
-        return [
-            'teacher' => $person,
-            'person' => $person,
-            'days' => $days,
-            'stats' => $stats,
-        ];
+    private function people(Request $request, string $type, bool $wholeSchool = false): Collection
+    {
+        return match ($type) {
+            'student' => ! $wholeSchool && $this->needsClass($request, $type) ? collect() : $this->studentQuery($request)->get(),
+            'staff' => OtherStaff::active()
+                ->when($request->search, fn ($q, $search) => $q->where(fn ($inner) => $inner->where('name', 'like', "%{$search}%")
+                    ->orWhere('employee_id', 'like', "%{$search}%")->orWhere('designation', 'like', "%{$search}%")))
+                ->orderBy('name')->get(),
+            default => $this->teacherQuery($request)->get(),
+        };
+    }
+
+    /** Records by person id, then by date. */
+    private function records(string $type, Collection $people, string $from, string $to): Collection
+    {
+        [$class, $key] = AttendanceEntryController::MODELS[$type];
+
+        return $class::query()->whereBetween('date', [$from, $to])->whereIn($key, $people->pluck('id'))->get()
+            ->groupBy($key)->map(fn ($rows) => $rows->keyBy(fn ($row) => $row->date->format('Y-m-d')));
+    }
+
+    private function payload(string $type, Model $person): array
+    {
+        return match ($type) {
+            'student' => $this->studentPayload($person),
+            'staff' => [
+                'id' => $person->id,
+                'name' => $person->name,
+                'employee_id' => $person->employee_id,
+                'designation' => $person->designation,
+                'department' => null,
+            ],
+            default => $this->teacherPayload($person),
+        };
+    }
+
+    private function needsClass(Request $request, string $type): bool
+    {
+        return $type === 'student' && ! $request->filled('class_id') && ! $request->filled('shift_id');
+    }
+
+    private function shiftOptions(): Collection
+    {
+        return AttendanceShift::query()->orderBy('in_time')->get(['id', 'name']);
+    }
+
+    private function staffOptions(): Collection
+    {
+        return OtherStaff::active()->orderBy('name')->get(['id', 'name', 'employee_id']);
     }
 
     private function reportType(Request $request): string
     {
-        return $request->report_type === 'student' ? 'student' : 'teacher';
+        return in_array($request->report_type, ['student', 'staff'], true) ? $request->report_type : 'teacher';
     }
 
     private function resolveMonth(Request $request): Carbon
@@ -639,8 +585,9 @@ class TeacherAttendanceController extends Controller
 
     private function teacherQuery(Request $request)
     {
-        return Teacher::with('user')
+        return Teacher::with(['user', 'attendanceShift'])
             ->where('status', 'active')
+            ->when($request->shift_id, fn ($q, $shift) => $q->where('attendance_shift_id', $shift))
             ->when($request->search, function ($q) use ($request) {
                 $search = $request->search;
                 $q->where(function ($inner) use ($search) {
@@ -672,6 +619,8 @@ class TeacherAttendanceController extends Controller
     {
         return Student::with(['user', 'schoolClass', 'section'])
             ->where('status', 'active')
+            ->tap($this->currentSession(...))
+            ->when($request->shift_id, fn ($q, $shift) => $q->whereHas('schoolClass', fn ($class) => $class->where('attendance_shift_id', $shift)))
             ->when($request->class_id, fn ($q) => $q->where('class_id', $request->class_id))
             ->when($request->section_id, fn ($q) => $q->where('section_id', $request->section_id))
             ->when($request->search, function ($q) use ($request) {
@@ -688,10 +637,19 @@ class TeacherAttendanceController extends Controller
             ->orderBy('first_name');
     }
 
+    /** Students who are not promoted yet belong to the old session. */
+    private function currentSession($query): void
+    {
+        if ($year = AcademicYear::where('is_current', true)->value('id')) {
+            $query->where('academic_year_id', $year);
+        }
+    }
+
     private function studentOptions(?int $classId = null, ?int $sectionId = null): Collection
     {
         return Student::with(['user', 'schoolClass', 'section'])
             ->where('status', 'active')
+            ->tap($this->currentSession(...))
             ->when($classId, fn ($q) => $q->where('class_id', $classId))
             ->when($sectionId, fn ($q) => $q->where('section_id', $sectionId))
             ->orderBy('first_name')
@@ -770,19 +728,6 @@ class TeacherAttendanceController extends Controller
             ->pluck('department')
             ->values()
             ->all();
-    }
-
-    private function deviceSettingPayload(?DeviceSetting $settings): ?array
-    {
-        if (! $settings) {
-            return null;
-        }
-
-        return [
-            'device_name' => $settings->device_name,
-            'device_ip' => $settings->device_ip,
-            'last_sync_at' => $settings->last_sync_at?->toIso8601String(),
-        ];
     }
 
     private function schoolInfo(): array

@@ -162,7 +162,7 @@ class PunchRecorder
         try {
             DB::transaction(fn () => $this->writeDay($type, $person, $date));
         } catch (UniqueConstraintViolationException) {
-            // The other campus created the row at the same moment.
+            // The other machine created the row at the same moment.
             DB::transaction(fn () => $this->writeDay($type, $person, $date));
         }
     }
@@ -223,9 +223,9 @@ class PunchRecorder
 
         $latest = $punches->last();
         $row->fill([
-            'employee_id' => $latest->pin,
+            'employee_id' => $person instanceof OtherStaff ? $person->employee_id : $latest->pin,
             'punch_time' => $latest->punched_at,
-            'punch_state' => is_numeric($latest->punch_state) ? (int) $latest->punch_state : null,
+            'punch_state' => is_numeric($latest->punch_state) ? (int) $latest->punch_state : 0,
             'punch_type' => ['1' => 'fingerprint', '15' => 'face', '4' => 'card', '3' => 'password'][$latest->verify_type] ?? 'device',
             'device_sn' => $latest->device->serial_number,
         ]);
@@ -247,9 +247,11 @@ class PunchRecorder
     private function status(string $type, Model $person, string $date, string $in, ?string $out): string
     {
         $settings = DeviceSetting::current();
-        $weekend = $person instanceof OtherStaff ? $person->isWeekend($date) : $settings->isWeekend($date);
+        if ($person instanceof OtherStaff) {
+            $settings = $settings->forStaff($person);
+        }
 
-        if ($weekend) {
+        if ($settings->isWeekend($date)) {
             return 'weekend';
         }
         if ($settings->isHoliday($date)) {
@@ -259,15 +261,9 @@ class PunchRecorder
             return $settings->forClass((int) $person->class_id)->calculateStatus($in, 'student');
         }
         if ($person instanceof Teacher) {
-            return $settings->computeTeacherStatus($in, $out, $date);
-        }
-        if ($person->late_time && $in > $this->clock($person->late_time)) {
-            return 'late';
-        }
-        if ($out && $person->out_time && $out < Carbon::parse($person->out_time)->subMinutes(DeviceSetting::EARLY_LEAVE_TOLERANCE_MINUTES)->format('H:i:s')) {
-            return 'early_leave';
+            $settings = $settings->forTeacher($person, $date) ?? $settings;
         }
 
-        return 'present';
+        return $settings->computeTeacherStatus($in, $out, $date);
     }
 }

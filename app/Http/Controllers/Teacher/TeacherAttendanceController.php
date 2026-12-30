@@ -253,14 +253,17 @@ class TeacherAttendanceController extends Controller
             $resolved = TeacherAttendanceCalculator::resolveDay(
                 $ymd,
                 $rec,
-                $settings,
+                $settings?->forTeacher($teacher, $ymd),
                 $weekendDays,
                 $holidayMap,
                 now(),
                 'teacher'
             );
 
-            $status = $resolved['status'] ?? 'absent';
+            $status = $resolved['status'];
+            if ($status === null) {
+                continue;
+            }
             $checkIn = $resolved['in_time_formatted'];
             $checkOut = $resolved['out_time_formatted'];
             $remarks = $rec?->reason ?: $resolved['auto_remarks'];

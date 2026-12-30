@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\AttendanceDevice;
+use App\Services\Attendance\DeviceAlerts;
 use App\Services\Attendance\DeviceUserSync;
 use App\Services\Attendance\PunchRecorder;
 use Illuminate\Http\Request;
@@ -15,7 +16,7 @@ class IclockController extends Controller
 {
     private const MAX_WAITING_DEVICES = 10;
 
-    public function __construct(private readonly PunchRecorder $punches, private readonly DeviceUserSync $sync) {}
+    public function __construct(private readonly PunchRecorder $punches, private readonly DeviceUserSync $sync, private readonly DeviceAlerts $alerts) {}
 
     public function cdata(Request $request): Response
     {
@@ -160,7 +161,17 @@ class IclockController extends Controller
                 ['name' => 'New machine '.$serial, 'status' => 'pending', 'accept_from' => today()]
             );
         }
-        $device->markSeen($request->ip());
+
+        $ip = $request->ip();
+        if (! $device->acceptsIp($ip)) {
+            $this->alerts->raise('blocked_ip', $device, "Data for {$device->name} from {$ip} was refused. That address is not on its list.", true);
+
+            return null;
+        }
+        if ($device->status === 'active' && $device->last_ip && $device->last_ip !== $ip) {
+            $this->alerts->raise('new_ip', $device, "{$device->name} now connects from {$ip} (before: {$device->last_ip}). This is normal if the internet line changed.");
+        }
+        $device->markSeen($ip);
 
         return $device;
     }

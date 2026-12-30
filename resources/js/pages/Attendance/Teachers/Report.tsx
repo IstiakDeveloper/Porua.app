@@ -56,7 +56,7 @@ interface SectionOption {
 }
 
 interface Props {
-    reportType?: 'teacher' | 'student';
+    reportType?: AttendancePersonType;
     teachers: TeacherOption[];
     students?: StudentOption[];
     classes?: ClassOption[];
@@ -114,7 +114,7 @@ export default function Report({
     filters,
 }: Props) {
     const selectedPerson = person || teacher;
-    const [type, setType] = useState<'teacher' | 'student'>(reportType === 'student' ? 'student' : 'teacher');
+    const [type, setType] = useState<AttendancePersonType>(reportType);
     const [teacherId, setTeacherId] = useState(filters.teacher_id ? String(filters.teacher_id) : '');
     const [studentId, setStudentId] = useState(filters.student_id ? String(filters.student_id) : '');
     const [classId, setClassId] = useState(filters.class_id ? String(filters.class_id) : '');
@@ -185,7 +185,7 @@ export default function Report({
             <div className="space-y-5 print:hidden">
                 <AttendancePageHeader
                     title="Attendance Report"
-                    subtitle={type === 'student' ? 'Individual student attendance summary and log' : 'Individual teacher attendance summary and log'}
+                    subtitle={'Summary and daily log of one person'}
                     current="report"
                     reportType={type}
                     onTypeChange={switchType}
@@ -231,7 +231,7 @@ export default function Report({
                             </>
                         )}
                         <div className={type === 'student' ? 'md:col-span-4' : 'md:col-span-5'}>
-                            <label className={fieldLabel}>{type === 'student' ? 'Student' : 'Teacher'}</label>
+                            <label className={fieldLabel}>{{ student: 'Student', teacher: 'Teacher', staff: 'Staff' }[type]}</label>
                             {type === 'student' ? (
                                 <ComboSelect
                                     value={studentId || null}
@@ -252,7 +252,7 @@ export default function Report({
                                         label: item.employee_id ? `${item.name} (${item.employee_id})` : item.name,
                                         keywords: `${item.employee_id || ''} ${item.name}`,
                                     }))}
-                                    placeholder="Search and select teacher"
+                                    placeholder="Search and select"
                                 />
                             )}
                         </div>
@@ -387,7 +387,7 @@ export default function Report({
                             <UserRound className="h-6 w-6" />
                         </div>
                         <p className="text-sm font-semibold text-slate-800">
-                            Select a {type === 'student' ? 'student' : 'teacher'} to generate the report
+                            Select a {type === 'staff' ? 'staff member' : type} to generate the report
                         </p>
                         <p className="mt-1 text-xs text-slate-400">Choose a person using the search box above, then click Generate.</p>
                     </div>

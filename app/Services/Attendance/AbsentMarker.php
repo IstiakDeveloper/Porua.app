@@ -76,11 +76,14 @@ class AbsentMarker
         }
 
         $start = $settings->staff_attendance_start_date;
-        if ($start && $date >= $start->toDateString() && $this->certain($date, $default)) {
+        if ($start && $date >= $start->toDateString()) {
             if (! $settings->isWeekend($date)) {
-                $teachers = Teacher::query()->where('status', 'active')->whereDate('joining_date', '<=', $date)
+                $teachers = Teacher::query()->with('attendanceShift')->where('status', 'active')->whereDate('joining_date', '<=', $date)
                     ->whereNotIn('id', TeacherAttendance::query()->whereDate('date', $date)->select('teacher_id'))->get();
                 foreach ($teachers as $teacher) {
+                    if (! $this->certain($date, $settings->forTeacher($teacher, $date)?->auto_mark_absent_after ?: $default)) {
+                        continue;
+                    }
                     $marked += $this->create(TeacherAttendance::class, ['teacher_id' => $teacher->id, 'date' => $date, 'status' => 'absent']);
                 }
             }
@@ -88,7 +91,9 @@ class AbsentMarker
                 ->whereNotIn('id', OtherStaffAttendance::query()->whereDate('date', $date)->select('other_staff_id'))->get()
                 ->reject(fn (OtherStaff $person) => $person->isWeekend($date));
             foreach ($staff as $person) {
-                $marked += $this->create(OtherStaffAttendance::class, ['other_staff_id' => $person->id, 'date' => $date, 'status' => 'absent']);
+                if ($this->certain($date, $settings->forStaff($person)->auto_mark_absent_after)) {
+                    $marked += $this->create(OtherStaffAttendance::class, ['other_staff_id' => $person->id, 'employee_id' => $person->employee_id, 'date' => $date, 'status' => 'absent']);
+                }
             }
         }
 
