@@ -138,6 +138,7 @@ export default function Create({ classes, sections, date }: CreateProps) {
             absent: 'bg-rose-600 text-white shadow-sm ring-1 ring-rose-600',
             late: 'bg-amber-500 text-white shadow-sm ring-1 ring-amber-500',
             half_day: 'bg-indigo-600 text-white shadow-sm ring-1 ring-indigo-600',
+            leave: 'bg-sky-600 text-white shadow-sm ring-1 ring-sky-600',
             holiday: 'bg-purple-600 text-white shadow-sm ring-1 ring-purple-600',
         };
         return colors[status as keyof typeof colors] || 'bg-slate-100 text-slate-600';
@@ -288,14 +289,15 @@ export default function Create({ classes, sections, date }: CreateProps) {
                                             </div>
 
                                             {/* Large Thumb-Friendly Status Toggle Buttons */}
-                                            <div className="grid grid-cols-4 sm:flex gap-1.5">
-                                                {['present', 'absent', 'late', 'half_day'].map((status) => {
+                                            <div className="grid grid-cols-5 sm:flex gap-1.5">
+                                                {['present', 'absent', 'late', 'half_day', 'leave'].map((status) => {
                                                     const isActive = currentStatus === status;
                                                     const labelMap: Record<string, string> = {
                                                         present: 'Present',
                                                         absent: 'Absent',
                                                         late: 'Late',
                                                         half_day: 'Half Day',
+                                                        leave: 'Leave',
                                                     };
                                                     return (
                                                         <button

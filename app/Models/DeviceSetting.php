@@ -34,6 +34,10 @@ class DeviceSetting extends Model
         'sms_on_early_leave',
         'auto_sync_enabled',
         'sync_interval_minutes',
+        'auto_mark_absent_after',
+        'staff_attendance_start_date',
+        'adms_host',
+        'adms_port',
     ];
 
     protected function casts(): array
@@ -52,6 +56,8 @@ class DeviceSetting extends Model
             'sms_on_early_leave' => 'boolean',
             'auto_sync_enabled' => 'boolean',
             'sync_interval_minutes' => 'integer',
+            'staff_attendance_start_date' => 'date:Y-m-d',
+            'adms_port' => 'integer',
         ];
     }
 
@@ -72,6 +78,28 @@ class DeviceSetting extends Model
         }
 
         return $setting;
+    }
+
+    /** Student times of the class's shift, or the school-wide times when it has none. */
+    public function forClass(?int $classId): static
+    {
+        $shift = $classId ? SchoolClass::query()->withTrashed()->with('attendanceShift')->find($classId)?->attendanceShift : null;
+        if (! $shift) {
+            return $this;
+        }
+
+        $settings = clone $this;
+        $settings->student_in_time = $shift->in_time;
+        $settings->student_out_time = $shift->out_time;
+        $settings->student_late_time = $shift->late_time;
+
+        return $settings;
+    }
+
+    /** A TIME column is read back with today's date, so only the clock part may be compared. */
+    private static function onDate(string $date, mixed $time): Carbon
+    {
+        return Carbon::parse($date.' '.Carbon::parse($time)->format('H:i:s'));
     }
 
     /**
@@ -113,7 +141,7 @@ class DeviceSetting extends Model
 
         $expected = Carbon::parse($expectedTime);
         $late = Carbon::parse($lateTime);
-        $actual = Carbon::parse($inTime);
+        $actual = Carbon::parse(Carbon::parse($inTime)->format('H:i:s'));
 
         // Check if arrived after late time
         if ($actual->greaterThanOrEqualTo($late)) {
@@ -158,6 +186,9 @@ class DeviceSetting extends Model
     {
         $date = $date ? Carbon::parse($date)->toDateString() : now()->toDateString();
         $status = 'present';
+
+        $inTime = $inTime ? self::onDate($date, $inTime) : null;
+        $outTime = $outTime ? self::onDate($date, $outTime) : null;
 
         // An out_time within 60 minutes of in_time is not considered a valid checkout
         if ($inTime && $outTime && Carbon::parse($inTime)->diffInMinutes(Carbon::parse($outTime)) < 60) {

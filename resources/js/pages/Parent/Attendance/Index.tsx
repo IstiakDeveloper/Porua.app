@@ -318,7 +318,7 @@ export default function Index({ student, children, selectedDate, attendanceRecor
 }
 
 function SummaryCard({ title, present, total, absent, late }: { title: string; present: number; total: number; absent: number; late: number }) {
-    const value = rate(present, total);
+    const value = rate(present + late, total);
     return (
         <div className="bg-white rounded-xl border border-slate-200/80 p-4 shadow-2xs space-y-2.5">
             <div className="flex items-center justify-between">

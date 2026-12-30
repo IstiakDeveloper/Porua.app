@@ -2,8 +2,10 @@
 
 namespace App\Support;
 
+use App\Models\AcademicYear;
 use App\Models\DeviceSetting;
 use App\Models\Holiday;
+use App\Models\SchoolClass;
 use App\Models\StudentAttendance;
 use App\Models\TeacherAttendance;
 use Carbon\Carbon;
@@ -60,6 +62,32 @@ class TeacherAttendanceCalculator
         }
     }
 
+    private static function classSettings(?DeviceSetting $settings, ?int $classId): ?DeviceSetting
+    {
+        return once(fn () => $settings?->forClass($classId));
+    }
+
+    /** In the current session, a class without attendance yet has no absences. */
+    private static function notStarted(?int $classId, string $date): bool
+    {
+        $class = once(fn () => $classId ? SchoolClass::query()->withTrashed()->find($classId, ['id', 'attendance_start_date']) : null);
+        if (! $class) {
+            return false;
+        }
+        if ($class->attendance_start_date) {
+            return $date < $class->attendance_start_date->toDateString() && self::inCurrentYear($date);
+        }
+
+        return self::inCurrentYear($date);
+    }
+
+    private static function inCurrentYear(string $date): bool
+    {
+        $start = once(fn () => AcademicYear::query()->where('is_current', true)->value('start_date'));
+
+        return $start && $date >= Carbon::parse($start)->toDateString();
+    }
+
     public static function resolveDay(
         string $date,
         TeacherAttendance|StudentAttendance|null $record,
@@ -67,8 +95,14 @@ class TeacherAttendanceCalculator
         array $weekendDays,
         array $holidayMap,
         ?CarbonInterface $today = null,
-        string $personType = 'teacher'
+        string $personType = 'teacher',
+        ?int $classId = null
     ): array {
+        if ($personType === 'student') {
+            $classId = $record?->class_id ?? $classId;
+            $settings = self::classSettings($settings, $classId);
+        }
+
         $today = $today ?? now();
         $isFuture = Carbon::parse($date)->startOfDay()->gt($today->copy()->startOfDay());
         $holidayName = $holidayMap[$date] ?? null;
@@ -84,7 +118,9 @@ class TeacherAttendanceCalculator
             }
         }
 
-        $status = self::determineStatus($date, $record, $settings, $weekendDays, $holidayMap, $isFuture, $personType, $outTime);
+        $status = ! $record && $personType === 'student' && self::notStarted($classId, $date) && ! isset($holidayMap[$date]) && ! self::isWeekend($date, $weekendDays)
+            ? null
+            : self::determineStatus($date, $record, $settings, $weekendDays, $holidayMap, $isFuture, $personType, $outTime);
 
         return [
             'status' => $status,
@@ -126,6 +162,10 @@ class TeacherAttendanceCalculator
             return 'weekend';
         }
 
+        if (in_array($stored, ['leave', 'half_day'], true)) {
+            return $stored;
+        }
+
         if ($record?->in_time) {
             if ($personType === 'student') {
                 return $settings
@@ -134,17 +174,9 @@ class TeacherAttendanceCalculator
             }
 
             $outTime = $sanitizedOutTime ?? $record->out_time;
-            if ($outTime && Carbon::parse($record->in_time)->diffInMinutes(Carbon::parse($outTime)) < 60) {
-                $outTime = null;
-            }
-
             return $settings
                 ? $settings->computeTeacherStatus($record->in_time, $outTime, $date)
                 : ($stored ?: 'present');
-        }
-
-        if ($stored === 'leave') {
-            return 'leave';
         }
 
         if ($stored === 'holiday' || isset($holidayMap[$date])) {

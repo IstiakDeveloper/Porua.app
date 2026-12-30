@@ -25,7 +25,7 @@ class BatchAttendanceController extends Controller
         $search = $request->input('search');
 
         $batches = Batch::with(['course', 'teacher.user'])
-            ->withCount(['batchEnrollments as enrolled_count' => function ($q) {
+            ->withCount(['enrollments as enrolled_count' => function ($q) {
                 $q->where('status', 'active');
             }])
             ->when($search, function ($q, $search) {

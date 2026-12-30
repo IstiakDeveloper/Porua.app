@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Attendance;
 use App\Http\Controllers\Controller;
 use App\Models\AttendanceSummary;
 use App\Models\Student;
+use App\Models\StudentAttendance;
 use App\Models\SchoolClass;
 use App\Models\AcademicYear;
 use Illuminate\Http\Request;
@@ -17,19 +18,23 @@ class AttendanceSummaryController extends Controller
     {
         $this->authorize('view_attendance');
 
-        $summaries = AttendanceSummary::with(['student.user', 'schoolClass', 'academicYear'])
-            ->when($request->class_id, fn($q) => $q->where('class_id', $request->class_id))
-            ->when($request->academic_year_id, fn($q) => $q->where('academic_year_id', $request->academic_year_id))
-            ->when($request->month, fn($q) => $q->where('month', $request->month))
-            ->when($request->year, fn($q) => $q->where('year', $request->year))
-            ->latest()
+        $summaries = AttendanceSummary::with(['student' => fn ($q) => $q->withTrashed()->with('schoolClass:id,name')])
+            // The summary has no class column; a student's class comes from that session's enrolment.
+            ->when($request->class_id, fn ($q) => $q->whereHas('student.sessions', fn ($session) => $session
+                ->where('class_id', $request->class_id)
+                ->whereColumn('student_sessions.academic_year_id', 'attendance_summary.academic_year_id')))
+            ->when($request->student_id, fn ($q) => $q->where('student_id', $request->student_id))
+            ->when($request->academic_year_id, fn ($q) => $q->where('academic_year_id', $request->academic_year_id))
+            ->when($request->month, fn ($q) => $q->where('month', $request->month))
+            ->when($request->year, fn ($q) => $q->where('year', $request->year))
+            ->orderByDesc('year')->orderByDesc('month')->orderByDesc('attendance_percentage')
             ->paginate(50)->withQueryString();
 
         return Inertia::render('Attendance/Summary/Index', [
             'summaries' => $summaries,
             'filters' => $request->only(['class_id', 'academic_year_id', 'month', 'year']),
-            'classes' => SchoolClass::where('status', 'active')->get(),
-            'academicYears' => AcademicYear::all(),
+            'classes' => SchoolClass::where('status', 'active')->get(['id', 'name']),
+            'academicYears' => AcademicYear::orderByDesc('is_current')->orderByDesc('start_date')->get(['id', 'name', 'is_current']),
         ]);
     }
 
@@ -46,15 +51,17 @@ class AttendanceSummaryController extends Controller
 
         DB::beginTransaction();
         try {
-            $students = Student::where('class_id', $validated['class_id'])
-                ->where('academic_year_id', $validated['academic_year_id'])
-                ->where('status', 'active')
+            $students = Student::whereHas('sessions', fn ($q) => $q
+                ->where('class_id', $validated['class_id'])
+                ->where('academic_year_id', $validated['academic_year_id']))
                 ->get();
 
             foreach ($students as $student) {
-                $attendances = $student->attendances()
+                $attendances = $student->attendance()
                     ->whereMonth('date', $validated['month'])
                     ->whereYear('date', $validated['year'])
+                    ->where('academic_year_id', $validated['academic_year_id'])
+                    ->whereNotIn('status', ['weekend', 'holiday'])
                     ->get();
 
                 $totalDays = $attendances->count();
@@ -63,7 +70,7 @@ class AttendanceSummaryController extends Controller
                 $lateDays = $attendances->where('status', 'late')->count();
                 $halfDays = $attendances->where('status', 'half_day')->count();
 
-                $percentage = $totalDays > 0 ? round(($presentDays / $totalDays) * 100, 2) : 0;
+                $leaveDays = $attendances->where('status', 'leave')->count();
 
                 AttendanceSummary::updateOrCreate(
                     [
@@ -72,14 +79,14 @@ class AttendanceSummaryController extends Controller
                         'year' => $validated['year'],
                     ],
                     [
-                        'class_id' => $validated['class_id'],
                         'academic_year_id' => $validated['academic_year_id'],
                         'total_days' => $totalDays,
                         'present_days' => $presentDays,
                         'absent_days' => $absentDays,
                         'late_days' => $lateDays,
+                        'leave_days' => $leaveDays,
                         'half_days' => $halfDays,
-                        'attendance_percentage' => $percentage,
+                        'attendance_percentage' => StudentAttendance::percentage($attendances),
                     ]
                 );
             }
@@ -98,49 +105,12 @@ class AttendanceSummaryController extends Controller
 
     public function student(Student $student)
     {
-        $this->authorize('view_students');
-
-        $summaries = AttendanceSummary::where('student_id', $student->id)
-            ->orderBy('year', 'desc')
-            ->orderBy('month', 'desc')
-            ->get();
-
-        return Inertia::render('Attendance/Summary/Student', [
-            'student' => $student->load(['user', 'schoolClass', 'section']),
-            'summaries' => $summaries,
-        ]);
+        return redirect()->route('attendance-summary.index', ['student_id' => $student->id]);
     }
 
     public function class(Request $request)
     {
-        $this->authorize('view_attendance');
-
-        $validated = $request->validate([
-            'class_id' => 'required|exists:classes,id',
-            'month' => 'required|integer|min:1|max:12',
-            'year' => 'required|integer|min:2000',
-        ]);
-
-        $summaries = AttendanceSummary::with('student.user')
-            ->where('class_id', $validated['class_id'])
-            ->where('month', $validated['month'])
-            ->where('year', $validated['year'])
-            ->orderBy('attendance_percentage', 'desc')
-            ->get();
-
-        $stats = [
-            'total_students' => $summaries->count(),
-            'average_percentage' => round($summaries->avg('attendance_percentage'), 2),
-            'high_attendance' => $summaries->where('attendance_percentage', '>=', 90)->count(),
-            'low_attendance' => $summaries->where('attendance_percentage', '<', 75)->count(),
-        ];
-
-        return Inertia::render('Attendance/Summary/Class', [
-            'summaries' => $summaries,
-            'stats' => $stats,
-            'class' => SchoolClass::find($validated['class_id']),
-            'filters' => $validated,
-        ]);
+        return redirect()->route('attendance-summary.index', $request->only(['class_id', 'month', 'year']));
     }
 
     public function destroy(AttendanceSummary $attendanceSummary)

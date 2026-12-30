@@ -19,6 +19,8 @@ class SchoolClass extends Model
         'order',
         'description',
         'status',
+        'attendance_shift_id',
+        'attendance_start_date',
     ];
 
     protected function casts(): array
@@ -26,10 +28,16 @@ class SchoolClass extends Model
         return [
             'numeric_value' => 'integer',
             'order' => 'integer',
+            'attendance_start_date' => 'date:Y-m-d',
         ];
     }
 
     // Relationships
+    public function attendanceShift()
+    {
+        return $this->belongsTo(AttendanceShift::class);
+    }
+
     public function sections()
     {
         return $this->hasMany(Section::class, 'class_id');

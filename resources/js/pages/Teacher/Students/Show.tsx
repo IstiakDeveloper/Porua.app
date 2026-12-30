@@ -60,7 +60,7 @@ interface Props {
 
 export default function Show({ student, attendanceStats, recentResults = [] }: Props) {
     const attendancePercentage = attendanceStats.total_days > 0
-        ? Math.round((attendanceStats.present / attendanceStats.total_days) * 100)
+        ? Math.round(((attendanceStats.present + (attendanceStats.late ?? 0)) / attendanceStats.total_days) * 100)
         : 0;
 
     return (

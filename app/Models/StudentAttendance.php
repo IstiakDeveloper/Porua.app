@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Collection;
 
 class StudentAttendance extends Model
 {
@@ -30,6 +31,14 @@ class StudentAttendance extends Model
         'punch_type',
         'device_sn',
     ];
+
+    /** Share of school days attended. Late and half days count as attended. */
+    public static function percentage(Collection $rows): float
+    {
+        $days = $rows->whereNotIn('status', ['weekend', 'holiday']);
+
+        return $days->isEmpty() ? 0.0 : round($days->whereIn('status', ['present', 'late', 'half_day'])->count() / $days->count() * 100, 2);
+    }
 
     protected function casts(): array
     {

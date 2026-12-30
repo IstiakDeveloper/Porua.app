@@ -18,7 +18,6 @@ import {
     XCircle,
     Clock,
     Calendar,
-    Terminal,
     Phone,
     Briefcase,
     ShieldCheck,
@@ -69,7 +68,6 @@ export default function OtherStaffIndex({ staff, stats, filters }: PageProps) {
     const [editingStaff, setEditingStaff] = useState<OtherStaffItem | null>(null);
     const [searchQuery, setSearchQuery] = useState(filters.search || '');
     const [statusFilter, setStatusFilter] = useState(filters.status || '');
-    const [showPushGuide, setShowPushGuide] = useState(false);
 
     const { data, setData, post, put, processing, errors, reset, clearErrors } = useForm({
         employee_id: '',
@@ -172,14 +170,6 @@ export default function OtherStaffIndex({ staff, stats, filters }: PageProps) {
                     <div className="flex items-center gap-2">
                         <button
                             type="button"
-                            onClick={() => setShowPushGuide(!showPushGuide)}
-                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium text-emerald-800 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 transition-colors"
-                        >
-                            <Cpu className="w-3.5 h-3.5" />
-                            {showPushGuide ? 'Hide Push Guide' : 'ZKTeco Push Guide'}
-                        </button>
-                        <button
-                            type="button"
                             onClick={openCreateModal}
                             className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-700 shadow-xs transition-colors"
                         >
@@ -187,21 +177,6 @@ export default function OtherStaffIndex({ staff, stats, filters }: PageProps) {
                         </button>
                     </div>
                 </div>
-
-                {/* ZKTeco Push Guide Box */}
-                {showPushGuide && (
-                    <div className="bg-slate-900 text-slate-100 p-4 rounded-xl shadow-xs border border-slate-800 space-y-2 text-xs">
-                        <div className="flex items-center gap-2 text-emerald-400 font-semibold">
-                            <Terminal className="w-4 h-4" /> How to Push Other Staff to Biometric Device
-                        </div>
-                        <p className="text-[11px] text-slate-300">
-                            Run the script below on your local biometric agent machine to enroll newly added staff without losing any existing teacher/student records.
-                        </p>
-                        <div className="bg-slate-950 p-2.5 rounded-md font-mono text-[11px] text-emerald-300 border border-slate-800">
-                            cd "C:\ZKTeco-Agent Mbn" && php push_other_staff.php
-                        </div>
-                    </div>
-                )}
 
                 {/* Stats Bar */}
                 <div className="grid grid-cols-3 gap-3">

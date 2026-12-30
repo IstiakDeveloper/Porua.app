@@ -339,6 +339,25 @@ Route::middleware(['auth'])->group(function () {
         Route::get('teacher-attendance/sheet-report/pdf', [TeacherAttendanceController::class, 'sheetPdf'])->name('teacher-attendance.sheet-report.pdf');
         Route::resource('teacher-attendance', TeacherAttendanceController::class)->except(['edit', 'update', 'show']);
 
+        Route::get('attendance-live', \App\Http\Controllers\Attendance\LiveAttendanceController::class)->name('attendance-live');
+        Route::controller(\App\Http\Controllers\Attendance\AttendanceDeviceController::class)
+            ->prefix('attendance-devices')->name('attendance-devices.')->group(function () {
+                Route::get('/', 'index')->name('index');
+                Route::post('/', 'store')->name('store');
+                Route::put('server', 'saveServer')->name('server');
+                Route::put('classes', 'saveClasses')->name('classes');
+                Route::post('punches/retry', 'retryPunches')->name('punches.retry');
+                Route::post('campuses', 'saveCampus')->name('campuses.store');
+                Route::put('campuses/{campus}', 'saveCampus')->name('campuses.save');
+                Route::delete('campuses/{campus}', 'destroyCampus')->name('campuses.destroy');
+                Route::post('shifts', 'saveShift')->name('shifts.store');
+                Route::put('shifts/{shift}', 'saveShift')->name('shifts.save');
+                Route::delete('shifts/{shift}', 'destroyShift')->name('shifts.destroy');
+                Route::put('{device}', 'update')->name('save');
+                Route::delete('{device}', 'destroy')->name('destroy');
+                Route::post('{device}/action', 'action')->name('action');
+            });
+
         Route::resource('attendance-summary', AttendanceSummaryController::class)->only(['index', 'destroy']);
         Route::post('attendance-summary/generate', [AttendanceSummaryController::class, 'generate'])->name('attendance-summary.generate');
         Route::get('attendance-summary/student/{student}', [AttendanceSummaryController::class, 'student'])->name('attendance-summary.student');
@@ -615,13 +634,10 @@ Route::middleware(['auth'])->group(function () {
 
         // Device Settings & ZKTeco
         Route::get('device-settings', [DeviceSettingController::class, 'index'])->name('device-settings.index');
-        Route::put('device-settings', [DeviceSettingController::class, 'update'])->name('device-settings.update');
-        Route::put('device-settings/device', [DeviceSettingController::class, 'updateDevice'])->name('device-settings.update.device');
         Route::put('device-settings/teacher', [DeviceSettingController::class, 'updateTeacher'])->name('device-settings.update.teacher');
         Route::put('device-settings/student', [DeviceSettingController::class, 'updateStudent'])->name('device-settings.update.student');
         Route::put('device-settings/weekend', [DeviceSettingController::class, 'updateWeekend'])->name('device-settings.update.weekend');
         Route::put('device-settings/automation', [DeviceSettingController::class, 'updateAutomation'])->name('device-settings.update.automation');
-        Route::post('device-settings/test-connection', [DeviceSettingController::class, 'testConnection'])->name('device-settings.test');
 
         // Holiday Management
         Route::post('holidays', [DeviceSettingController::class, 'storeHoliday'])->name('holidays.store');

@@ -110,7 +110,7 @@ export default function Dashboard({
     const institute = useInstitute();
 
     const attendancePercentage = myAttendance.total_days > 0
-        ? Math.round((myAttendance.present / myAttendance.total_days) * 100)
+        ? Math.round(((myAttendance.present + (myAttendance.late ?? 0)) / myAttendance.total_days) * 100)
         : 0;
 
     const formattedToday = bdDateLabel(new Date(), 'en-GB', {

@@ -53,7 +53,8 @@ class TeacherAttendanceController extends Controller
                 $settings,
                 $weekendDays,
                 $holidayMap,
-                personType: $reportType
+                personType: $reportType,
+                classId: $isStudent ? $person->class_id : null
             );
 
             $payload = $isStudent ? $this->studentPayload($person) : $this->teacherPayload($person);
@@ -386,7 +387,8 @@ class TeacherAttendanceController extends Controller
                     $settings,
                     $weekendDays,
                     $holidayMap,
-                    personType: $reportType
+                    personType: $reportType,
+                classId: $isStudent ? $person->class_id : null
                 );
 
                 $personPayload = $isStudent ? $this->studentPayload($person) : $this->teacherPayload($person);
@@ -468,7 +470,8 @@ class TeacherAttendanceController extends Controller
                     $settings,
                     $weekendDays,
                     $holidayMap,
-                    personType: $reportType
+                    personType: $reportType,
+                classId: $isStudent ? $person->class_id : null
                 );
                 $grid[$day] = $resolved;
                 TeacherAttendanceCalculator::incrementSummary($summary, $resolved['status']);
@@ -591,7 +594,8 @@ class TeacherAttendanceController extends Controller
                 $settings,
                 $weekendDays,
                 $holidayMap,
-                personType: 'student'
+                personType: 'student',
+                classId: $student->class_id
             );
 
             $days[] = array_merge($resolved, [

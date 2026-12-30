@@ -119,7 +119,7 @@ class StudentDashboardController extends Controller
 
         $yearlyTotal = $yearlyAttendance->count();
         $yearlyPresent = $yearlyAttendance->where('status', 'present')->count();
-        $attendancePercentage = $yearlyTotal > 0 ? round(($yearlyPresent / $yearlyTotal) * 100, 2) : 0;
+        $attendancePercentage = StudentAttendance::percentage($yearlyAttendance);
 
         return [
             'today' => [
@@ -132,7 +132,7 @@ class StudentDashboardController extends Controller
                 'present' => $presentDays,
                 'absent' => $absentDays,
                 'late' => $lateDays,
-                'percentage' => $totalDays > 0 ? round(($presentDays / $totalDays) * 100, 2) : 0,
+                'percentage' => StudentAttendance::percentage($monthlyAttendance),
             ],
             'yearly' => [
                 'total' => $yearlyTotal,

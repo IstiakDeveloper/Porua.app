@@ -6,7 +6,9 @@ use App\Models\DeviceSetting;
 use App\Models\Holiday;
 use App\Models\LeaveApplication;
 use App\Models\LeaveType;
+use App\Models\Teacher;
 use App\Models\TeacherAttendance;
+use App\Services\Attendance\PunchRecorder;
 use App\Support\TeacherAttendanceCalculator;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -138,6 +140,16 @@ class LeaveAttendanceSyncService
     public function removeSyncedAttendance(LeaveApplication $application): void
     {
         TeacherAttendance::where('leave_application_id', $application->id)->delete();
+
+        // Punches made on those days still count once the leave is gone.
+        if ($teacher = Teacher::withTrashed()->find($application->teacher_id)) {
+            app(PunchRecorder::class)->rebuildRange(
+                'teacher',
+                $teacher,
+                Carbon::parse($application->start_date)->toDateString(),
+                Carbon::parse($application->end_date)->toDateString()
+            );
+        }
     }
 
     /**

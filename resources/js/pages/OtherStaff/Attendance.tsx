@@ -423,7 +423,7 @@ export default function OtherStaffAttendance({
                                         ) : (
                                             <tr>
                                                 <td colSpan={7} className="text-center py-8 text-gray-500">
-                                                    No attendance logs found for this date. Run ZKTeco agent sync or use "Manual Entry / Edit".
+                                                    No attendance logs found for this date. Use "Manual Entry / Edit" to add one.
                                                 </td>
                                             </tr>
                                         )}

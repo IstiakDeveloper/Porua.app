@@ -76,7 +76,7 @@ function percent(present: number, total: number): string {
 
 export default function Show({ student, attendanceStats, recentResults, feeStats, todayClass, issuedBooks }: Props) {
     const attendancePct = attendanceStats.total_days > 0
-        ? Math.round((attendanceStats.present / attendanceStats.total_days) * 100)
+        ? Math.round(((attendanceStats.present + (attendanceStats.late ?? 0)) / attendanceStats.total_days) * 100)
         : 0;
 
     return (

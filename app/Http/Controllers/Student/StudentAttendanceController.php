@@ -45,7 +45,7 @@ class StudentAttendanceController extends Controller
         $presentDays = $attendance->where('status', 'present')->count();
         $absentDays = $attendance->where('status', 'absent')->count();
         $lateDays = $attendance->where('status', 'late')->count();
-        $percentage = $totalDays > 0 ? round(($presentDays / $totalDays) * 100, 2) : 0;
+        $percentage = StudentAttendance::percentage($attendance);
 
         // Get yearly summary
         $yearlySummary = $this->getYearlySummary($student->id, $year);
@@ -110,7 +110,7 @@ class StudentAttendanceController extends Controller
                 'present' => $present,
                 'absent' => $absent,
                 'late' => $late,
-                'percentage' => $total > 0 ? round(($present / $total) * 100, 2) : 0,
+                'percentage' => StudentAttendance::percentage($attendance),
             ];
         }
 
@@ -124,9 +124,7 @@ class StudentAttendanceController extends Controller
             'present' => $yearlyAttendance->where('status', 'present')->count(),
             'absent' => $yearlyAttendance->where('status', 'absent')->count(),
             'late' => $yearlyAttendance->where('status', 'late')->count(),
-            'percentage' => $yearlyAttendance->count() > 0
-                ? round(($yearlyAttendance->where('status', 'present')->count() / $yearlyAttendance->count()) * 100, 2)
-                : 0,
+            'percentage' => StudentAttendance::percentage($yearlyAttendance),
         ];
 
         return Inertia::render('Student/Attendance/Summary', [
@@ -158,7 +156,7 @@ class StudentAttendanceController extends Controller
             'present' => $present,
             'absent' => $absent,
             'late' => $late,
-            'percentage' => $total > 0 ? round(($present / $total) * 100, 2) : 0,
+            'percentage' => StudentAttendance::percentage($yearlyAttendance),
         ];
     }
 }

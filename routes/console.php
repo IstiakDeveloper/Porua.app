@@ -8,6 +8,10 @@ Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
 })->purpose('Display an inspiring quote');
 
+// Attendance machines: user lists, waiting punches, absences
+Schedule::command('attendance:maintain')->everyFiveMinutes()->withoutOverlapping(10);
+Schedule::command('attendance:maintain --clean')->dailyAt('02:00');
+
 // Auto-generate monthly fee records on the 1st of each month
 Schedule::command('fees:generate-monthly')->monthlyOn(1, '00:05');
 

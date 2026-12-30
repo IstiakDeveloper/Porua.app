@@ -1,20 +1,14 @@
-import { bdDateLabel, bdDateTimeLabel } from '@/utils/datetime';
-import { Head, useForm, router, usePage } from '@inertiajs/react';
+import { bdDateLabel } from '@/utils/datetime';
+import { Head, Link, useForm, router, usePage } from '@inertiajs/react';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import Card from '@/Components/Card';
 import Button from '@/Components/Button';
 import ComboSelect from '@/Components/ComboSelect';
 import { useState } from 'react';
-import { Calendar, Clock, Save, Wifi, WifiOff, Plus, Trash2, Edit, CheckCircle2, XCircle, Server, Users, GraduationCap, Settings as SettingsIcon } from 'lucide-react';
+import { Calendar, Clock, Save, Plus, Trash2, Edit, CheckCircle2, XCircle, Users, GraduationCap, Settings as SettingsIcon } from 'lucide-react';
 
 interface DeviceSetting {
     id: number;
-    device_ip: string;
-    device_port: string;
-    device_name: string;
-    last_sync_at: string | null;
-    last_sync_status: string | null;
-    total_synced: number;
     teacher_in_time: string;
     teacher_out_time: string;
     teacher_late_time: string;
@@ -30,8 +24,6 @@ interface DeviceSetting {
     sms_on_absent: boolean;
     sms_on_late: boolean;
     sms_on_early_leave: boolean;
-    auto_sync_enabled: boolean;
-    sync_interval_minutes: number;
 }
 
 interface Holiday {
@@ -49,21 +41,12 @@ interface Props {
 }
 
 export default function DeviceSettings({ settings, holidays }: Props) {
-    const [activeTab, setActiveTab] = useState('device');
+    const [activeTab, setActiveTab] = useState('teachers');
     const { props } = usePage();
     const flash = (props as any).flash;
 
-    const [isConnected, setIsConnected] = useState(false);
-    const [isTestingConnection, setIsTestingConnection] = useState(false);
     const [showHolidayForm, setShowHolidayForm] = useState(false);
     const [editingHoliday, setEditingHoliday] = useState<Holiday | null>(null);
-
-    // Device Info Form
-    const deviceForm = useForm({
-        device_ip: settings.device_ip || '',
-        device_port: settings.device_port || '4370',
-        device_name: settings.device_name || 'ZKTeco Device',
-    });
 
     // Teacher Rules Form
     const teacherForm = useForm({
@@ -93,8 +76,6 @@ export default function DeviceSettings({ settings, holidays }: Props) {
         sms_on_absent: settings.sms_on_absent ?? false,
         sms_on_late: settings.sms_on_late ?? false,
         sms_on_early_leave: settings.sms_on_early_leave ?? false,
-        auto_sync_enabled: settings.auto_sync_enabled ?? false,
-        sync_interval_minutes: settings.sync_interval_minutes || 30,
     });
 
     const holidayForm = useForm({
@@ -106,11 +87,6 @@ export default function DeviceSettings({ settings, holidays }: Props) {
     });
 
     // Submit handlers for each section
-    const handleDeviceSubmit = (e: React.FormEvent) => {
-        e.preventDefault();
-        deviceForm.put('/device-settings/device');
-    };
-
     const handleTeacherSubmit = (e: React.FormEvent) => {
         e.preventDefault();
         teacherForm.put('/device-settings/teacher');
@@ -131,31 +107,6 @@ export default function DeviceSettings({ settings, holidays }: Props) {
         automationForm.put('/device-settings/automation');
     };
 
-
-    const testConnection = async () => {
-        setIsTestingConnection(true);
-        try {
-            const response = await fetch('/device-settings/test-connection', {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '',
-                },
-                body: JSON.stringify({
-                    device_ip: deviceForm.data.device_ip,
-                    device_port: deviceForm.data.device_port,
-                }),
-            });
-            const result = await response.json();
-            setIsConnected(result.success);
-            alert(result.message);
-        } catch (error) {
-            setIsConnected(false);
-            alert('Failed to connect to device');
-        } finally {
-            setIsTestingConnection(false);
-        }
-    };
 
     const handleHolidaySubmit = (e: React.FormEvent) => {
         e.preventDefault();
@@ -222,7 +173,7 @@ export default function DeviceSettings({ settings, holidays }: Props) {
 
     return (
         <AuthenticatedLayout>
-            <Head title="Device Settings" />
+            <Head title="Attendance Rules" />
             <div className="space-y-6">
                 {/* Flash Messages */}
                 {flash?.success && (
@@ -242,33 +193,19 @@ export default function DeviceSettings({ settings, holidays }: Props) {
                 {/* Header */}
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white p-4 rounded-xl border border-gray-200 shadow-xs">
                     <div>
-                        <h1 className="text-xl sm:text-2xl font-bold text-gray-900">ZKTeco Device Settings</h1>
-                        <p className="text-xs sm:text-sm text-gray-500 mt-0.5">Configure attendance device and auto-marking rules</p>
+                        <h1 className="text-xl sm:text-2xl font-bold text-gray-900">Attendance Rules</h1>
+                        <p className="text-xs sm:text-sm text-gray-500 mt-0.5">Working times, weekends, holidays and automatic marking</p>
                     </div>
                     <div className="flex items-center gap-3">
-                        {settings.last_sync_at && (
-                            <div className="text-xs sm:text-sm text-gray-600 bg-slate-50 px-2.5 py-1 rounded-lg border border-slate-200">
-                                <span className="font-medium">Last Sync:</span> {bdDateTimeLabel(settings.last_sync_at)}
-                                <span className="ml-1 text-slate-400">({settings.total_synced} records)</span>
-                            </div>
-                        )}
+                        <Link href="/attendance-devices" className="rounded-lg bg-emerald-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-emerald-700">
+                            Machines, shifts and campuses
+                        </Link>
                     </div>
                 </div>
 
                 {/* Tab Navigation */}
                 <div className="border-b border-gray-200 overflow-x-auto no-scrollbar -mx-4 px-4 sm:mx-0 sm:px-0">
                     <div className="flex space-x-1 min-w-max pb-1">
-                        <button
-                            onClick={() => setActiveTab('device')}
-                            className={`px-4 py-2 font-medium text-sm border-b-2 transition-colors ${
-                                activeTab === 'device'
-                                    ? 'border-blue-600 text-blue-600'
-                                    : 'border-transparent text-gray-600 hover:text-gray-900 hover:border-gray-300'
-                            }`}
-                        >
-                            <Server className="w-4 h-4 inline mr-2" />
-                            Device Info
-                        </button>
                         <button
                             onClick={() => setActiveTab('teachers')}
                             className={`px-4 py-2 font-medium text-sm border-b-2 transition-colors ${
@@ -326,82 +263,6 @@ export default function DeviceSettings({ settings, holidays }: Props) {
                         </button>
                     </div>
                 </div>
-
-                {/* Device Info Tab */}
-                {activeTab === 'device' && (
-                    <form onSubmit={handleDeviceSubmit}>
-                        <Card title="Device Configuration">
-                            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                                <div>
-                                    <label className="block text-sm font-medium text-gray-700 mb-2">
-                                        Device Name
-                                    </label>
-                                    <input
-                                        type="text"
-                                        value={deviceForm.data.device_name}
-                                        onChange={(e) => deviceForm.setData('device_name', e.target.value)}
-                                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                                    />
-                                    {deviceForm.errors.device_name && <p className="text-red-500 text-sm mt-1">{deviceForm.errors.device_name}</p>}
-                                </div>
-
-                                <div>
-                                    <label className="block text-sm font-medium text-gray-700 mb-2">
-                                        Device IP Address
-                                    </label>
-                                    <input
-                                        type="text"
-                                        value={deviceForm.data.device_ip}
-                                        onChange={(e) => deviceForm.setData('device_ip', e.target.value)}
-                                        placeholder="192.168.0.21"
-                                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                                    />
-                                    {deviceForm.errors.device_ip && <p className="text-red-500 text-sm mt-1">{deviceForm.errors.device_ip}</p>}
-                                </div>
-
-                                <div>
-                                    <label className="block text-sm font-medium text-gray-700 mb-2">
-                                        Device Port
-                                    </label>
-                                    <input
-                                        type="text"
-                                        value={deviceForm.data.device_port}
-                                        onChange={(e) => deviceForm.setData('device_port', e.target.value)}
-                                        placeholder="4370"
-                                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                                    />
-                                    {deviceForm.errors.device_port && <p className="text-red-500 text-sm mt-1">{deviceForm.errors.device_port}</p>}
-                                </div>
-
-                                <div className="flex items-end">
-                                    <Button
-                                        type="button"
-                                        onClick={testConnection}
-                                        disabled={isTestingConnection}
-                                        variant="secondary"
-                                        className="w-full"
-                                    >
-                                        {isTestingConnection ? (
-                                            <>Testing...</>
-                                        ) : (
-                                            <>
-                                                {isConnected ? <Wifi className="w-4 h-4 mr-2" /> : <WifiOff className="w-4 h-4 mr-2" />}
-                                                Test Connection
-                                            </>
-                                        )}
-                                    </Button>
-                                </div>
-                            </div>
-
-                            <div className="mt-6 flex justify-end">
-                                <Button type="submit" disabled={deviceForm.processing}>
-                                    <Save className="w-4 h-4 mr-2" />
-                                    Save Device Info
-                                </Button>
-                            </div>
-                        </Card>
-                    </form>
-                )}
 
                 {/* Teachers Tab */}
                     {activeTab === 'teachers' && (
@@ -867,43 +728,6 @@ export default function DeviceSettings({ settings, holidays }: Props) {
                                             className="w-5 h-5 text-blue-600 rounded focus:ring-2 focus:ring-blue-500"
                                         />
                                     </label>
-                                </div>
-                            </Card>
-
-                            <Card title="Auto Sync Settings">
-                                <div className="space-y-4">
-                                    <label className="flex items-center justify-between p-4 border border-gray-200 rounded-lg hover:bg-gray-50 cursor-pointer">
-                                        <div>
-                                            <span className="text-gray-900 font-medium block">Enable Auto Sync</span>
-                                            <span className="text-sm text-gray-500">Automatically sync attendance from device at regular intervals</span>
-                                        </div>
-                                        <input
-                                            type="checkbox"
-                                            checked={automationForm.data.auto_sync_enabled}
-                                            onChange={(e) => automationForm.setData('auto_sync_enabled', e.target.checked)}
-                                            className="w-5 h-5 text-blue-600 rounded focus:ring-2 focus:ring-blue-500"
-                                        />
-                                    </label>
-
-                                    {automationForm.data.auto_sync_enabled && (
-                                        <div>
-                                            <label className="block text-sm font-medium text-gray-700 mb-2">
-                                                Sync Interval (minutes)
-                                            </label>
-                                            <input
-                                                type="number"
-                                                value={automationForm.data.sync_interval_minutes}
-                                                onChange={(e) => automationForm.setData('sync_interval_minutes', parseInt(e.target.value))}
-                                                min="5"
-                                                max="1440"
-                                                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                                            />
-                                            <p className="text-sm text-gray-500 mt-1">Minimum 5 minutes, Maximum 1440 minutes (24 hours)</p>
-                                            {automationForm.errors.sync_interval_minutes && (
-                                                <p className="text-red-500 text-sm mt-1">{automationForm.errors.sync_interval_minutes}</p>
-                                            )}
-                                        </div>
-                                    )}
                                 </div>
                             </Card>
 
