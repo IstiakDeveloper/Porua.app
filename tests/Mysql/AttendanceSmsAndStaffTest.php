@@ -52,14 +52,6 @@ function smsOn(array $values = []): void
     ]);
 }
 
-function superAdmin(): User
-{
-    $user = newUser('Boss');
-    $user->roles()->attach(Role::firstOrCreate(['slug' => 'super-admin'], ['name' => 'Super Admin']));
-
-    return $user;
-}
-
 function mark(App\Models\Student $student, string $status, array $values = []): StudentAttendance
 {
     return StudentAttendance::updateOrCreate(['student_id' => $student->id, 'date' => today()->toDateString()], $values + [

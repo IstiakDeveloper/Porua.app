@@ -279,6 +279,7 @@ class PromotionService
                     ]);
                 } else {
                     $student->update([
+                        'monthly_fee' => $student->monthlyFeeAfterMove($row['to_class_id'], $toYearId),
                         'academic_year_id' => $toYearId,
                         'class_id' => $row['to_class_id'],
                         'section_id' => $row['to_section_id'],
@@ -414,6 +415,7 @@ class PromotionService
             }
 
             $student->update([
+                'monthly_fee' => $student->monthlyFeeAfterMove($promotion->from_class_id, $promotion->from_academic_year_id),
                 'academic_year_id' => $promotion->from_academic_year_id,
                 'class_id' => $promotion->from_class_id,
                 'section_id' => $sectionId,

@@ -6,6 +6,7 @@ use App\Rules\FinancialPostingDate;
 use App\Http\Controllers\Controller;
 use App\Models\Account;
 use App\Models\ExpenseCategory;
+use App\Models\FeeCollection;
 use App\Models\IncomeCategory;
 use App\Models\Transaction;
 use Illuminate\Http\Request;
@@ -158,9 +159,24 @@ class TransactionController extends Controller
         ]);
     }
 
+    /** The income of a fee receipt changes only together with that receipt. */
+    private function feeReceiptError(Transaction $transaction)
+    {
+        $isReceipt = $transaction->type === 'income' && filled($transaction->reference_number)
+            && FeeCollection::where('receipt_number', $transaction->reference_number)->where('status', 'paid')->exists();
+
+        return $isReceipt
+            ? back()->with('error', "This is the income of fee receipt {$transaction->reference_number}. Edit that receipt in Fee Collections instead.")
+            : null;
+    }
+
     public function update(Request $request, Transaction $transaction)
     {
         $this->authorize('manage_accounting');
+
+        if ($error = $this->feeReceiptError($transaction)) {
+            return $error;
+        }
 
         $validated = $request->validate([
             'account_id' => 'required|exists:accounts,id',
@@ -232,6 +248,10 @@ class TransactionController extends Controller
     public function destroy(Transaction $transaction)
     {
         $this->authorize('manage_accounting');
+
+        if ($error = $this->feeReceiptError($transaction)) {
+            return $error;
+        }
 
         DB::beginTransaction();
         try {

@@ -162,6 +162,19 @@ class Student extends Model
         'photo_url',
     ];
 
+    /**
+     * The monthly fee after a move to another class or session. A student who paid the
+     * normal class fee gets the new class fee; a special fee stays as it is.
+     */
+    public function monthlyFeeAfterMove(?int $classId, ?int $academicYearId): mixed
+    {
+        $new = FeeStructure::monthlyAmount($classId, $academicYearId);
+        $paidClassFee = (float) $this->monthly_fee > 0
+            && (float) $this->monthly_fee === FeeStructure::monthlyAmount($this->class_id, $this->academic_year_id);
+
+        return $new !== null && $paidClassFee ? $new : $this->monthly_fee;
+    }
+
     protected function casts(): array
     {
         return [

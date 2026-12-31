@@ -29,6 +29,22 @@ class FeeStructure extends Model
         ];
     }
 
+    /** A student's own monthly fee, when set, replaces the class fee. */
+    public function amountFor(Student $student): float
+    {
+        $own = (float) $student->monthly_fee;
+
+        return $own > 0 && $this->feeType?->frequency === 'monthly' ? $own : (float) $this->amount;
+    }
+
+    public static function monthlyAmount(?int $classId, ?int $academicYearId): ?float
+    {
+        $amount = static::query()->where('class_id', $classId)->where('academic_year_id', $academicYearId)
+            ->whereHas('feeType', fn ($q) => $q->where('frequency', 'monthly'))->value('amount');
+
+        return $amount === null ? null : (float) $amount;
+    }
+
     public function feeType()
     {
         return $this->belongsTo(FeeType::class);

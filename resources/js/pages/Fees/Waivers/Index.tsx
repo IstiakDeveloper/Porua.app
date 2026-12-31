@@ -1,9 +1,10 @@
 import { bdDateLabel } from '@/utils/datetime';
 import { formatAmount } from '@/lib/formatCurrency';
-import { Head } from '@inertiajs/react';
+import { Head, router, useForm } from '@inertiajs/react';
+import { useState } from 'react';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import ComboSelect from '@/Components/ComboSelect';
-import { Settings } from 'lucide-react';
+import { DollarSign, Edit, FileText, Percent, Plus, Trash2, X } from 'lucide-react';
 
 function route(name: string, params?: any): string {
     const routes: Record<string, string> = {
@@ -26,7 +27,7 @@ function formatDate(dateString: string): string {
 interface FeeWaiver {
     id: number;
     student: { id: number; user: { name: string }; admission_number: string; school_class: { name: string } };
-    waiver_type: 'percentage' | 'fixed';
+    waiver_type: 'percentage' | 'fixed_amount';
     waiver_amount: number;
     reason: string;
     valid_from: string;
@@ -46,7 +47,7 @@ export default function Index({ feeWaivers, students }: Props) {
 
     const createForm = useForm({
         student_id: '',
-        waiver_type: 'percentage' as 'percentage' | 'fixed',
+        waiver_type: 'percentage' as 'percentage' | 'fixed_amount',
         waiver_amount: '',
         reason: '',
         valid_from: '',
@@ -56,7 +57,7 @@ export default function Index({ feeWaivers, students }: Props) {
 
     const editForm = useForm({
         student_id: '',
-        waiver_type: 'percentage' as 'percentage' | 'fixed',
+        waiver_type: 'percentage' as 'percentage' | 'fixed_amount',
         waiver_amount: '',
         reason: '',
         valid_from: '',
@@ -160,7 +161,7 @@ export default function Index({ feeWaivers, students }: Props) {
                                                         waiver.waiver_type === 'percentage' ? 'bg-blue-100 text-blue-800' : 'bg-green-100 text-green-800'
                                                     }`}>
                                                         {waiver.waiver_type === 'percentage' ? <Percent className="w-3 h-3 mr-1" /> : <DollarSign className="w-3 h-3 mr-1" />}
-                                                        {waiver.waiver_type}
+                                                        {waiver.waiver_type === 'percentage' ? 'Percentage' : 'Fixed'}
                                                     </span>
                                                 </td>
                                                 <td className="px-6 py-4 whitespace-nowrap text-sm font-semibold text-indigo-600">
@@ -238,7 +239,7 @@ export default function Index({ feeWaivers, students }: Props) {
                                         </span>
                                     </label>
                                     <label className="flex items-center cursor-pointer">
-                                        <input type="radio" value="fixed" checked={createForm.data.waiver_type === 'fixed'} onChange={(e) => createForm.setData('waiver_type', e.target.value as 'fixed')} className="w-4 h-4 text-indigo-600 focus:ring-indigo-500" />
+                                        <input type="radio" value="fixed_amount" checked={createForm.data.waiver_type === 'fixed_amount'} onChange={(e) => createForm.setData('waiver_type', e.target.value as 'fixed_amount')} className="w-4 h-4 text-indigo-600 focus:ring-indigo-500" />
                                         <span className="ml-2 text-sm text-gray-700 flex items-center">
                                             <DollarSign className="w-4 h-4 mr-1" /> Fixed Amount
                                         </span>
@@ -284,7 +285,7 @@ export default function Index({ feeWaivers, students }: Props) {
                                     onChange={(val) => createForm.setData('status', val ?? '')}
                                     items={[
                                         { value: 'active', label: 'Active' },
-                                        { value: 'inactive', label: 'Inactive' },
+                                        { value: 'cancelled', label: 'Cancelled' },
                                     ]}
                                     clearable={false}
                                 />
@@ -292,9 +293,13 @@ export default function Index({ feeWaivers, students }: Props) {
 
                             <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
                                 <p className="text-sm text-blue-800">
-                                    <strong>Note:</strong> This waiver will be automatically applied to eligible fee collections for this student during the specified validity period.
+                                    <strong>Note:</strong> New monthly bills due in this period get this discount. Bills that already exist do not change.
                                 </p>
                             </div>
+
+                            {Object.values(createForm.errors).map((message) => (
+                                <p key={message} className="text-sm text-red-600">{message}</p>
+                            ))}
 
                             <div className="flex justify-end gap-3 pt-4">
                                 <button type="button" onClick={() => { setShowCreateModal(false); createForm.reset(); }} className="px-6 py-2 bg-gray-200 hover:bg-gray-300 text-gray-700 rounded-lg">Cancel</button>
@@ -343,7 +348,7 @@ export default function Index({ feeWaivers, students }: Props) {
                                         </span>
                                     </label>
                                     <label className="flex items-center cursor-pointer">
-                                        <input type="radio" value="fixed" checked={editForm.data.waiver_type === 'fixed'} onChange={(e) => editForm.setData('waiver_type', e.target.value as 'fixed')} className="w-4 h-4 text-indigo-600 focus:ring-indigo-500" />
+                                        <input type="radio" value="fixed_amount" checked={editForm.data.waiver_type === 'fixed_amount'} onChange={(e) => editForm.setData('waiver_type', e.target.value as 'fixed_amount')} className="w-4 h-4 text-indigo-600 focus:ring-indigo-500" />
                                         <span className="ml-2 text-sm text-gray-700 flex items-center">
                                             <DollarSign className="w-4 h-4 mr-1" /> Fixed Amount
                                         </span>
@@ -389,11 +394,15 @@ export default function Index({ feeWaivers, students }: Props) {
                                     onChange={(val) => editForm.setData('status', val ?? '')}
                                     items={[
                                         { value: 'active', label: 'Active' },
-                                        { value: 'inactive', label: 'Inactive' },
+                                        { value: 'cancelled', label: 'Cancelled' },
                                     ]}
                                     clearable={false}
                                 />
                             </div>
+
+                            {Object.values(editForm.errors).map((message) => (
+                                <p key={message} className="text-sm text-red-600">{message}</p>
+                            ))}
 
                             <div className="flex justify-end gap-3 pt-4">
                                 <button type="button" onClick={() => { setShowEditModal(false); setSelectedWaiver(null); editForm.reset(); }} className="px-6 py-2 bg-gray-200 hover:bg-gray-300 text-gray-700 rounded-lg">Cancel</button>

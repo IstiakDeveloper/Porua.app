@@ -440,8 +440,8 @@ Route::middleware(['auth'])->group(function () {
     // ============================================
     // FEE MANAGEMENT (Permission Controlled)
     // ============================================
-    Route::resource('fee-types', FeeTypeController::class)->except(['show']);
-        Route::resource('fee-structures', FeeStructureController::class)->except(['show']);
+    Route::resource('fee-types', FeeTypeController::class)->except(['show', 'create', 'edit']);
+        Route::resource('fee-structures', FeeStructureController::class)->except(['show', 'create', 'edit']);
 
         // Fee collections with auto-generation middleware
         Route::get('fee-collections/create', [FeeCollectionController::class, 'create'])->name('fee-collections.create');
@@ -455,14 +455,13 @@ Route::middleware(['auth'])->group(function () {
         Route::get('fee-collections/student-fees', [FeeCollectionController::class, 'create'])->name('fee-collections.student-fees');
         Route::post('fee-collections/clear-all-dues', [FeeCollectionController::class, 'clearAllDuesWithDiscount'])->name('fee-collections.clear-all-dues');
         Route::get('fee-collections/{fee_collection}/receipt', [FeeCollectionController::class, 'receipt'])->name('fee-collections.receipt');
-        Route::get('students/{student}/fees', [FeeCollectionController::class, 'studentFees'])->name('students.fees');
 
         // API endpoints for fee management
         Route::get('api/fee-structures', [FeeCollectionController::class, 'getFeesByClass'])->name('api.fee-structures');
         Route::get('api/fee-collections/student-dues', [FeeCollectionController::class, 'getStudentDues'])->name('api.student-dues');
         Route::match(['get', 'post'], 'api/fee-collections/resync-student-dues', [FeeCollectionController::class, 'resyncStudentDues'])->name('api.resync-student-dues');
 
-        Route::resource('fee-waivers', FeeWaiverController::class)->except(['show']);
+        Route::resource('fee-waivers', FeeWaiverController::class)->except(['show', 'create', 'edit']);
 
         // Overdue fee management with auto-generation
         Route::get('overdue-fees', [\App\Http\Controllers\Fee\OverdueController::class, 'index'])

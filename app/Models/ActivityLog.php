@@ -12,8 +12,9 @@ class ActivityLog extends Model
     protected $fillable = [
         'user_id',
         'action',
-        'model',
+        'model_type',
         'model_id',
+        'description',
         'old_values',
         'new_values',
         'ip_address',
@@ -35,7 +36,7 @@ class ActivityLog extends Model
 
     public function scopeByModel($query, $model)
     {
-        return $query->where('model', $model);
+        return $query->where('model_type', $model);
     }
 
     public function scopeByAction($query, $action)
@@ -53,7 +54,7 @@ class ActivityLog extends Model
         return self::create([
             'user_id' => auth()->id(),
             'action' => $action,
-            'model' => $model,
+            'model_type' => $model,
             'model_id' => $modelId,
             'old_values' => $oldValues,
             'new_values' => $newValues,

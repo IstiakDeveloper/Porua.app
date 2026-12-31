@@ -73,16 +73,16 @@ class StudentFeeController extends Controller
         // Get fee waivers
         $waivers = FeeWaiver::with(['feeType'])
             ->where('student_id', $student->id)
-            ->where('status', 'approved')
+            ->where('status', 'active')
             ->get()
             ->map(function($waiver) {
                 return [
                     'id' => $waiver->id,
                     'fee_type' => $waiver->feeType->name ?? 'N/A',
                     'waiver_type' => $waiver->waiver_type,
-                    'waiver_amount' => $waiver->waiver_amount,
-                    'waiver_percentage' => $waiver->waiver_percentage,
-                    'reason' => $waiver->reason,
+                    'waiver_amount' => (float) $waiver->waiver_value,
+                    'waiver_percentage' => $waiver->waiver_type === 'percentage' ? (float) $waiver->waiver_value : null,
+                    'reason' => $waiver->description ?: $waiver->reason,
                     'valid_from' => $waiver->valid_from?->format('d M Y'),
                     'valid_to' => $waiver->valid_to?->format('d M Y'),
                 ];

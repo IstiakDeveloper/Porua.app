@@ -15,6 +15,7 @@ use App\Models\Section;
 use App\Models\Student;
 use App\Models\Transaction;
 use App\Traits\CreatesAccountingTransactions;
+use App\Services\Fee\MonthlyBilling;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -254,6 +255,7 @@ class FeeCollectionController extends Controller
         }
 
         $duesByAcademicYear = FeeCollection::query()
+            ->whereHas('student')
             ->whereIn('status', ['pending', 'overdue', 'partial'])
             ->selectRaw('academic_year_id, COUNT(*) as dues_count, SUM(CASE WHEN amount + late_fee - paid_amount > 0 THEN amount + late_fee - paid_amount ELSE 0 END) as dues_amount')
             ->groupBy('academic_year_id')
@@ -467,6 +469,9 @@ class FeeCollectionController extends Controller
                         ->lockForUpdate()
                         ->findOrFail($feeId);
 
+                    if ((int) $fee->student_id !== (int) $student->id) {
+                        throw new \Exception('This bill belongs to another student. Reload the page and try again.');
+                    }
                     if ($fee->status === 'paid') {
                         throw new \Exception("Fee {$fee->feeType->name} has already been paid.");
                     }
@@ -719,14 +724,8 @@ class FeeCollectionController extends Controller
 
         $validated = $request->validate([
             'academic_year_id' => ['required', 'integer', 'exists:academic_years,id'],
-            'pin' => ['required', 'string'],
+            'password' => ['required', 'current_password'],
         ]);
-
-        if (! hash_equals('8934', (string) $validated['pin'])) {
-            return redirect()->back()->withErrors([
-                'pin' => 'Invalid security PIN. Please enter the correct PIN.',
-            ]);
-        }
 
         $academicYear = \App\Models\AcademicYear::findOrFail($validated['academic_year_id']);
         $today = Carbon::today(config('app.timezone'))->toDateString();
@@ -738,6 +737,7 @@ class FeeCollectionController extends Controller
             FeeCollection::cancelAllOrphanUnpaidDuplicates();
 
             FeeCollection::query()
+                ->whereHas('student')
                 ->where('academic_year_id', $academicYear->id)
                 ->whereIn('status', ['pending', 'overdue', 'partial'])
                 ->orderBy('id')
@@ -912,9 +912,13 @@ class FeeCollectionController extends Controller
                 $this->reverseAccountingTransaction($trx->id);
             }
 
-            $targetAcademicYearId = $validated['academic_year_id'] ?? null;
+            // The form shows one session: that of the receipt's first line. Only lines of
+            // that session move, and only when the session was really changed.
+            $shownAcademicYearId = (int) $related->sortBy([['year', 'asc'], ['month', 'asc'], ['fee_type_id', 'asc']])->first()->academic_year_id;
+            $targetAcademicYearId = (int) ($validated['academic_year_id'] ?? 0);
+            $moving = $targetAcademicYearId && $targetAcademicYearId !== $shownAcademicYearId;
             $targetYear = null;
-            if ($targetAcademicYearId) {
+            if ($moving) {
                 $targetAcademicYear = AcademicYear::find($targetAcademicYearId);
                 if ($targetAcademicYear) {
                     $targetYear = is_numeric($targetAcademicYear->name)
@@ -941,8 +945,15 @@ class FeeCollectionController extends Controller
                     throw new \Exception('Discount cannot exceed amount plus late fee.');
                 }
 
-                $newAcademicYearId = $targetAcademicYearId ?? $fee->academic_year_id;
-                $newYear = $targetYear ?? $fee->year;
+                $moved = $moving && (int) $fee->academic_year_id === $shownAcademicYearId;
+                $newAcademicYearId = $moved ? $targetAcademicYearId : (int) $fee->academic_year_id;
+                // Session fees have no month or year; a year here would hide that they are paid.
+                $newYear = $moved && $fee->month !== null ? ($targetYear ?? $fee->year) : $fee->year;
+
+                if ($moved && FeeCollection::periodQuery($fee->student_id, $fee->fee_type_id, $fee->month, $newYear, $newAcademicYearId)
+                    ->where('status', 'paid')->where('id', '!=', $fee->id)->exists()) {
+                    throw new \Exception("{$fee->feeType->name} is already paid in the chosen session.");
+                }
 
                 $fee->update([
                     'account_id' => $validated['account_id'],
@@ -958,23 +969,7 @@ class FeeCollectionController extends Controller
                     'remarks' => $validated['remarks'] ?? null,
                 ]);
 
-                // Cancel any duplicate pending/overdue bill in the target academic year/period
-                $isNonMonthly = in_array($fee->feeType?->frequency, ['yearly', 'one_time'], true) || $fee->month === null;
-                FeeCollection::query()
-                    ->where('id', '!=', $fee->id)
-                    ->where('student_id', $fee->student_id)
-                    ->where('fee_type_id', $fee->fee_type_id)
-                    ->whereIn('status', ['pending', 'overdue'])
-                    ->where(function ($q) use ($newAcademicYearId, $newYear) {
-                        if ($newAcademicYearId) {
-                            $q->where('academic_year_id', $newAcademicYearId);
-                        }
-                        if ($newYear) {
-                            $q->orWhere('year', $newYear);
-                        }
-                    })
-                    ->when(! $isNonMonthly && $fee->month !== null, fn ($q) => $q->where('month', $fee->month))
-                    ->update(['status' => 'cancelled']);
+                FeeCollection::cancelUnpaidDuplicatesForPeriod($fee->student_id, $fee->fee_type_id, $fee->month, $newYear, $fee->id, $newAcademicYearId);
 
                 $totalAmount += $paidAmount;
                 $allProcessedFees[] = [
@@ -999,12 +994,16 @@ class FeeCollectionController extends Controller
                         ];
                     }
                     $feesByType[$feeTypeKey]['amount'] += $feeData['amount'];
-                    $monthName = Carbon::create($feeData['year'], $feeData['month'], 1)->format('M Y');
-                    $feesByType[$feeTypeKey]['descriptions'][] = $monthName;
+                    if ($feeData['month'] && $feeData['year']) {
+                        $feesByType[$feeTypeKey]['descriptions'][] = Carbon::create($feeData['year'], $feeData['month'], 1)->format('M Y');
+                    }
                 }
 
                 foreach ($feesByType as $feeTypeData) {
-                    $description = "{$feeTypeData['fee_type_name']} from {$student->user->name} - ".implode(', ', $feeTypeData['descriptions']);
+                    $description = "{$feeTypeData['fee_type_name']} from {$student->user->name}";
+                    if ($feeTypeData['descriptions'] !== []) {
+                        $description .= ' - '.implode(', ', $feeTypeData['descriptions']);
+                    }
                     if (! empty($validated['remarks'])) {
                         $description .= " | {$validated['remarks']}";
                     }
@@ -1089,15 +1088,13 @@ class FeeCollectionController extends Controller
         try {
             $receiptNumber = $feeCollection->receipt_number;
 
-            // Delete all collections with same receipt number
-            $collections = FeeCollection::where('receipt_number', $receiptNumber)->get();
-
-            foreach ($collections as $collection) {
-                // Reverse accounting transaction if exists
-                if ($collection->accounting_transaction_id) {
-                    $this->reverseAccountingTransaction($collection->accounting_transaction_id);
-                }
-                $collection->delete();
+            if ($feeCollection->status === 'paid') {
+                // A receipt goes as a whole, together with its income in the ledger.
+                Transaction::where('reference_number', $receiptNumber)->where('type', 'income')->pluck('id')
+                    ->each(fn ($id) => $this->reverseAccountingTransaction($id));
+                FeeCollection::where('receipt_number', $receiptNumber)->where('status', 'paid')->get()->each->delete();
+            } else {
+                $feeCollection->delete();
             }
 
             DB::commit();
@@ -1124,6 +1121,8 @@ class FeeCollectionController extends Controller
      */
     public function getFeesByClass(Request $request)
     {
+        $this->authorize('manage_fees');
+
         $classId = $request->query('class_id');
 
         if (! $classId) {
@@ -1162,6 +1161,8 @@ class FeeCollectionController extends Controller
      */
     public function getStudentDues(Request $request)
     {
+        $this->authorize('manage_fees');
+
         $studentId = $request->query('student_id');
 
         if (! $studentId) {
@@ -1364,6 +1365,8 @@ class FeeCollectionController extends Controller
      */
     public function resyncStudentDues(Request $request)
     {
+        $this->authorize('manage_fees');
+
         $studentId = $request->input('student_id') ?? $request->query('student_id');
 
         if (! $studentId) {
@@ -1469,8 +1472,8 @@ class FeeCollectionController extends Controller
                     ->exists();
 
                 if (! $exists) {
-                    $dueDate = Carbon::create($y, $m, 10);
-                    $isOverdue = $dueDate->isPast();
+                    $dueDate = MonthlyBilling::dueDate($y, $m);
+                    $isOverdue = $dueDate->lt(today());
 
                     $receiptNum = 'FEE-' . date('Ymd') . '-' . str_pad(
                         FeeCollection::whereDate('created_at', today())->count() + 1 + $createdCount,
@@ -1625,48 +1628,6 @@ class FeeCollectionController extends Controller
             'expected_amount' => $expectedMonthlyFee,
             'message' => $message,
         ]);
-    }
-
-    /**
-     * Calculate total overdue fees
-     */
-    private function calculateOverdueFees(): float
-    {
-        $today = Carbon::today();
-        $totalOverdue = 0;
-
-        // Get all active fee structures that are overdue
-        $overdueFeeStructures = FeeStructure::where('due_date', '<', $today)
-            ->whereHas('academicYear', function ($q) {
-                $q->where('status', 'active');
-            })
-            ->get();
-
-        foreach ($overdueFeeStructures as $feeStructure) {
-            // Get students in this class
-            $students = Student::where('class_id', $feeStructure->class_id)
-                ->where('status', 'active')
-                ->get();
-
-            foreach ($students as $student) {
-                // Calculate month and year from due date
-                $dueDate = Carbon::parse($feeStructure->due_date);
-
-                // Check if not paid
-                $paid = FeeCollection::where('student_id', $student->id)
-                    ->where('fee_type_id', $feeStructure->fee_type_id)
-                    ->where('month', $dueDate->month)
-                    ->where('year', $dueDate->year)
-                    ->where('status', 'paid')
-                    ->exists();
-
-                if (! $paid) {
-                    $totalOverdue += floatval($feeStructure->amount);
-                }
-            }
-        }
-
-        return $totalOverdue;
     }
 
     private function getActiveAccounts()

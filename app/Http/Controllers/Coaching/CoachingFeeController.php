@@ -165,7 +165,7 @@ class CoachingFeeController extends Controller
 
             logActivity('create', "Collected coaching fee {$paidAmount} BDT from {$student->full_name} for batch {$batch->name}", FeeCollection::class, $collection->id);
 
-            return redirect()->route('fees.collections.receipt', $collection->id)
+            return redirect()->route('fee-collections.receipt', $collection->id)
                 ->with('success', 'Fee collected successfully! Receipt ready.');
         });
     }

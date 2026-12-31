@@ -6,7 +6,6 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
-use Illuminate\Database\QueryException;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -365,7 +364,7 @@ class FeeCollection extends Model
             return true;
         }
 
-        return $this->payment_date?->isPast() ?? false;
+        return $this->payment_date?->lt(today()) ?? false;
     }
 
     public function getDueDateAttribute()
@@ -413,14 +412,8 @@ class FeeCollection extends Model
 
             try {
                 return static::create($attributes);
-            } catch (UniqueConstraintViolationException $e) {
+            } catch (UniqueConstraintViolationException) {
                 return null;
-            } catch (QueryException $e) {
-                if ((string) $e->getCode() === '23000') {
-                    return null;
-                }
-
-                throw $e;
             }
         });
     }

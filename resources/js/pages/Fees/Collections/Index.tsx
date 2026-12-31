@@ -141,7 +141,7 @@ export default function Index({
 
     const [showClearDuesModal, setShowClearDuesModal] = useState(false);
     const [selectedAcademicYearId, setSelectedAcademicYearId] = useState<string>(defaultAcademicYearId);
-    const [clearDuesPin, setClearDuesPin] = useState('');
+    const [clearDuesPassword, setClearDuesPassword] = useState('');
     const [clearDuesError, setClearDuesError] = useState('');
     const [clearingDues, setClearingDues] = useState(false);
 
@@ -202,8 +202,8 @@ export default function Index({
             setClearDuesError(`No dues found for Academic Year ${selectedAcademicYear.name}.`);
             return;
         }
-        if (!clearDuesPin.trim()) {
-            setClearDuesError('Please enter the security PIN.');
+        if (!clearDuesPassword.trim()) {
+            setClearDuesError('Please enter your password.');
             return;
         }
         setClearDuesError('');
@@ -212,20 +212,20 @@ export default function Index({
             '/fee-collections/clear-all-dues',
             {
                 academic_year_id: Number(selectedAcademicYearId),
-                pin: clearDuesPin,
+                password: clearDuesPassword,
             },
             {
                 preserveScroll: true,
                 onSuccess: () => {
                     setShowClearDuesModal(false);
-                    setClearDuesPin('');
+                    setClearDuesPassword('');
                     setClearDuesError('');
                 },
                 onError: (errors) => {
                     setClearDuesError(
-                        errors.pin ||
+                        errors.password ||
                             errors.academic_year_id ||
-                            'Failed to clear dues. Please check the PIN and try again.'
+                            'Failed to clear dues. Please try again.'
                     );
                 },
                 onFinish: () => {
@@ -466,7 +466,7 @@ export default function Index({
                                 type="button"
                                 onClick={() => {
                                     setSelectedAcademicYearId(defaultAcademicYearId);
-                                    setClearDuesPin('');
+                                    setClearDuesPassword('');
                                     setClearDuesError('');
                                     setShowClearDuesModal(true);
                                 }}
@@ -1578,17 +1578,17 @@ export default function Index({
 
                             <div>
                                 <label className="block text-xs font-semibold text-slate-700 mb-1">
-                                    Security PIN
+                                    Your login password
                                 </label>
                                 <input
                                     type="password"
-                                    inputMode="numeric"
-                                    value={clearDuesPin}
+                                    
+                                    value={clearDuesPassword}
                                     onChange={(e) => {
-                                        setClearDuesPin(e.target.value);
+                                        setClearDuesPassword(e.target.value);
                                         if (clearDuesError) setClearDuesError('');
                                     }}
-                                    placeholder="Enter Super Admin PIN"
+                                    autoComplete="current-password"
                                     autoFocus
                                     disabled={clearingDues}
                                     className="w-full px-3 py-2 text-sm border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-rose-500 focus:border-rose-500 font-mono"

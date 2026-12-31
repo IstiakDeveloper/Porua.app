@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\AttendanceDevice;
+use App\Models\Role;
 use App\Models\Student;
 use App\Models\StudentAttendance;
 use App\Models\Teacher;
@@ -60,4 +61,12 @@ function online(AttendanceDevice ...$devices): void
     foreach ($devices as $device) {
         $device->update(['last_seen_at' => now(), 'online_since' => now()->subHours(3)]);
     }
+}
+
+function superAdmin(): User
+{
+    $user = newUser('Boss');
+    $user->roles()->attach(Role::firstOrCreate(['slug' => 'super-admin'], ['name' => 'Super Admin']));
+
+    return $user;
 }

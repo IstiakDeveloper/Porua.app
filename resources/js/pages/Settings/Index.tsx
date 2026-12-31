@@ -1,7 +1,7 @@
 import { Head, Link } from '@inertiajs/react';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import Card from '@/Components/Card';
-import {
+import { FileText,
     Building2,
     GraduationCap,
     DollarSign,
@@ -39,10 +39,17 @@ export default function Index() {
         },
         {
             title: 'Fee Settings',
-            description: 'Configure fee structure, late fees, and payment options',
+            description: 'Last day to pay the monthly fee',
             icon: <DollarSign className="w-6 h-6" />,
             href: '/settings/fee',
             color: 'bg-green-100 text-green-600',
+        },
+        {
+            title: 'Activity Log',
+            description: 'Who changed what, and when',
+            icon: <FileText className="w-6 h-6" />,
+            href: '/activity-logs',
+            color: 'bg-slate-100 text-slate-600',
         },
         {
             title: 'Email Settings',

@@ -254,7 +254,7 @@ export default function Create({
                         const waiver = data.active_waivers[0];
                         if (waiver.waiver_type === 'percentage') {
                             initialDiscount = Math.round((Number(advMatch.amount) * Number(waiver.waiver_value)) / 100);
-                        } else if (waiver.waiver_type === 'fixed') {
+                        } else if (waiver.waiver_type === 'fixed_amount') {
                             initialDiscount = Math.min(Number(advMatch.amount), Number(waiver.waiver_value));
                         }
                     }

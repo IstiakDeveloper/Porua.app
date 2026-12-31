@@ -141,10 +141,7 @@ class SettingController extends Controller
         $this->authorize('manage_fees');
 
         $settings = Setting::whereIn('key', [
-            'late_fee_per_day',
-            'fee_due_days',
-            'allow_partial_payment',
-            'fine_calculation_method',
+            'monthly_fee_due_day',
         ])->pluck('value', 'key');
 
         return Inertia::render('Settings/Fee', [

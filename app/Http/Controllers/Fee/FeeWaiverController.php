@@ -14,24 +14,27 @@ class FeeWaiverController extends Controller
     {
         $this->authorize('manage_fees');
 
-        $waivers = FeeWaiver::with(['student.user', 'student.schoolClass'])
-            ->when($request->waiver_type, fn($q) => $q->where('waiver_type', $request->waiver_type))
+        $waivers = FeeWaiver::with(['student.user:id,name', 'student.schoolClass:id,name'])
+            ->whereHas('student')
+            ->when($request->waiver_type, fn ($q) => $q->where('waiver_type', $request->waiver_type))
             ->latest()
-            ->paginate(20)->withQueryString();
+            ->paginate(20)->withQueryString()
+            ->through(fn (FeeWaiver $waiver) => [
+                'id' => $waiver->id,
+                'student' => $this->studentOption($waiver->student),
+                'waiver_type' => $waiver->waiver_type,
+                'waiver_amount' => (float) $waiver->waiver_value,
+                'reason' => $waiver->description ?: $waiver->reason,
+                'valid_from' => $waiver->valid_from->toDateString(),
+                'valid_to' => $waiver->valid_to?->toDateString(),
+                'status' => $waiver->status,
+            ]);
 
         return Inertia::render('Fees/Waivers/Index', [
             'feeWaivers' => $waivers,
-            'students' => Student::with(['user', 'schoolClass'])->where('status', 'active')->get(),
+            'students' => Student::with(['user:id,name', 'schoolClass:id,name'])->where('status', 'active')->get()
+                ->map(fn (Student $student) => $this->studentOption($student)),
             'filters' => $request->only(['waiver_type']),
-        ]);
-    }
-
-    public function create()
-    {
-        $this->authorize('manage_fees');
-
-        return Inertia::render('Fees/Waivers/Create', [
-            'students' => Student::with(['user', 'schoolClass'])->where('status', 'active')->get(),
         ]);
     }
 
@@ -39,56 +42,59 @@ class FeeWaiverController extends Controller
     {
         $this->authorize('manage_fees');
 
-        $validated = $request->validate([
-            'student_id' => 'required|exists:students,id',
-            'waiver_type' => 'required|in:percentage,fixed',
-            'waiver_amount' => 'required|numeric|min:0',
-            'reason' => 'required|string',
-            'valid_from' => 'required|date',
-            'valid_to' => 'required|date|after_or_equal:valid_from',
-            'status' => 'required|in:active,expired,cancelled',
-        ]);
+        $waiver = FeeWaiver::create($this->validated($request) + ['approved_by' => $request->user()->id]);
 
-        $waiver = FeeWaiver::create($validated);
-
-        logActivity('create', "Created fee waiver for student", FeeWaiver::class, $waiver->id);
+        logActivity('create', "Created fee waiver for {$waiver->student->full_name}", FeeWaiver::class, $waiver->id);
 
         return redirect()->route('fee-waivers.index')
             ->with('success', 'Fee waiver created successfully');
-    }
-
-    public function edit(FeeWaiver $feeWaiver)
-    {
-        $this->authorize('manage_fees');
-
-        $feeWaiver->load(['student.user', 'student.schoolClass']);
-
-        return Inertia::render('Fees/Waivers/Edit', [
-            'waiver' => $feeWaiver,
-            'students' => Student::with(['user', 'schoolClass'])->where('status', 'active')->get(),
-        ]);
     }
 
     public function update(Request $request, FeeWaiver $feeWaiver)
     {
         $this->authorize('manage_fees');
 
-        $validated = $request->validate([
+        $feeWaiver->update($this->validated($request));
+
+        logActivity('update', "Updated fee waiver of {$feeWaiver->student?->full_name}", FeeWaiver::class, $feeWaiver->id);
+
+        return redirect()->route('fee-waivers.index')
+            ->with('success', 'Fee waiver updated successfully');
+    }
+
+    private function validated(Request $request): array
+    {
+        $data = $request->validate([
             'student_id' => 'required|exists:students,id',
-            'waiver_type' => 'required|in:percentage,fixed',
-            'waiver_amount' => 'required|numeric|min:0',
-            'reason' => 'required|string',
+            'waiver_type' => 'required|in:percentage,fixed_amount',
+            'waiver_amount' => ['required', 'numeric', 'gt:0', ...($request->waiver_type === 'percentage' ? ['max:100'] : [])],
+            'reason' => 'required|string|max:1000',
             'valid_from' => 'required|date',
             'valid_to' => 'required|date|after_or_equal:valid_from',
             'status' => 'required|in:active,expired,cancelled',
         ]);
 
-        $feeWaiver->update($validated);
+        return [
+            'student_id' => $data['student_id'],
+            'academic_year_id' => Student::findOrFail($data['student_id'])->academic_year_id,
+            'waiver_type' => $data['waiver_type'],
+            'waiver_value' => $data['waiver_amount'],
+            'reason' => 'other',
+            'description' => $data['reason'],
+            'valid_from' => $data['valid_from'],
+            'valid_to' => $data['valid_to'],
+            'status' => $data['status'],
+        ];
+    }
 
-        logActivity('update', "Updated fee waiver", FeeWaiver::class, $feeWaiver->id);
-
-        return redirect()->route('fee-waivers.index')
-            ->with('success', 'Fee waiver updated successfully');
+    private function studentOption(Student $student): array
+    {
+        return [
+            'id' => $student->id,
+            'user' => ['name' => $student->user->name ?? $student->full_name],
+            'admission_number' => $student->admission_number,
+            'school_class' => ['name' => $student->schoolClass->name ?? ''],
+        ];
     }
 
     public function destroy(FeeWaiver $feeWaiver)

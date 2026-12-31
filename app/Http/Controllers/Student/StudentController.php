@@ -1058,6 +1058,12 @@ class StudentController extends Controller
                 $rawAdmission = $student->admission_number;
             }
 
+            // The form keeps the old amount when only the class changes.
+            $monthlyFee = $validated['monthly_fee'] ?? null;
+            if ((float) $monthlyFee === (float) $student->monthly_fee) {
+                $monthlyFee = $student->monthlyFeeAfterMove((int) $validated['class_id'], (int) $validated['academic_year_id']);
+            }
+
             $updated = $student->update([
                 'academic_year_id' => $validated['academic_year_id'],
                 'class_id' => $validated['class_id'],
@@ -1066,7 +1072,7 @@ class StudentController extends Controller
                 'admission_number' => $rawAdmission,
                 'student_id' => $validated['student_id'] ?? null,
                 'form_number' => $validated['form_number'] ?? null,
-                'monthly_fee' => $validated['monthly_fee'] ?? null,
+                'monthly_fee' => $monthlyFee,
                 'roll_number' => $validated['roll_number'] ?? null,
                 'class_role' => $validated['class_role'] ?? null,
                 'admission_date' => $validated['admission_date'],

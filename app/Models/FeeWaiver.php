@@ -54,11 +54,20 @@ class FeeWaiver extends Model
 
     public function scopeActive($query)
     {
+        return $query->activeOn(today());
+    }
+
+    public function scopeActiveOn($query, $date)
+    {
         return $query->where('status', 'active')
-                     ->whereDate('valid_from', '<=', now())
-                     ->where(function($q) {
-                         $q->whereNull('valid_to')
-                           ->orWhereDate('valid_to', '>=', now());
-                     });
+            ->whereDate('valid_from', '<=', $date)
+            ->where(fn ($q) => $q->whereNull('valid_to')->orWhereDate('valid_to', '>=', $date));
+    }
+
+    public function discountOn(float $amount): float
+    {
+        $discount = $this->waiver_type === 'percentage' ? $amount * (float) $this->waiver_value / 100 : (float) $this->waiver_value;
+
+        return min($amount, round($discount));
     }
 }

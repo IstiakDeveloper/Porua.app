@@ -13,7 +13,7 @@ class ActivityLogController extends Controller
     {
         $this->authorize('view_activity_logs');
 
-        $logs = ActivityLog::with('user')
+        $logs = ActivityLog::with('user:id,name')
             ->when($request->user_id, fn($q) => $q->where('user_id', $request->user_id))
             ->when($request->action, fn($q) => $q->where('action', $request->action))
             ->when($request->model_type, fn($q) => $q->where('model_type', $request->model_type))
