@@ -7,7 +7,7 @@ import { Pencil, Plus, Trash2 } from 'lucide-react';
 import { FormEvent, useMemo, useState } from 'react';
 import { BASE, Check, Field, input, keep, td, th } from './settings/ui';
 import SmsTab, { type Sms } from './settings/SmsTab';
-import TimesTab, { HolidaysTab, type Holiday, type Rules } from './settings/TimesTab';
+import TimesTab, { HolidaysTab, type Holiday, type HolidayList, type Rules } from './settings/TimesTab';
 
 type Device = {
     id: number;
@@ -60,6 +60,7 @@ type Props = {
     teachers: Teacher[];
     rules: Rules;
     holidays: Holiday[];
+    holidayLists: HolidayList[];
     sms: Sms;
     shifts: Shift[];
     classes: ClassRow[];
@@ -742,7 +743,7 @@ export default function Devices(props: Props) {
                 </div>
                 {tab === 'machines' && <Machines {...props} />}
                 {tab === 'times' && <TimesTab rules={props.rules} />}
-                {tab === 'holidays' && <HolidaysTab holidays={props.holidays} />}
+                {tab === 'holidays' && <HolidaysTab holidays={props.holidays} lists={props.holidayLists} />}
                 {tab === 'sms' && <SmsTab sms={props.sms} />}
                 {tab === 'classes' && <Classes {...props} />}
                 {tab === 'people' && <People {...props} />}

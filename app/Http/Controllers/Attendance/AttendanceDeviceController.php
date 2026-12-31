@@ -23,6 +23,7 @@ use App\Services\Attendance\DeviceRoster;
 use App\Services\Attendance\DeviceUserSync;
 use App\Services\Attendance\PunchRecorder;
 use App\Services\Sms\SmsService;
+use App\Support\BangladeshHolidays;
 use App\Support\BdPhone;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
@@ -111,6 +112,7 @@ class AttendanceDeviceController extends Controller
                 'auto_mark_late' => $settings->auto_mark_late,
                 'auto_mark_early_leave' => $settings->auto_mark_early_leave,
             ],
+            'holidayLists' => BangladeshHolidays::options(),
             'holidays' => Holiday::query()->orderBy('date')->get()->map(fn (Holiday $holiday) => [
                 ...$holiday->only(['id', 'name', 'type', 'is_active']), 'date' => $holiday->date->toDateString(),
             ]),

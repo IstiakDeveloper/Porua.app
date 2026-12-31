@@ -644,6 +644,7 @@ Route::middleware(['auth'])->group(function () {
         Route::put('device-settings/automation', [DeviceSettingController::class, 'updateAutomation'])->name('device-settings.update.automation');
 
         // Holiday Management
+        Route::post('holidays/import', [DeviceSettingController::class, 'importHolidays'])->name('holidays.import');
         Route::post('holidays', [DeviceSettingController::class, 'storeHoliday'])->name('holidays.store');
         Route::put('holidays/{holiday}', [DeviceSettingController::class, 'updateHoliday'])->name('holidays.update');
         Route::delete('holidays/{holiday}', [DeviceSettingController::class, 'destroyHoliday'])->name('holidays.destroy');

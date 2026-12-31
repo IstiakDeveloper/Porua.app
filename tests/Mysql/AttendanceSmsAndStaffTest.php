@@ -20,6 +20,7 @@ use App\Models\User;
 use App\Services\Attendance\AbsentMarker;
 use App\Services\Attendance\DeviceAlerts;
 use App\Services\Sms\SmsService;
+use App\Support\BangladeshHolidays;
 use App\Support\BdPhone;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Http;
@@ -358,3 +359,25 @@ test('a wrong machine clock is noticed in both directions', function (string $pu
     app(DeviceAlerts::class)->check();
     expect(AttendanceAlert::open()->where('kind', 'clock')->exists())->toBe($alert);
 })->with([['08:59:00', false], ['10:00:00', true], ['08:00:00', true]]);
+
+// ---- Published holiday lists
+
+test('the published lists have the announced number of days', function () {
+    $count = function (string $key) {
+        $days = array_keys(BangladeshHolidays::days($key, array_column(BangladeshHolidays::LISTS[$key]['days'], 0)));
+
+        return [count($days), count(array_filter($days, fn ($day) => ! in_array(Carbon::parse($day)->dayOfWeek, [5, 6], true)))];
+    };
+    // Announced as 29 government days: less the hill districts' day, and 20 May is counted twice there.
+    expect($count('school-2027'))->toBe([72, 54])->and($count('government-2027'))->toBe([27, 20]);
+});
+
+test('importing a list keeps existing holidays and adds nothing twice', function () {
+    Holiday::create(['name' => 'Ours', 'date' => '2027-03-10', 'type' => 'school', 'is_active' => false]);
+    $this->withoutMiddleware()->actingAs(superAdmin());
+    $data = ['list' => 'school-2027', 'starts' => ['2027-03-08', '2027-02-21']];
+    $this->post('/holidays/import', $data)->assertSessionHasNoErrors()->assertSessionHas('success', 'Holidays added: 5. Already there and not changed: 1.');
+    $this->post('/holidays/import', $data);
+    expect(Holiday::count())->toBe(6)->and(Holiday::whereDate('date', '2027-03-10')->sole())->name->toBe('Ours')->is_active->toBeFalse();
+    $this->post('/holidays/import', ['list' => 'x'] + $data)->assertSessionHasErrors('list');
+});

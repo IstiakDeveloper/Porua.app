@@ -16,6 +16,7 @@ export type Rules = {
     auto_mark_early_leave: boolean;
 };
 export type Holiday = { id: number; name: string; date: string; type: string; is_active: boolean };
+export type HolidayList = { key: string; label: string; entries: { from: string; to: string; name: string; type: string; moon: boolean }[] };
 
 const days = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
@@ -111,7 +112,71 @@ export default function TimesTab({ rules }: { rules: Rules }) {
     );
 }
 
-export function HolidaysTab({ holidays }: { holidays: Holiday[] }) {
+const datesOf = (from: string, to: string) =>
+    Array.from({ length: Math.round((Date.parse(to) - Date.parse(from)) / 86400000) + 1 }, (_, i) => new Date(Date.parse(from) + i * 86400000).toISOString().slice(0, 10));
+
+function ImportHolidays({ lists, holidays }: { lists: HolidayList[]; holidays: Holiday[] }) {
+    const form = useForm({ list: '', starts: [] as string[] });
+    const taken = new Set(holidays.map((row) => row.date));
+    const missing = (row: { from: string; to: string }) => datesOf(row.from, row.to).filter((day) => !taken.has(day)).length;
+    const list = lists.find((item) => item.key === form.data.list);
+    const picked = form.data.starts;
+    const total = (list?.entries ?? []).filter((row) => picked.includes(row.from)).reduce((sum, row) => sum + missing(row), 0);
+    const choose = (key: string) =>
+        form.setData({ list: key, starts: (lists.find((item) => item.key === key)?.entries ?? []).filter((row) => missing(row) > 0).map((row) => row.from) });
+
+    return (
+        <Card title="Add from the Bangladesh list" subtitle="Untick what your school does not follow. Holidays you already have are not changed.">
+            <form
+                onSubmit={(e) => {
+                    e.preventDefault();
+                    form.post('/holidays/import', { preserveScroll: true, onSuccess: () => form.setData({ list: '', starts: [] }) });
+                }}
+                className="space-y-4"
+            >
+                <div className="max-w-md">
+                    <Field label="List" error={form.errors.list ?? form.errors.starts}>
+                        <select className={input} value={form.data.list} onChange={(e) => choose(e.target.value)}>
+                            <option value="">Select</option>
+                            {lists.map((item) => (
+                                <option key={item.key} value={item.key}>
+                                    {item.label}
+                                </option>
+                            ))}
+                        </select>
+                    </Field>
+                </div>
+                {list && (
+                    <>
+                        <div className="grid gap-2 sm:grid-cols-2">
+                            {list.entries.map((row) => {
+                                const range = row.from === row.to ? row.from : `${row.from} to ${row.to} (${datesOf(row.from, row.to).length} days)`;
+                                return missing(row) === 0 ? (
+                                    <p key={row.from} className="text-sm text-gray-500">
+                                        {row.name}, {range}: already added
+                                    </p>
+                                ) : (
+                                    <Check
+                                        key={row.from}
+                                        label={`${row.name}, ${range}${row.moon ? ' *' : ''}`}
+                                        checked={picked.includes(row.from)}
+                                        onChange={(on) => form.setData('starts', on ? [...picked, row.from] : picked.filter((day) => day !== row.from))}
+                                    />
+                                );
+                            })}
+                        </div>
+                        <p className="text-xs text-gray-500">* Depends on the moon. Correct it below when the final date is announced. Day counts include weekends.</p>
+                        <Button type="submit" size="sm" disabled={total === 0} loading={form.processing}>
+                            Add {total} days
+                        </Button>
+                    </>
+                )}
+            </form>
+        </Card>
+    );
+}
+
+export function HolidaysTab({ holidays, lists }: { holidays: Holiday[]; lists: HolidayList[] }) {
     const empty = { name: '', date: '', type: 'school', is_active: true as boolean };
     const [id, setId] = useState<number | null>(null);
     const form = useForm(empty);
@@ -127,73 +192,76 @@ export function HolidaysTab({ holidays }: { holidays: Holiday[] }) {
     };
 
     return (
-        <Card title="Holidays" subtitle="No one is marked absent on these days.">
-            <form onSubmit={save} className="mb-4 grid items-start gap-3 sm:grid-cols-5">
-                <Field label="Name" error={form.errors.name}>
-                    <input className={input} value={form.data.name} onChange={(e) => form.setData('name', e.target.value)} required />
-                </Field>
-                <Field label="Date" error={form.errors.date}>
-                    <input type="date" className={input} value={form.data.date} onChange={(e) => form.setData('date', e.target.value)} required />
-                </Field>
-                <Field label="Type" error={form.errors.type}>
-                    <select className={input} value={form.data.type} onChange={(e) => form.setData('type', e.target.value)}>
-                        <option value="school">School</option>
-                        <option value="public">Public</option>
-                        <option value="optional">Optional</option>
-                    </select>
-                </Field>
-                <div className="sm:pt-8">
-                    <Check label="Active" checked={form.data.is_active} onChange={(on) => form.setData('is_active', on)} />
-                </div>
-                <div className="flex gap-2 sm:pt-6">
-                    <Button type="submit" size="sm" loading={form.processing}>
-                        {id ? 'Save' : 'Add'}
-                    </Button>
-                    {id && (
-                        <Button type="button" size="sm" variant="outline" onClick={() => edit(null)}>
-                            Cancel
+        <div className="space-y-4">
+            <ImportHolidays lists={lists} holidays={holidays} />
+            <Card title="Holidays" subtitle="No student, teacher or staff member is marked absent on these days.">
+                <form onSubmit={save} className="mb-4 grid items-start gap-3 sm:grid-cols-5">
+                    <Field label="Name" error={form.errors.name}>
+                        <input className={input} value={form.data.name} onChange={(e) => form.setData('name', e.target.value)} required />
+                    </Field>
+                    <Field label="Date" error={form.errors.date}>
+                        <input type="date" className={input} value={form.data.date} onChange={(e) => form.setData('date', e.target.value)} required />
+                    </Field>
+                    <Field label="Type" error={form.errors.type}>
+                        <select className={input} value={form.data.type} onChange={(e) => form.setData('type', e.target.value)}>
+                            <option value="school">School</option>
+                            <option value="public">Public</option>
+                            <option value="optional">Optional</option>
+                        </select>
+                    </Field>
+                    <div className="sm:pt-8">
+                        <Check label="Active" checked={form.data.is_active} onChange={(on) => form.setData('is_active', on)} />
+                    </div>
+                    <div className="flex gap-2 sm:pt-6">
+                        <Button type="submit" size="sm" loading={form.processing}>
+                            {id ? 'Save' : 'Add'}
                         </Button>
-                    )}
-                </div>
-            </form>
-            {holidays.length === 0 ? (
-                <p className="py-8 text-center text-sm text-gray-500">No holidays yet.</p>
-            ) : (
-                <table className="min-w-full divide-y divide-gray-200">
-                    <thead>
-                        <tr>
-                            {['Date', 'Name', 'Type', 'Status', ''].map((label) => (
-                                <th key={label} className={th}>
-                                    {label}
-                                </th>
-                            ))}
-                        </tr>
-                    </thead>
-                    <tbody className="divide-y divide-gray-200">
-                        {holidays.map((row) => (
-                            <tr key={row.id}>
-                                <td className={td}>{row.date}</td>
-                                <td className={td}>{row.name}</td>
-                                <td className={`${td} capitalize`}>{row.type}</td>
-                                <td className={td}>{row.is_active ? 'Active' : 'Off'}</td>
-                                <td className={`${td} text-right`}>
-                                    <Button size="sm" variant="ghost" aria-label={`Edit ${row.name}`} onClick={() => edit(row)}>
-                                        <Pencil className="h-4 w-4" />
-                                    </Button>
-                                    <Button
-                                        size="sm"
-                                        variant="ghost"
-                                        aria-label={`Delete ${row.name}`}
-                                        onClick={() => confirm(`Delete ${row.name}?`) && router.delete(`/holidays/${row.id}`, keep)}
-                                    >
-                                        <Trash2 className="h-4 w-4 text-red-600" />
-                                    </Button>
-                                </td>
+                        {id && (
+                            <Button type="button" size="sm" variant="outline" onClick={() => edit(null)}>
+                                Cancel
+                            </Button>
+                        )}
+                    </div>
+                </form>
+                {holidays.length === 0 ? (
+                    <p className="py-8 text-center text-sm text-gray-500">No holidays yet.</p>
+                ) : (
+                    <table className="min-w-full divide-y divide-gray-200">
+                        <thead>
+                            <tr>
+                                {['Date', 'Name', 'Type', 'Status', ''].map((label) => (
+                                    <th key={label} className={th}>
+                                        {label}
+                                    </th>
+                                ))}
                             </tr>
-                        ))}
-                    </tbody>
-                </table>
-            )}
-        </Card>
+                        </thead>
+                        <tbody className="divide-y divide-gray-200">
+                            {holidays.map((row) => (
+                                <tr key={row.id}>
+                                    <td className={td}>{row.date}</td>
+                                    <td className={td}>{row.name}</td>
+                                    <td className={`${td} capitalize`}>{row.type}</td>
+                                    <td className={td}>{row.is_active ? 'Active' : 'Off'}</td>
+                                    <td className={`${td} text-right`}>
+                                        <Button size="sm" variant="ghost" aria-label={`Edit ${row.name}`} onClick={() => edit(row)}>
+                                            <Pencil className="h-4 w-4" />
+                                        </Button>
+                                        <Button
+                                            size="sm"
+                                            variant="ghost"
+                                            aria-label={`Delete ${row.name}`}
+                                            onClick={() => confirm(`Delete ${row.name}?`) && router.delete(`/holidays/${row.id}`, keep)}
+                                        >
+                                            <Trash2 className="h-4 w-4 text-red-600" />
+                                        </Button>
+                                    </td>
+                                </tr>
+                            ))}
+                        </tbody>
+                    </table>
+                )}
+            </Card>
+        </div>
     );
 }

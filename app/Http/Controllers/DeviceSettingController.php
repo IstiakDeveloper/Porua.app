@@ -4,7 +4,10 @@ namespace App\Http\Controllers;
 
 use App\Models\DeviceSetting;
 use App\Models\Holiday;
+use App\Support\BangladeshHolidays;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 
 class DeviceSettingController extends Controller
 {
@@ -118,6 +121,32 @@ class DeviceSettingController extends Controller
         $holiday = Holiday::create($validated);
 
         return back()->with('success', 'Holiday added successfully!');
+    }
+
+    /**
+     * Add the chosen entries of a published list. Dates that already have a holiday are left alone.
+     */
+    public function importHolidays(Request $request)
+    {
+        $data = $request->validate([
+            'list' => ['required', Rule::in(array_keys(BangladeshHolidays::LISTS))],
+            'starts' => 'required|array|min:1',
+            'starts.*' => 'date_format:Y-m-d',
+        ]);
+
+        $days = BangladeshHolidays::days($data['list'], $data['starts']);
+        $taken = Holiday::query()->whereIn('date', array_keys($days))->get()->map(fn (Holiday $holiday) => $holiday->date->toDateString())->all();
+        $new = array_diff_key($days, array_flip($taken));
+
+        DB::transaction(function () use ($new) {
+            foreach ($new as $date => $day) {
+                Holiday::create($day + ['date' => $date, 'is_active' => true]);
+            }
+        });
+        logActivity('create', 'Added '.count($new).' holidays from '.BangladeshHolidays::LISTS[$data['list']]['label'], Holiday::class);
+        $skipped = count($days) - count($new);
+
+        return back()->with('success', 'Holidays added: '.count($new).'.'.($skipped ? " Already there and not changed: {$skipped}." : ''));
     }
 
     /**
